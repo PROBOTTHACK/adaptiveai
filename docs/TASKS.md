@@ -2,7 +2,7 @@
 
 Done = `make test` green, works in mock mode, committed, this file ticked, CLAUDE.md "Current status" updated.
 
-- [ ] **L1 Core engine + DB** (heaviest, the real project)
+- [x] **L1 Core engine + DB** (heaviest, the real project)
   Scaffold `backend/` (requirements.txt: fastapi uvicorn sqlalchemy pydantic httpx reportlab pyyaml pytest; `.env` loading),
   `db.py`, `models.py`, `config.py`, `engine/graph.py grader.py test_builder.py path_builder.py branching.py pacing.py`.
   Unit tests (in-memory SQLite, no API, no LLM) MUST cover: grader pass/fail rule; test composition (3 own + prereqs, no repeats);

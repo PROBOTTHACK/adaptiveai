@@ -20,7 +20,10 @@
 - Test composition: 3 questions of the item's concept + 1 each from up to 2 of its prereqs (if none, 5 from own concept).
   Avoid questions already used in earlier attempts of this item when possible; shuffle order.
 - Grader: `concept_score = correct/asked` per concept. **PASS = overall >= 0.7 AND no concept < 0.5.**
-- On pass: item `passed`; concepts with score >= 0.7 get `mastered=true`; unlock next item (see branching).
+  If the pool runs out (2nd+ retake), previously used questions fill the remaining slots.
+- On pass: item `passed`; the item's own concept and any concept with score >= 0.7 get `mastered=true`; unlock next item (see branching).
+  (Own concept always: a pass can have own = 2/3 < 0.7, and a passed item is never retaken, so otherwise that concept,
+  and the cluster certificate, could never be earned.)
 - **Gap** = a *prerequisite* concept of the item with score < 0.5 that has NO passed PathItem for the same goal
   (diagnostic-skipped concepts have none, so they CAN become gaps; this is what makes branches demo-able).
 - On fail: if gaps and `depth < 2` -> **branch**: item becomes `paused`; Branch(parent=item, depth=item.depth+1)
@@ -30,7 +33,9 @@
   A branch item that passes unlocks the next item of its branch only.
 - Main-path items have `depth=0`; items inside a branch have the branch's depth. A failed branch item at depth 1 may spawn a depth-2 branch; depth 2 never spawns.
 - When a main item passes: next main item (by position) becomes `available`; if none left, goal is `completed`.
-- **Certificate**: after any pass, for each cluster of the goal whose concepts are all `mastered` and that has no certificate yet -> issue one.
+- **Certificate**: after any pass, if all concepts of the goal's own cluster (`goal.cluster_id`) are `mastered` and the user
+  has no certificate for it yet -> issue one. Prerequisite clusters (e.g. `javascript` in a React goal) are never certified
+  by that goal, since their mastery may come only from diagnostic answers. No certificate is issued by the diagnostic alone.
 - **Pacing**: `remaining_main_items * 2h` vs `weeks_left * weekly_hours` -> `on_track` or `behind` (`weeks_left = max(days_left,1)/7`).
 
 ## 4. Backend layout
