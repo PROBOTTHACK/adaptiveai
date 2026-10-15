@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "../api.js";
 import { ACTIONABLE, buildModel, clusterName, conceptName, prereqs, unlocks } from "../lib/graph.js";
 import { hours } from "../lib/format.js";
-import { useCopy, useDocumentTitle, useLoad } from "../lib/hooks.js";
+import { useCopy, useDocumentTitle, useLoad, useTimedLoad } from "../lib/hooks.js";
 import { MIN_CONCEPT_SCORE, PASS_OVERALL, TEST_SIZE } from "../lib/rules.js";
 import * as I from "../ui/icons.jsx";
 import { FocusShell } from "../ui/Shell.jsx";
@@ -159,9 +159,9 @@ function WhereItFits({ model, conceptId }) {
   );
 }
 
-function WorkspaceSkeleton() {
+function WorkspaceSkeleton({ slow }) {
   return (
-    <Loading label="Preparing your lesson" className="grid gap-10 lg:grid-cols-[200px_minmax(0,1fr)] xl:grid-cols-[200px_minmax(0,1fr)_300px]">
+    <Loading label={slow ? "Still generating your lesson" : "Preparing your lesson"} className="grid gap-10 lg:grid-cols-[200px_minmax(0,1fr)] xl:grid-cols-[200px_minmax(0,1fr)_300px]">
       <div className="hidden space-y-3 lg:block">
         {SECTIONS.map(([id]) => (
           <Skeleton key={id} className="h-4 w-32" />
@@ -170,7 +170,14 @@ function WorkspaceSkeleton() {
       <div className="space-y-4">
         <Skeleton className="h-3 w-40" />
         <Skeleton className="h-12 w-3/4" />
-        <p className="pt-2 text-[13px] text-ink-500">Preparing your lesson. A freshly generated lesson can take a moment.</p>
+        {slow ? (
+          <p className="flex items-center gap-2 pt-2 text-[14px] font-medium text-ink-700">
+            <I.Spark className="size-4 shrink-0 text-signal-600" />
+            Still generating your lesson… A new lesson can take up to a minute and a half; it opens instantly next time.
+          </p>
+        ) : (
+          <p className="pt-2 text-[13px] text-ink-500">Preparing your lesson. A freshly generated lesson can take a moment.</p>
+        )}
         {Array.from({ length: 6 }, (_, i) => (
           <Skeleton key={i} className={cx("h-4", i % 3 === 2 ? "w-2/3" : "w-full")} />
         ))}
@@ -181,7 +188,7 @@ function WorkspaceSkeleton() {
 }
 
 export default function Workspace({ goalId, itemId, onExit, onStart }) {
-  const mod = useLoad(() => api.module(itemId), [itemId]);
+  const mod = useTimedLoad((signal) => api.module(itemId, { signal }), [itemId]);
   const ctx = useLoad(() => api.path(goalId), [goalId]);
   const model = useMemo(() => (ctx.data ? buildModel(ctx.data) : null), [ctx.data]);
   const [starting, setStarting] = useState(false);
@@ -225,7 +232,7 @@ export default function Workspace({ goalId, itemId, onExit, onStart }) {
       {mod.error ? (
         <ErrorState error={mod.error} onRetry={mod.reload} title="Couldn't open this lesson" />
       ) : !mod.data ? (
-        <WorkspaceSkeleton />
+        <WorkspaceSkeleton slow={mod.slow} />
       ) : (
         (() => {
           const { lesson, video_url } = mod.data;

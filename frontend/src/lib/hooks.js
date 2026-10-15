@@ -1,5 +1,6 @@
 // Small shared hooks + app context. No dependencies.
 import { createContext, useCallback, useEffect, useRef, useState } from "react";
+import { loadWithDeadline } from "./lesson.js";
 
 export const AppContext = createContext({ user: null, logout: () => {} });
 
@@ -15,6 +16,27 @@ export function useLoad(fn, deps) {
       .catch((error) => live && setState({ data: null, error, loading: false }));
     return () => {
       live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [...deps, tick]);
+  const reload = useCallback(() => setTick((t) => t + 1), []);
+  return { ...state, reload };
+}
+
+/** Like useLoad for a slow request: fn(signal); `slow` turns true after a delay; times out (see lib/lesson.js). */
+export function useTimedLoad(fn, deps, opts) {
+  const [state, setState] = useState({ data: null, error: null, loading: true, slow: false });
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    let live = true;
+    setState({ data: null, error: null, loading: true, slow: false });
+    const { promise, cancel } = loadWithDeadline(fn, { ...opts, onSlow: () => live && setState((s) => ({ ...s, slow: true })) });
+    promise
+      .then((data) => live && setState({ data, error: null, loading: false, slow: false }))
+      .catch((error) => live && setState({ data: null, error, loading: false, slow: false }));
+    return () => {
+      live = false;
+      cancel();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, tick]);

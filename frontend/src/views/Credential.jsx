@@ -97,7 +97,7 @@ export function CredentialCard({ cert, holder }) {
 
 export function CredentialActions({ cert, showVerify = true }) {
   const [copied, copy] = useCopy();
-  const link = verifyUrl(cert.public_id);
+  const link = verifyUrl(cert);
   return (
     <div className="flex flex-wrap items-center gap-3">
       <Button as="a" href={pdfUrl(cert.public_id)} target="_blank" rel="noreferrer" icon={I.External}>

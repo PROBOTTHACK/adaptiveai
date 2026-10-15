@@ -83,3 +83,93 @@ def test_mock_never_calls_network_and_live_caches(db, monkeypatch):
 
 def test_parse_json_strips_fences_and_prose():
     assert llm.parse_json('Sure!\n```json\n{"a": 1}\n```') == {"a": 1}
+
+
+def raising(first_host_error: Exception):
+    """'a' raises the given transport error; 'b' answers with a good lesson. Records hosts."""
+    calls = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        calls.append(req.url.host)
+        if req.url.host == "a.test":
+            raise first_host_error
+        return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(GOOD)}}]})
+
+    return httpx.Client(transport=httpx.MockTransport(handler)), calls
+
+
+@pytest.mark.parametrize("error", [httpx.ReadTimeout("slow"), httpx.ConnectError("refused")], ids=["timeout", "network"])
+def test_timeout_or_network_error_cools_down_and_falls_back(error):
+    client, calls = raising(error)
+    assert gen(client)[1] == "b"
+    assert gen(client)[1] == "b"  # 'a' is cooling down: not retried
+    assert calls == ["a.test", "b.test", "b.test"]
+
+
+def test_provider_without_key_is_skipped(monkeypatch):
+    monkeypatch.delenv("A_KEY")
+    client, calls = fake({"b.test": [(200, json.dumps(GOOD))]})
+    assert gen(client)[1] == "b" and calls == ["b.test"]
+
+
+def test_budget_caps_total_time_and_per_call_timeout():
+    now = [0.0]
+    seen = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen.append((req.url.host, req.extensions["timeout"]["read"]))
+        now[0] += 50  # every call "takes" 50s
+        return httpx.Response(200, json={"choices": [{"message": {"content": "not json"}}]})
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    lesson, by = llm.generate_lesson("js_fetch", PROVIDERS, client, sleep=lambda s: None, clock=lambda: now[0])
+    assert by == "template" and lesson == llm.template_lesson("js_fetch")
+    # first call: min(60, 90); repair: min(60, 40); then the 90s budget is gone -> 'b' is never called
+    assert seen == [("a.test", 60.0), ("a.test", 40.0)]
+
+
+def test_own_client_is_closed_on_success_and_on_crash(monkeypatch):
+    def handler(req):
+        if req.url.host == "a.test":
+            raise RuntimeError("unexpected crash")
+        return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(GOOD)}}]})
+
+    made = []
+    real = httpx.Client
+
+    def factory(*a, **k):
+        made.append(real(transport=httpx.MockTransport(handler)))
+        return made[-1]
+
+    monkeypatch.setattr(llm.httpx, "Client", factory)
+    monkeypatch.delenv("A_KEY")
+    assert llm.generate_lesson("js_fetch", PROVIDERS, sleep=lambda s: None)[1] == "b"
+    monkeypatch.setenv("A_KEY", "ka")
+    with pytest.raises(RuntimeError):
+        llm.generate_lesson("js_fetch", PROVIDERS, sleep=lambda s: None)
+    assert len(made) == 2 and all(c.is_closed for c in made)
+
+
+def test_passed_in_client_is_left_open():
+    client, _ = fake({"a.test": [(200, json.dumps(GOOD))]})
+    gen(client)
+    assert not client.is_closed
+
+
+def test_crash_in_live_generation_serves_uncached_template(db, monkeypatch):
+    def crash(cid):
+        raise RuntimeError("provider SDK blew up")
+
+    monkeypatch.setattr(llm, "generate_lesson", crash)
+    assert llm.get_lesson(db, "js_fetch", mode="live") == (llm.template_lesson("js_fetch"), "template")
+    assert db.get(ModuleContent, "js_fetch") is None
+
+
+def test_providers_yaml_matches_env_example():
+    providers = llm.load_providers()
+    env_example = (llm.PROVIDERS_FILE.parents[1] / ".env.example").read_text(encoding="utf-8")
+    env_keys = {line.split("=", 1)[0].strip() for line in env_example.splitlines() if "=" in line}
+    assert [p["name"] for p in providers] == ["groq", "gemini", "openrouter", "mistral"]
+    for p in providers:
+        assert set(p) == {"name", "base_url", "key_env", "model"} and p["base_url"].startswith("https://")
+        assert p["key_env"] in env_keys and p["model"]

@@ -24,7 +24,9 @@ async function request(path, { method = "GET", body, signal } = {}) {
 }
 
 export const pdfUrl = (publicId) => `${BASE}/certificates/${publicId}/pdf`;
-export const verifyUrl = (publicId) => `${window.location.origin}/verify/${publicId}`;
+/** The server's absolute link when PUBLIC_BASE_URL is configured, else this app's own origin (local development). */
+export const verifyUrl = (cert) =>
+  /^https?:\/\//.test(cert.verify_url ?? "") ? cert.verify_url : `${window.location.origin}/verify/${encodeURIComponent(cert.public_id)}`;
 
 export const api = {
   login: (name) => request("/login", { method: "POST", body: { name } }),
@@ -34,7 +36,7 @@ export const api = {
     request("/goals", { method: "POST", body: { cluster_id, deadline, weekly_hours } }),
   submitDiagnostic: (goalId, answers) => request(`/goals/${goalId}/diagnostic`, { method: "POST", body: { answers } }),
   path: (goalId) => request(`/goals/${goalId}/path`),
-  module: (itemId) => request(`/items/${itemId}/module`),
+  module: (itemId, { signal } = {}) => request(`/items/${itemId}/module`, { signal }),
   startTest: (itemId) => request(`/items/${itemId}/test/start`, { method: "POST" }),
   submitTest: (itemId, attempt_id, answers, { signal } = {}) =>
     request(`/items/${itemId}/test/submit`, { method: "POST", body: { attempt_id, answers }, signal }),

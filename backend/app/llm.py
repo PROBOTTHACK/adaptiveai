@@ -23,6 +23,7 @@ SHAPE = ('{"title": str, "summary": str (150-250 words), "key_points": [3-5 str]
          '"snippets": [1-2 {"language": str, "title": str, "code": str, "explanation": str}], '
          '"practice": {"title": str, "description": str, "steps": [str]}}')
 MIN_GAP_S, COOLDOWN_S, TIMEOUT_S = 2.0, 60.0, 60.0
+LESSON_BUDGET_S = 90.0  # total per lesson; no call or repair starts after it (the frontend waits 120s)
 _cooldown_until: dict[str, float] = {}
 _last_call = [0.0]
 
@@ -93,13 +94,13 @@ class _Unavailable(Exception):
     """429 / 5xx / timeout / network: put the provider in cooldown."""
 
 
-def _call(client: httpx.Client, p: dict, key: str, messages: list[dict], sleep, clock) -> str:
+def _call(client: httpx.Client, p: dict, key: str, messages: list[dict], sleep, clock, timeout: float) -> str:
     wait = MIN_GAP_S - (clock() - _last_call[0])
     if wait > 0:
         sleep(wait)
     _last_call[0] = clock()
     try:
-        r = client.post(f"{p['base_url'].rstrip('/')}/chat/completions", timeout=TIMEOUT_S,
+        r = client.post(f"{p['base_url'].rstrip('/')}/chat/completions", timeout=timeout,
                         headers={"Authorization": f"Bearer {key}"},
                         json={"model": p["model"], "messages": messages, "temperature": 0.4,
                               "response_format": {"type": "json_object"}})
@@ -112,10 +113,21 @@ def _call(client: httpx.Client, p: dict, key: str, messages: list[dict], sleep, 
 
 
 def generate_lesson(concept_id: str, providers: list[dict] | None = None, client: httpx.Client | None = None,
-                    sleep=time.sleep, clock=time.monotonic) -> tuple[dict, str]:
-    """Try providers in order; returns (lesson, served_by). All fail -> (template, 'template')."""
+                    sleep=time.sleep, clock=time.monotonic, budget_s: float = LESSON_BUDGET_S) -> tuple[dict, str]:
+    """Try providers in order; returns (lesson, served_by). All fail / budget used up -> (template, 'template').
+    A client created here is always closed; a passed-in client belongs to the caller."""
     providers = load_providers() if providers is None else providers
-    client = client or httpx.Client()
+    if not any(os.getenv(p["key_env"]) for p in providers):
+        return template_lesson(concept_id), "template"  # no keys at all: no network, no client
+    if client is None:
+        with httpx.Client() as own:
+            return _generate(concept_id, providers, own, sleep, clock, budget_s)
+    return _generate(concept_id, providers, client, sleep, clock, budget_s)
+
+
+def _generate(concept_id: str, providers: list[dict], client: httpx.Client, sleep, clock,
+              budget_s: float) -> tuple[dict, str]:
+    deadline = clock() + budget_s
     user = f"Concept: {graph.concept_name(concept_id)}\nLevel: beginner\nShape: {SHAPE}"
     for p in providers:
         key = os.getenv(p["key_env"], "")
@@ -124,7 +136,11 @@ def generate_lesson(concept_id: str, providers: list[dict] | None = None, client
         messages = [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user}]
         try:
             for _ in range(2):  # first try + one repair
-                text = _call(client, p, key, messages, sleep, clock)
+                remaining = deadline - clock()
+                if remaining <= 0:
+                    log.warning("lesson budget of %ss used up; serving the template", budget_s)
+                    return template_lesson(concept_id), "template"
+                text = _call(client, p, key, messages, sleep, clock, min(TIMEOUT_S, remaining))
                 try:
                     return Lesson.model_validate(parse_json(text)).model_dump(), p["name"]
                 except (ValueError, ValidationError) as e:

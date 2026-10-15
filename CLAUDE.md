@@ -32,7 +32,9 @@ FastAPI + SQLAlchemy (SQLite, `create_all`) in `backend/`; React + Vite + Tailwi
 - Final message: max 5 lines (what works, how to run, what's next). No recaps of steps.
 
 ## Commands
-`make test` · `make check` · `make api` (uvicorn, 1 worker) · `make web` (vite dev) · `LLM_MODE=mock` is the default.
+`make test` (backend + frontend unit tests) · `make check` · `make verify` (= `scripts/test_all.py`: tests + data check + build)
+· `make api` (uvicorn, 1 worker) · `make web` (vite dev) · `LLM_MODE=mock` is the default.
+Windows without Make: `.venv\Scripts\python scripts\test_all.py` (see README for the rest).
 
 ## Current status
 - [x] M0 scaffold, L1 engine + DB, L2 API (`routers.py`, routes at root; Vite proxy strips `/api`) + `llm.py` + cert PDF
@@ -40,5 +42,10 @@ FastAPI + SQLAlchemy (SQLite, `create_all`) in `backend/`; React + Vite + Tailwi
 - [x] L3 frontend ("Ink & Signal" design; views in `frontend/src/views/`, shared UI in `ui/`, logic + node tests in `lib/`).
   Automated: 42 backend tests, 30 frontend tests (`npm test`), `npm run build`, `check_data.py` green. Browser flows were
   verified manually by the user (not by Claude). Next: L4 (see `docs/TASKS.md`).
-- Gotchas: `make` not installed on Windows -> `cd backend; ..\.venv\Scripts\python -m pytest -q`. Only the newest attempt
-  is submittable (409 otherwise). SPEC §7 notes: 100-350-word summary tolerance, only LLM lessons cached, live calls are synchronous.
+- [x] L4: README, docs reconciled, LLM budget/cleanup, slow-lesson UI, assessment draft, `PUBLIC_BASE_URL`,
+  `scripts/test_all.py`, `test_acceptance.py` (A-E). Automated: 71 backend + 47 frontend tests, build, data check green.
+  Not yet browser-verified: the L4 UI changes (see TASKS). Optional left: `prewarm.py`, one live-provider check.
+- Gotchas: `make` not installed on Windows -> `.venv\Scripts\python scripts\test_all.py`. Only the newest attempt
+  is submittable (409 otherwise). SPEC §7 notes: 100-350-word summary tolerance, only LLM lessons cached, live calls are synchronous
+  (90s budget). `.env` lives at the repo root, values unquoted, read at API start. `DATABASE_URL` is relative to the API's cwd
+  (`backend/`). PowerShell has no `git commit -F -`: write the message to a file. Browser checks are done by the user, not Claude.

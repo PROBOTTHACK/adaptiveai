@@ -22,6 +22,19 @@ Done = `make test` green, works in mock mode, committed, this file ticked, CLAUD
   assessment with timeout/duplicate-submit protection and error recovery, result, credentials/verify) + `test_submit_endpoint.py`.
   Evidence: `npm run build`, 30 `npm test` unit tests, 42 backend tests green; browser flows verified manually by the user.
 
-- [ ] **L4 Polish + README**
-  Friendly error/loading states, README (setup, run, demo script that proves acceptance A-E), final `make test`, final commit.
-  Optional only if time remains: `scripts/prewarm.py` to pre-generate lessons for all 9 concepts.
+- [x] **L4 Polish + README** (original: friendly error/loading states, README with setup/run/demo script proving A-E,
+  final `make test`, final commit). Approved plan:
+  - [x] Docs reconciled with the code (CLAUDE.md, SPEC §4-§8 + §10, TASKS, README); SPEC §9 A-E unchanged.
+  - [x] Provider model IDs checked against official docs (no live calls); gemini -> `gemini-3.8-flash`, others unchanged.
+  - [x] LLM reliability: HTTP client always closed; no client without keys; 90s total lesson budget; tests for timeout /
+        network / missing key / budget / crash -> template via the module endpoint; `providers.yaml` matches `.env.example`.
+  - [x] Lesson loading: "Still generating your lesson…" after 4s, 120s client timeout, retryable error (unit tests).
+  - [x] Assessment draft in `sessionStorage` per user + attempt, restored after refresh (unit tests).
+  - [x] Optional `PUBLIC_BASE_URL` for absolute verification URLs (`test_certificate.py`, `api.test.js`).
+  - [x] Test workflow: `make test` runs backend + frontend tests; `scripts/test_all.py` runs everything without Make.
+  - [x] `test_acceptance.py`: one TestClient test per acceptance criterion A-E.
+  - [x] Hygiene: no secrets / generated files tracked; final diff reviewed; all checks green; commit.
+  - [ ] Optional, not done: `scripts/prewarm.py` to pre-generate lessons for all 9 concepts.
+  Outstanding (manual, by the user in a browser): the L4 UI changes ("Still generating" state, lesson timeout/retry, draft
+  restore after refresh, restored-answers notice, absolute verify link); visuals, responsive layout, keyboard, reduced motion.
+  Optional live check: one lesson with `LLM_MODE=live` (consumes provider quota; needs the user's approval).

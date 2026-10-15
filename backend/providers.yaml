@@ -1,5 +1,6 @@
 # Ordered LLM providers for LLM_MODE=live. All are OpenAI-compatible chat-completions endpoints.
 # Entries without their key_env set in .env are skipped. Model IDs change: verify against each provider's docs.
+# Last checked against official docs (no live calls): 2026-10-16. See docs/SPEC.md section 7.
 - name: groq
   base_url: https://api.groq.com/openai/v1
   key_env: GROQ_API_KEY
@@ -7,7 +8,7 @@
 - name: gemini
   base_url: https://generativelanguage.googleapis.com/v1beta/openai
   key_env: GEMINI_API_KEY
-  model: gemini-2.5-flash
+  model: gemini-3.8-flash
 - name: openrouter
   base_url: https://openrouter.ai/api/v1
   key_env: OPENROUTER_API_KEY

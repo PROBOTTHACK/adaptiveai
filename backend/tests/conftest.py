@@ -57,3 +57,61 @@ def branch_items(db, branch_id):
 
 
 JS_AND_HTML = ("js_basics", "js_functions", "js_async", "js_fetch", "html_basics")
+
+
+# --- HTTP-level helpers: the real app on an isolated in-memory DB (never the development database) ---
+
+@pytest.fixture
+def api():
+    """(TestClient, sessionmaker) with get_db overridden to a fresh in-memory SQLite."""
+    from fastapi.testclient import TestClient
+    from sqlalchemy.orm import sessionmaker
+    from sqlalchemy.pool import StaticPool
+
+    from app.db import get_db
+    from app.main import app
+
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    init_db(engine)
+    make = sessionmaker(bind=engine, expire_on_commit=False)
+
+    def override():
+        with make() as s:
+            yield s
+
+    app.dependency_overrides[get_db] = override
+    yield TestClient(app), make
+    app.dependency_overrides.clear()
+
+
+def bank_answers() -> dict:
+    from app.engine import graph
+    return {q["id"]: q["correct_index"] for qs in graph.question_bank().values() for q in qs}
+
+
+def http_answers(questions, wrong=()) -> dict:
+    """Correct answers except for questions whose concept is in `wrong` (looked up server-side, never from the client)."""
+    key = bank_answers()
+    return {q["id"]: (key[q["id"]] + 1) % 4 if q["concept_id"] in wrong else key[q["id"]] for q in questions}
+
+
+def api_goal(client, cluster, known, name="ada"):
+    """Log in, create a goal and answer its diagnostic correctly exactly for `known`. Returns (headers, goal_id, items)."""
+    h = {"X-User-Id": str(client.post("/login", json={"name": name}).json()["user_id"])}
+    body = client.post("/goals", headers=h, json={"cluster_id": cluster, "weekly_hours": 5,
+                                                  "deadline": (date.today() + timedelta(days=30)).isoformat()}).json()
+    wrong = {q["concept_id"] for q in body["diagnostic"]} - set(known)
+    path = client.post(f"/goals/{body['goal']['id']}/diagnostic", headers=h,
+                       json={"answers": http_answers(body["diagnostic"], wrong)}).json()["path"]
+    return h, body["goal"]["id"], path["items"]
+
+
+def pass_item(client, h, item_id, wrong=()) -> dict:
+    """Start and submit a test for an item through HTTP; asserts 200 and returns the submit body."""
+    att = client.post(f"/items/{item_id}/test/start", headers=h)
+    assert att.status_code == 200, att.text
+    att = att.json()
+    r = client.post(f"/items/{item_id}/test/submit", headers=h,
+                    json={"attempt_id": att["attempt_id"], "answers": http_answers(att["questions"], wrong)})
+    assert r.status_code == 200, r.text
+    return r.json()

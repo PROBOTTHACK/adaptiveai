@@ -2,6 +2,7 @@
 // Answers stay local until submit; correctness is only known from the server's response.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
+import { CONFIRMED_KINDS, clearDraft, draftFor, makeDraft, saveDraft, sessionStore } from "../lib/draft.js";
 import { conceptName } from "../lib/graph.js";
 import { useDocumentTitle } from "../lib/hooks.js";
 import { MIN_CONCEPT_SCORE, PASS_OVERALL } from "../lib/rules.js";
@@ -125,11 +126,13 @@ function SubmitFailure({ failure, busy, onCheckAgain, onDashboard, onLesson, onB
   );
 }
 
-export default function Assessment({ itemId, attempt, meta = {}, onResult, onExit, onDashboard }) {
+export default function Assessment({ userId, goalId, itemId, attempt, meta = {}, onResult, onExit, onDashboard }) {
   const questions = attempt.questions;
   const n = questions.length;
-  const [idx, setIdx] = useState(0);
-  const [answers, setAnswers] = useState({});
+  // A draft for exactly this user + attempt (left by a page refresh) seeds the answers; see lib/draft.js.
+  const [restored] = useState(() => draftFor(sessionStore(), userId, attempt.attempt_id));
+  const [idx, setIdx] = useState(restored?.idx ?? 0);
+  const [answers, setAnswers] = useState(restored?.answers ?? {});
   const [flags, setFlags] = useState(() => new Set());
   const [phase, setPhase] = useState("answer");
   const [confirming, setConfirming] = useState(false);
@@ -150,6 +153,19 @@ export default function Assessment({ itemId, attempt, meta = {}, onResult, onExi
   useEffect(() => {
     if (phase === "answer") headingRef.current?.focus({ preventScroll: true });
   }, [idx, phase]);
+  // Kept until the server confirms an outcome (or the learner confirms leaving). Failures that leave the grade unknown keep it.
+  const finished = useRef(false);
+  useEffect(() => {
+    if (!finished.current) saveDraft(sessionStore(), makeDraft({ userId, goalId, itemId, attempt, meta, answers, idx }));
+  }, [userId, goalId, itemId, attempt, meta, answers, idx]);
+  const dropDraft = () => {
+    finished.current = true;
+    clearDraft(sessionStore(), attempt.attempt_id);
+  };
+  const leave = () => {
+    dropDraft();
+    onExit();
+  };
 
   const toggleFlag = () =>
     setFlags((f) => {
@@ -169,8 +185,11 @@ export default function Assessment({ itemId, attempt, meta = {}, onResult, onExi
     setFailure(null);
     try {
       const out = await submitter.current((signal) => api.submitTest(itemId, attempt.attempt_id, answers, { signal }));
-      if (out.kind === "graded") onResult(out.result);
-      else {
+      if (out.kind === "graded") {
+        dropDraft();
+        onResult(out.result);
+      } else {
+        if (CONFIRMED_KINDS.has(out.kind)) dropDraft();
         setFailure(out);
         setConfirming(false);
       }
@@ -182,9 +201,9 @@ export default function Assessment({ itemId, attempt, meta = {}, onResult, onExi
   return (
     <FocusShell
       crumbs={[meta.refresherFor ? "Refresher" : "Module", meta.title ?? "Assessment", "Assessment"]}
-      onExit={onExit}
+      onExit={leave}
       exitLabel="Lesson"
-      exitConfirm="Leave the assessment? Your answers won't be saved."
+      exitConfirm="Leave the assessment? Your selected answers will be discarded."
       right={
         <span className="text-[13px] tabular-nums text-ink-500">
           {answered}/{n} answered
@@ -193,6 +212,12 @@ export default function Assessment({ itemId, attempt, meta = {}, onResult, onExi
     >
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_280px]">
         <div className="mx-auto w-full max-w-3xl">
+          {restored && Object.keys(restored.answers).length > 0 && (
+            <p role="status" className="mb-4 flex items-center gap-2 rounded-xl border border-signal-100 bg-signal-50/70 px-4 py-2.5 text-[13px] text-ink-700">
+              <I.Refresh className="size-4 shrink-0 text-signal-600" />
+              Restored {Object.keys(restored.answers).length} answer{Object.keys(restored.answers).length === 1 ? "" : "s"} from before the page reloaded.
+            </p>
+          )}
           {phase === "review" ? (
             <Panel className="animate-rise p-6 sm:p-8">
               <Eyebrow>Review</Eyebrow>

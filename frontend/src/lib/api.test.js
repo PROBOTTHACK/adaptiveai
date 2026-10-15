@@ -11,7 +11,8 @@ globalThis.fetch = async (url, init) => {
   return reply();
 };
 const json = (status, body) => () => ({ ok: status < 400, status, statusText: `HTTP ${status}`, json: async () => body });
-const { api, session } = await import("../api.js");
+globalThis.window = { location: { origin: "http://localhost:5173" } };
+const { api, session, verifyUrl } = await import("../api.js");
 
 beforeEach(() => {
   calls = [];
@@ -36,6 +37,21 @@ test("submitTest POSTs attempt_id + answers to the item's submit endpoint with t
 test("409 from the server rejects with status and the backend's detail", async () => {
   reply = json(409, { detail: "attempt already submitted" });
   await assert.rejects(api.submitTest(1, 2, {}), (e) => e.status === 409 && e.message === "attempt already submitted");
+});
+
+test("module passes the abort signal so a timed-out lesson request is really cancelled", async () => {
+  reply = json(200, { lesson: {} });
+  const signal = new AbortController().signal;
+  await api.module(5, { signal });
+  assert.equal(calls[0].url, "/api/items/5/module");
+  assert.equal(calls[0].init.signal, signal);
+});
+
+test("verifyUrl: absolute server link when PUBLIC_BASE_URL is set, else this app's origin", () => {
+  assert.equal(verifyUrl({ public_id: "p1", verify_url: "https://learn.example.org/verify/p1" }), "https://learn.example.org/verify/p1");
+  assert.equal(verifyUrl({ public_id: "p1", verify_url: "/verify/p1" }), "http://localhost:5173/verify/p1");
+  assert.equal(verifyUrl({ public_id: "p 1" }), "http://localhost:5173/verify/p%201");
+  assert.equal(verifyUrl({ public_id: "p1", verify_url: "javascript:alert(1)" }), "http://localhost:5173/verify/p1");
 });
 
 test("5xx without a JSON body still rejects with its status", async () => {

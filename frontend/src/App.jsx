@@ -1,6 +1,7 @@
 // App shell: a single `view` state instead of a router (SPEC section 8).
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, session } from "./api.js";
+import { loadDraft, sessionStore } from "./lib/draft.js";
 import { AppContext } from "./lib/hooks.js";
 import { nextView } from "./lib/view.js";
 import { AppShell } from "./ui/Shell.jsx";
@@ -14,11 +15,17 @@ import Workspace from "./views/Workspace.jsx";
 
 const verifyMatch = window.location.pathname.match(/^\/verify\/([^/]+)/);
 
+/** After a page refresh, reopen an in-progress assessment from its draft (lib/draft.js); otherwise the goal list. */
+function initialView() {
+  const d = !verifyMatch && loadDraft(sessionStore(), session.get()?.user_id);
+  return d ? { name: "assessment", goalId: d.goalId, itemId: d.itemId, attempt: d.attempt, meta: d.meta } : { name: "goals" };
+}
+
 export default function App() {
   const [user, setUser] = useState(session.get);
-  const [view, setView] = useState({ name: "goals" });
+  const [view, setView] = useState(initialView);
   const [goals, setGoals] = useState(null);
-  const [activeGoalId, setActiveGoalId] = useState(null);
+  const [activeGoalId, setActiveGoalId] = useState(() => view.goalId ?? null);
 
   const go = useCallback((name, extra = {}) => {
     setView(nextView(name, extra));
@@ -107,6 +114,8 @@ export default function App() {
         body = (
           <Assessment
             key={view.attempt.attempt_id}
+            userId={user.user_id}
+            goalId={view.goalId}
             itemId={view.itemId}
             attempt={view.attempt}
             meta={view.meta}

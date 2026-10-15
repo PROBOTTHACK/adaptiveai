@@ -12,7 +12,7 @@ from app.engine.path_builder import create_goal, submit_diagnostic
 from app.engine.test_builder import start_attempt, strip_answers
 from app.models import Branch, Certificate, Goal, Mastery, PathItem, TestAttempt, User
 from app.schemas import DiagnosticIn, GoalIn, LoginIn, SubmitIn
-from app.services.certificate import render_pdf
+from app.services.certificate import render_pdf, verify_url
 
 router = APIRouter()
 
@@ -47,7 +47,8 @@ def goal_out(g: Goal) -> dict:
 
 def cert_out(c: Certificate) -> dict:
     return {"public_id": c.public_id, "cluster_id": c.cluster_id,
-            "cluster_name": graph.clusters()[c.cluster_id]["name"], "issued_at": c.issued_at.isoformat()}
+            "cluster_name": graph.clusters()[c.cluster_id]["name"], "issued_at": c.issued_at.isoformat(),
+            "verify_url": verify_url(c.public_id)}
 
 
 def _item_out(db: Session, item: PathItem) -> dict:

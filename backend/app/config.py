@@ -21,6 +21,7 @@ _load_env(ROOT / ".env")
 
 LLM_MODE = os.getenv("LLM_MODE", "mock")
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./adaptiveai.db")
+PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "")  # optional frontend origin for absolute verify links (SPEC section 10)
 
 # Grading (SPEC section 3)
 PASS_OVERALL = 0.7        # overall score needed to pass

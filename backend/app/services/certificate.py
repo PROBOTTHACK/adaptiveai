@@ -1,11 +1,33 @@
 """Certificate PDF (reportlab). Certificates themselves are issued by the engine (branching.issue_certificates)."""
+import logging
 from io import BytesIO
+from urllib.parse import quote, urlsplit
 
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.pdfgen import canvas
 
+from app import config
 from app.engine import graph
 from app.models import Certificate
+
+log = logging.getLogger(__name__)
+
+
+def public_base(raw: str | None = None) -> str:
+    """Normalised PUBLIC_BASE_URL (scheme://host[:port][/path], no trailing slash), or '' when unset/invalid."""
+    raw = (config.PUBLIC_BASE_URL if raw is None else raw).strip().rstrip("/")
+    if not raw:
+        return ""
+    parts = urlsplit(raw)
+    if parts.scheme not in ("http", "https") or not parts.netloc or parts.query or parts.fragment:
+        log.warning("PUBLIC_BASE_URL ignored: expected an http(s) origin")
+        return ""
+    return raw
+
+
+def verify_url(public_id: str, base: str | None = None) -> str:
+    """Absolute verification link when PUBLIC_BASE_URL is set, else the relative path (local development)."""
+    return f"{public_base(base)}/verify/{quote(public_id, safe='')}"
 
 
 def render_pdf(cert: Certificate, holder: str) -> bytes:
@@ -27,7 +49,7 @@ def render_pdf(cert: Certificate, holder: str) -> bytes:
     c.drawCentredString(w / 2, h - 315, graph.clusters()[cert.cluster_id]["name"])
     c.setFont("Helvetica", 12)
     c.drawCentredString(w / 2, 110, f"Issued {cert.issued_at:%Y-%m-%d} by AdaptiveAI Lite")
-    c.drawCentredString(w / 2, 90, f"Verify at /verify/{cert.public_id}")
+    c.drawCentredString(w / 2, 90, f"Verify at {verify_url(cert.public_id)}")
     c.showPage()
     c.save()
     return buf.getvalue()
