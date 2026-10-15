@@ -36,6 +36,9 @@ FastAPI + SQLAlchemy (SQLite, `create_all`) in `backend/`; React + Vite + Tailwi
 
 ## Current status
 - [x] M0 scaffold, L1 engine + DB, L2 API (`routers.py`, routes at root; Vite proxy strips `/api`) + `llm.py` + cert PDF
-  + `scripts/seed_demo.py` (35 tests). Next: L3 frontend against the API in `routers.py` (`X-User-Id` header; path items nest `branches`).
+  + `scripts/seed_demo.py`.
+- [x] L3 frontend ("Ink & Signal" design; views in `frontend/src/views/`, shared UI in `ui/`, logic + node tests in `lib/`).
+  Automated: 42 backend tests, 30 frontend tests (`npm test`), `npm run build`, `check_data.py` green. Browser flows were
+  verified manually by the user (not by Claude). Next: L4 (see `docs/TASKS.md`).
 - Gotchas: `make` not installed on Windows -> `cd backend; ..\.venv\Scripts\python -m pytest -q`. Only the newest attempt
   is submittable (409 otherwise). SPEC §7 notes: 100-350-word summary tolerance, only LLM lessons cached, live calls are synchronous.

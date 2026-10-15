@@ -15,9 +15,12 @@ Done = `make test` green, works in mock mode, committed, this file ticked, CLAUD
   One end-to-end `test_api_flow.py` via TestClient in mock mode covering acceptance A-D. `test_llm.py` with fake transport.
   `scripts/seed_demo.py`: demo user whose path has js_* skipped, so failing react_data_fetching on fetch questions shows a branch.
 
-- [ ] **L3 Frontend**
+- [x] **L3 Frontend**
   `frontend/` Vite + React + Tailwind per SPEC section 8. Single `api.js`. Verify with `npm run build` (no browser needed);
   fix type/lint/build errors only. Dev proxy `/api` -> `localhost:8000` (or CORS in FastAPI).
+  Done: "Ink & Signal" redesign (dashboard, knowledge map, route view with nested branches, lesson workspace, diagnostic,
+  assessment with timeout/duplicate-submit protection and error recovery, result, credentials/verify) + `test_submit_endpoint.py`.
+  Evidence: `npm run build`, 30 `npm test` unit tests, 42 backend tests green; browser flows verified manually by the user.
 
 - [ ] **L4 Polish + README**
   Friendly error/loading states, README (setup, run, demo script that proves acceptance A-E), final `make test`, final commit.
