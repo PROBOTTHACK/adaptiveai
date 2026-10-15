@@ -1,0 +1,18 @@
+# Ordered LLM providers for LLM_MODE=live. All are OpenAI-compatible chat-completions endpoints.
+# Entries without their key_env set in .env are skipped. Model IDs change: verify against each provider's docs.
+- name: groq
+  base_url: https://api.groq.com/openai/v1
+  key_env: GROQ_API_KEY
+  model: llama-3.3-70b-versatile
+- name: gemini
+  base_url: https://generativelanguage.googleapis.com/v1beta/openai
+  key_env: GEMINI_API_KEY
+  model: gemini-2.5-flash
+- name: openrouter
+  base_url: https://openrouter.ai/api/v1
+  key_env: OPENROUTER_API_KEY
+  model: meta-llama/llama-3.3-70b-instruct:free
+- name: mistral
+  base_url: https://api.mistral.ai/v1
+  key_env: MISTRAL_API_KEY
+  model: mistral-small-latest

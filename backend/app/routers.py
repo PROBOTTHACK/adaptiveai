@@ -1,0 +1,188 @@
+"""All HTTP endpoints (SPEC section 6). Thin layer: validation + ownership, then engine calls."""
+from fastapi import APIRouter, Depends, Header, HTTPException, Response
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app import llm
+from app.db import get_db
+from app.engine import graph
+from app.engine.branching import submit_attempt
+from app.engine.pacing import goal_pacing
+from app.engine.path_builder import create_goal, submit_diagnostic
+from app.engine.test_builder import start_attempt, strip_answers
+from app.models import Branch, Certificate, Goal, Mastery, PathItem, TestAttempt, User
+from app.schemas import DiagnosticIn, GoalIn, LoginIn, SubmitIn
+from app.services.certificate import render_pdf
+
+router = APIRouter()
+
+
+def current_user(x_user_id: int = Header(...), db: Session = Depends(get_db)) -> User:
+    user = db.get(User, x_user_id)
+    if user is None:
+        raise HTTPException(401, "unknown user; log in again")
+    return user
+
+
+def _own_goal(db: Session, goal_id: int, user: User) -> Goal:
+    goal = db.get(Goal, goal_id)
+    if goal is None or goal.user_id != user.id:
+        raise HTTPException(404, "goal not found")
+    return goal
+
+
+def _own_item(db: Session, item_id: int, user: User) -> PathItem:
+    item = db.get(PathItem, item_id)
+    if item is None:
+        raise HTTPException(404, "item not found")
+    _own_goal(db, item.goal_id, user)
+    return item
+
+
+def goal_out(g: Goal) -> dict:
+    return {"id": g.id, "cluster_id": g.cluster_id, "cluster_name": graph.clusters()[g.cluster_id]["name"],
+            "deadline": g.deadline.isoformat(), "weekly_hours": g.weekly_hours, "status": g.status,
+            "diagnostic_done": g.diagnostic_done}
+
+
+def cert_out(c: Certificate) -> dict:
+    return {"public_id": c.public_id, "cluster_id": c.cluster_id,
+            "cluster_name": graph.clusters()[c.cluster_id]["name"], "issued_at": c.issued_at.isoformat()}
+
+
+def _item_out(db: Session, item: PathItem) -> dict:
+    """Item with its remediation branches nested under it (branches can nest once more at depth 2)."""
+    branches = db.scalars(select(Branch).where(Branch.parent_item_id == item.id).order_by(Branch.id))
+    return {"id": item.id, "concept_id": item.concept_id, "title": item.title, "position": item.position,
+            "kind": item.kind, "status": item.status, "depth": item.depth,
+            "branches": [{"id": b.id, "depth": b.depth, "status": b.status,
+                          "items": [_item_out(db, i) for i in db.scalars(
+                              select(PathItem).where(PathItem.branch_id == b.id).order_by(PathItem.position))]}
+                         for b in branches]}
+
+
+def _path_out(db: Session, goal: Goal) -> dict:
+    main = db.scalars(select(PathItem).where(PathItem.goal_id == goal.id, PathItem.kind == "main")
+                      .order_by(PathItem.position))
+    gaps = []
+    for b in db.scalars(select(Branch).where(Branch.goal_id == goal.id, Branch.status == "active")):
+        parent = db.get(PathItem, b.parent_item_id)
+        concepts = db.scalars(select(PathItem.concept_id).where(PathItem.branch_id == b.id))
+        gaps.append({"branch_id": b.id, "parent_item_id": parent.id, "parent_title": parent.title,
+                     "gap_concepts": [graph.concept_name(c) for c in concepts]})
+    certs = db.scalars(select(Certificate).where(Certificate.user_id == goal.user_id))
+    mastery = db.scalars(select(Mastery).where(Mastery.goal_id == goal.id))
+    return {"goal": goal_out(goal), "pacing": goal_pacing(db, goal), "items": [_item_out(db, i) for i in main],
+            "active_branches": gaps, "certificates": [cert_out(c) for c in certs],
+            "mastery": {m.concept_id: {"confidence": m.confidence, "mastered": m.mastered} for m in mastery}}
+
+
+@router.post("/login")
+def login(body: LoginIn, db: Session = Depends(get_db)) -> dict:
+    name = body.name.strip()
+    if not name:
+        raise HTTPException(422, "name required")
+    user = db.scalar(select(User).where(User.name == name))
+    if user is None:
+        user = User(name=name)
+        db.add(user)
+        db.commit()
+    return {"user_id": user.id, "name": user.name}
+
+
+@router.get("/clusters")
+def list_clusters() -> list[dict]:
+    return [{"id": cl["id"], "name": cl["name"],
+             "concepts": [{"id": c, "name": graph.concept_name(c)} for c in cl["concepts"]]}
+            for cl in graph.clusters().values()]
+
+
+@router.get("/goals")
+def list_goals(user: User = Depends(current_user), db: Session = Depends(get_db)) -> list[dict]:
+    return [goal_out(g) for g in db.scalars(select(Goal).where(Goal.user_id == user.id).order_by(Goal.id.desc()))]
+
+
+@router.post("/goals")
+def new_goal(body: GoalIn, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    try:
+        goal = create_goal(db, user.id, body.cluster_id, body.deadline, body.weekly_hours)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    db.commit()
+    return {"goal": goal_out(goal), "diagnostic": strip_answers(goal.diagnostic)}
+
+
+@router.post("/goals/{goal_id}/diagnostic")
+def diagnostic(goal_id: int, body: DiagnosticIn, user: User = Depends(current_user),
+               db: Session = Depends(get_db)) -> dict:
+    goal = _own_goal(db, goal_id, user)
+    try:
+        confidences = submit_diagnostic(db, goal, body.answers)
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+    db.commit()
+    return {"confidences": confidences, "path": _path_out(db, goal)}
+
+
+@router.get("/goals/{goal_id}/path")
+def get_path(goal_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    return _path_out(db, _own_goal(db, goal_id, user))
+
+
+@router.get("/items/{item_id}/module")
+def module(item_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    item = _own_item(db, item_id, user)
+    lesson, served_by = llm.get_lesson(db, item.concept_id)
+    name = graph.concept_name(item.concept_id)
+    return {"item": _item_out(db, item), "lesson": lesson, "served_by": served_by,
+            "video_url": "https://www.youtube.com/results?search_query=" + name.replace(" ", "+") + "+tutorial"}
+
+
+@router.post("/items/{item_id}/test/start")
+def test_start(item_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    item = _own_item(db, item_id, user)
+    try:
+        attempt = start_attempt(db, item)
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+    db.commit()
+    return {"attempt_id": attempt.id, "questions": strip_answers(attempt.questions)}
+
+
+@router.post("/items/{item_id}/test/submit")
+def test_submit(item_id: int, body: SubmitIn, user: User = Depends(current_user),
+                db: Session = Depends(get_db)) -> dict:
+    item = _own_item(db, item_id, user)
+    attempt = db.get(TestAttempt, body.attempt_id)
+    if attempt is None or attempt.item_id != item.id:
+        raise HTTPException(404, "attempt not found")
+    try:
+        result = submit_attempt(db, attempt, body.answers)
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+    db.commit()
+    result["new_certificates"] = [cert_out(c) for c in result["new_certificates"]]
+    result["concept_names"] = {c: graph.concept_name(c) for c in result["concept_scores"]}
+    return result
+
+
+def _cert(db: Session, public_id: str) -> Certificate | None:
+    return db.scalar(select(Certificate).where(Certificate.public_id == public_id))
+
+
+@router.get("/certificates/{public_id}/pdf")
+def certificate_pdf(public_id: str, db: Session = Depends(get_db)) -> Response:
+    cert = _cert(db, public_id)
+    if cert is None:
+        raise HTTPException(404, "certificate not found")
+    pdf = render_pdf(cert, db.get(User, cert.user_id).name)
+    return Response(pdf, media_type="application/pdf",
+                    headers={"Content-Disposition": f'inline; filename="certificate-{public_id}.pdf"'})
+
+
+@router.get("/verify/{public_id}")
+def verify(public_id: str, db: Session = Depends(get_db)) -> dict:
+    cert = _cert(db, public_id)
+    if cert is None:
+        return {"valid": False}
+    return {"valid": True, "holder": db.get(User, cert.user_id).name, **cert_out(cert)}

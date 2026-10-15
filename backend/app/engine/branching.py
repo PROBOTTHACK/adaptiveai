@@ -116,6 +116,10 @@ def submit_attempt(db: Session, attempt: TestAttempt, responses: dict[str, int])
     item = db.get(PathItem, attempt.item_id)
     if item.status != "in_progress":  # stale attempt: item was paused/passed by another attempt
         raise ValueError(f"item {item.id} is {item.status}; attempt {attempt.id} is stale")
+    newest = db.scalar(select(TestAttempt.id).where(TestAttempt.item_id == item.id)
+                       .order_by(TestAttempt.id.desc()).limit(1))
+    if newest != attempt.id:  # e.g. started before a branch, submitted after the merge
+        raise ValueError(f"attempt {attempt.id} is stale; only the newest attempt can be submitted")
     result = grade(attempt.questions, responses)
     attempt.responses = responses
     attempt.overall, attempt.concept_scores, attempt.passed = result.overall, result.concept_scores, result.passed

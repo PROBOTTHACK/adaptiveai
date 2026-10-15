@@ -77,7 +77,11 @@ Diagnostic questions are stored on Goal (`diagnostic` JSON, server-side) so subm
 - Algorithm: for each entry with a key set and not in cooldown: sleep to keep >=2s between requests; call with `response_format=json_object`,
   timeout 60s; on 429/5xx/timeout -> 60s cooldown, next entry; parse JSON tolerantly (strip fences) -> validate with Pydantic
   `Lesson`; on invalid retry once with the error appended, then next entry. All fail -> template lesson. Cache result in ModuleContent with `served_by`.
+  Only real LLM-generated lessons are cached; mock/template lessons are not, so a later live run can replace them.
 - Lesson schema: `{title, summary (150-250 words), key_points[3-5], snippets[{language,title,code,explanation}] (1-2), practice{title,description,steps[]}}`.
+  The prompt targets 150-250 words; validation intentionally accepts 100-350 so a slightly off-length lesson is not discarded.
+- Known limitation: live provider calls run synchronously inside the module request, so provider timeouts can delay
+  that response (up to 60s per provider). Mock mode is unaffected; pre-generating lessons (L4 `prewarm.py`) avoids it.
 - System prompt: "You are the content engine of a tutoring app. Output ONLY valid JSON matching the given shape. No prose, no markdown fences."
   User payload: concept name + level beginner. Send only concept names — no personal data. Never log API keys.
 - Tests (fake transport, no network): fallback on 429, invalid JSON -> repair -> next, all fail -> template, mock never calls network.

@@ -35,8 +35,7 @@ FastAPI + SQLAlchemy (SQLite, `create_all`) in `backend/`; React + Vite + Tailwi
 `make test` · `make check` · `make api` (uvicorn, 1 worker) · `make web` (vite dev) · `LLM_MODE=mock` is the default.
 
 ## Current status
-- [x] M0 scaffold (`/health`, Vite+React+Tailwind placeholder, `/api` proxy) and L1 engine + DB (26 tests). Next: L2.
-- Engine entry points for L2: `path_builder.create_goal/submit_diagnostic`, `test_builder.start_attempt/strip_answers`,
-  `branching.submit_attempt`, `pacing.goal_pacing`. SPEC §3 has clarifications (own-concept mastery, goal-cluster-only certs).
-- Gotchas: `make` not installed on Windows -> `cd backend; ..\.venv\Scripts\python -m pytest -q`. Open gap: an attempt
-  started before a branch can still be submitted after merge (consider "only newest attempt submittable" in L2).
+- [x] M0 scaffold, L1 engine + DB, L2 API (`routers.py`, routes at root; Vite proxy strips `/api`) + `llm.py` + cert PDF
+  + `scripts/seed_demo.py` (35 tests). Next: L3 frontend against the API in `routers.py` (`X-User-Id` header; path items nest `branches`).
+- Gotchas: `make` not installed on Windows -> `cd backend; ..\.venv\Scripts\python -m pytest -q`. Only the newest attempt
+  is submittable (409 otherwise). SPEC §7 notes: 100-350-word summary tolerance, only LLM lessons cached, live calls are synchronous.

@@ -10,7 +10,7 @@ Done = `make test` green, works in mock mode, committed, this file ticked, CLAUD
   passing the branch -> parent `in_progress` (same item); depth cap 2; max 3 mini-modules; passed prerequisites never branch;
   certificate eligibility; pacing. Write branching tests FIRST.
 
-- [ ] **L2 API + LLM lesson generator**
+- [x] **L2 API + LLM lesson generator**
   `schemas.py routers.py main.py llm.py services/certificate.py`, `backend/providers.yaml`, `.env.example` already exists.
   One end-to-end `test_api_flow.py` via TestClient in mock mode covering acceptance A-D. `test_llm.py` with fake transport.
   `scripts/seed_demo.py`: demo user whose path has js_* skipped, so failing react_data_fetching on fetch questions shows a branch.

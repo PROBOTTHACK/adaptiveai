@@ -1,0 +1,157 @@
+"""Lesson generation (the ONLY LLM task). Mock mode / any failure -> template lesson. Never decides state."""
+import json
+import logging
+import os
+import re
+import time
+from pathlib import Path
+
+import httpx
+import yaml
+from pydantic import BaseModel, Field, ValidationError, field_validator
+from sqlalchemy.orm import Session
+
+from app import config
+from app.engine import graph
+from app.models import ModuleContent
+
+log = logging.getLogger(__name__)
+PROVIDERS_FILE = Path(__file__).resolve().parents[1] / "providers.yaml"
+SYSTEM_PROMPT = ("You are the content engine of a tutoring app. Output ONLY valid JSON matching the given shape. "
+                 "No prose, no markdown fences.")
+SHAPE = ('{"title": str, "summary": str (150-250 words), "key_points": [3-5 str], '
+         '"snippets": [1-2 {"language": str, "title": str, "code": str, "explanation": str}], '
+         '"practice": {"title": str, "description": str, "steps": [str]}}')
+MIN_GAP_S, COOLDOWN_S, TIMEOUT_S = 2.0, 60.0, 60.0
+_cooldown_until: dict[str, float] = {}
+_last_call = [0.0]
+
+
+class Snippet(BaseModel):
+    language: str
+    title: str
+    code: str
+    explanation: str
+
+
+class Practice(BaseModel):
+    title: str
+    description: str
+    steps: list[str] = Field(min_length=1)
+
+
+class Lesson(BaseModel):
+    title: str
+    summary: str
+    key_points: list[str] = Field(min_length=3, max_length=5)
+    snippets: list[Snippet] = Field(min_length=1, max_length=2)
+    practice: Practice
+
+    @field_validator("summary")
+    @classmethod
+    def _summary_length(cls, v: str) -> str:
+        n = len(v.split())
+        if not 100 <= n <= 350:  # prompt asks 150-250; tolerate some drift rather than discard a good lesson
+            raise ValueError(f"summary has {n} words, expected 150-250")
+        return v
+
+
+def template_lesson(concept_id: str) -> dict:
+    """Offline lesson built from the concept name only (mock mode and fallback)."""
+    name = graph.concept_name(concept_id)
+    summary = (f"This module introduces {name}. Start by reading the key points below, then watch a short tutorial "
+               f"video on {name} and try the practice task. Focus on understanding why each idea exists, not just "
+               "how to type it. ") * 4
+    return {
+        "title": name,
+        "summary": summary.strip(),
+        "key_points": [f"What {name} is and the problem it solves.",
+                       f"The core syntax and building blocks of {name}.",
+                       f"Common mistakes with {name} and how to debug them."],
+        "snippets": [{"language": "text", "title": f"{name}: your notes",
+                      "code": f"// Write a minimal example of {name} here",
+                      "explanation": "Writing the smallest working example is the fastest way to learn."}],
+        "practice": {"title": f"Practice: {name}",
+                     "description": f"Build a tiny example that uses {name}.",
+                     "steps": ["Read the key points.", "Watch one tutorial video.",
+                               "Write and run a minimal example.", "Take the module test."]},
+    }
+
+
+def load_providers(path: Path = PROVIDERS_FILE) -> list[dict]:
+    return yaml.safe_load(path.read_text(encoding="utf-8")) or []
+
+
+def parse_json(text: str) -> dict:
+    """Tolerant JSON parse: strips ``` fences and surrounding prose."""
+    text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text.strip())
+    start, end = text.find("{"), text.rfind("}")
+    return json.loads(text[start:end + 1] if start >= 0 else text)
+
+
+class _Unavailable(Exception):
+    """429 / 5xx / timeout / network: put the provider in cooldown."""
+
+
+def _call(client: httpx.Client, p: dict, key: str, messages: list[dict], sleep, clock) -> str:
+    wait = MIN_GAP_S - (clock() - _last_call[0])
+    if wait > 0:
+        sleep(wait)
+    _last_call[0] = clock()
+    try:
+        r = client.post(f"{p['base_url'].rstrip('/')}/chat/completions", timeout=TIMEOUT_S,
+                        headers={"Authorization": f"Bearer {key}"},
+                        json={"model": p["model"], "messages": messages, "temperature": 0.4,
+                              "response_format": {"type": "json_object"}})
+    except httpx.HTTPError as e:
+        raise _Unavailable(type(e).__name__) from e
+    if r.status_code == 429 or r.status_code >= 500:
+        raise _Unavailable(str(r.status_code))
+    r.raise_for_status()
+    return r.json()["choices"][0]["message"]["content"]
+
+
+def generate_lesson(concept_id: str, providers: list[dict] | None = None, client: httpx.Client | None = None,
+                    sleep=time.sleep, clock=time.monotonic) -> tuple[dict, str]:
+    """Try providers in order; returns (lesson, served_by). All fail -> (template, 'template')."""
+    providers = load_providers() if providers is None else providers
+    client = client or httpx.Client()
+    user = f"Concept: {graph.concept_name(concept_id)}\nLevel: beginner\nShape: {SHAPE}"
+    for p in providers:
+        key = os.getenv(p["key_env"], "")
+        if not key or _cooldown_until.get(p["name"], 0) > clock():
+            continue
+        messages = [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user}]
+        try:
+            for _ in range(2):  # first try + one repair
+                text = _call(client, p, key, messages, sleep, clock)
+                try:
+                    return Lesson.model_validate(parse_json(text)).model_dump(), p["name"]
+                except (ValueError, ValidationError) as e:
+                    messages += [{"role": "assistant", "content": text},
+                                 {"role": "user", "content": f"Invalid output: {str(e)[:500]}. Return ONLY corrected JSON."}]
+            log.warning("provider %s returned invalid lessons twice", p["name"])
+        except _Unavailable as e:
+            log.warning("provider %s unavailable (%s); cooling down", p["name"], e)
+            _cooldown_until[p["name"]] = clock() + COOLDOWN_S
+        except (httpx.HTTPError, KeyError, IndexError, ValueError) as e:
+            log.warning("provider %s failed (%s)", p["name"], type(e).__name__)
+    return template_lesson(concept_id), "template"
+
+
+def get_lesson(db: Session, concept_id: str, mode: str | None = None) -> tuple[dict, str]:
+    """Cached lesson for a concept. Only real LLM lessons are cached, so a later live run can replace templates."""
+    cached = db.get(ModuleContent, concept_id)
+    if cached:
+        return cached.content, cached.served_by
+    if (mode or config.LLM_MODE) != "live":
+        return template_lesson(concept_id), "mock"
+    try:
+        lesson, served_by = generate_lesson(concept_id)
+    except Exception:  # never surface raw LLM errors
+        log.exception("lesson generation crashed")
+        return template_lesson(concept_id), "template"
+    if served_by != "template":
+        db.add(ModuleContent(concept_id=concept_id, content=lesson, served_by=served_by))
+        db.commit()
+    return lesson, served_by
