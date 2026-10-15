@@ -1,0 +1,605 @@
+{
+ "html_basics": [
+  {
+   "id": "html_basics_1",
+   "concept_id": "html_basics",
+   "question": "Which tag creates the largest heading?",
+   "options": [
+    "<head>",
+    "<h6>",
+    "<heading>",
+    "<h1>"
+   ],
+   "correct_index": 3,
+   "explanation": "<h1> is the top-level (largest) heading; <h6> is the smallest."
+  },
+  {
+   "id": "html_basics_2",
+   "concept_id": "html_basics",
+   "question": "Which attribute gives an image alternative text?",
+   "options": [
+    "name",
+    "src",
+    "alt",
+    "title"
+   ],
+   "correct_index": 2,
+   "explanation": "alt is read by screen readers and shown if the image fails to load."
+  },
+  {
+   "id": "html_basics_3",
+   "concept_id": "html_basics",
+   "question": "Which is the correct way to create a hyperlink?",
+   "options": [
+    "<link src=\"url\">text</link>",
+    "<a src=\"url\">text</a>",
+    "<url>text</url>",
+    "<a href=\"url\">text</a>"
+   ],
+   "correct_index": 3,
+   "explanation": "Links use the <a> element with an href attribute."
+  },
+  {
+   "id": "html_basics_4",
+   "concept_id": "html_basics",
+   "question": "Which element is the semantic choice for main navigation links?",
+   "options": [
+    "<div>",
+    "<span>",
+    "<nav>",
+    "<section>"
+   ],
+   "correct_index": 2,
+   "explanation": "<nav> tells browsers and assistive tech this is navigation."
+  },
+  {
+   "id": "html_basics_5",
+   "concept_id": "html_basics",
+   "question": "What does <!DOCTYPE html> do?",
+   "options": [
+    "Imports the default CSS",
+    "Creates a comment",
+    "Sets the page title",
+    "Declares the document as HTML5"
+   ],
+   "correct_index": 3,
+   "explanation": "It puts the browser in standards mode for HTML5."
+  }
+ ],
+ "css_basics": [
+  {
+   "id": "css_basics_1",
+   "concept_id": "css_basics",
+   "question": "Which selector targets elements with class \"card\"?",
+   "options": [
+    "#card",
+    "*card",
+    "card",
+    ".card"
+   ],
+   "correct_index": 3,
+   "explanation": "A dot selects classes; # selects ids; a bare name selects tags."
+  },
+  {
+   "id": "css_basics_2",
+   "concept_id": "css_basics",
+   "question": "Which property changes the text color?",
+   "options": [
+    "text-style",
+    "font-color",
+    "color",
+    "fg"
+   ],
+   "correct_index": 2,
+   "explanation": "color sets the foreground text color."
+  },
+  {
+   "id": "css_basics_3",
+   "concept_id": "css_basics",
+   "question": "In the CSS box model, what is the order from the inside out?",
+   "options": [
+    "margin, border, padding, content",
+    "padding, content, border, margin",
+    "content, padding, border, margin",
+    "content, border, padding, margin"
+   ],
+   "correct_index": 2,
+   "explanation": "Content is surrounded by padding, then border, then margin."
+  },
+  {
+   "id": "css_basics_4",
+   "concept_id": "css_basics",
+   "question": "Which declaration turns an element into a flex container?",
+   "options": [
+    "display: flex",
+    "position: flex",
+    "flex: container",
+    "layout: flex"
+   ],
+   "correct_index": 0,
+   "explanation": "display: flex enables flexbox layout on the element's children."
+  },
+  {
+   "id": "css_basics_5",
+   "concept_id": "css_basics",
+   "question": "Which unit is relative to the root element's font size?",
+   "options": [
+    "px",
+    "pt",
+    "rem",
+    "em"
+   ],
+   "correct_index": 2,
+   "explanation": "rem is relative to the root (html) font-size; em is relative to the parent."
+  }
+ ],
+ "js_basics": [
+  {
+   "id": "js_basics_1",
+   "concept_id": "js_basics",
+   "question": "Which keyword declares a block-scoped variable that can be reassigned?",
+   "options": [
+    "var",
+    "const",
+    "static",
+    "let"
+   ],
+   "correct_index": 3,
+   "explanation": "let is block-scoped and reassignable; const cannot be reassigned."
+  },
+  {
+   "id": "js_basics_2",
+   "concept_id": "js_basics",
+   "question": "What does typeof null return?",
+   "options": [
+    "\"number\"",
+    "\"undefined\"",
+    "\"null\"",
+    "\"object\""
+   ],
+   "correct_index": 3,
+   "explanation": "A long-standing JavaScript quirk: typeof null is \"object\"."
+  },
+  {
+   "id": "js_basics_3",
+   "concept_id": "js_basics",
+   "question": "What does [1,2,3].map(x => x * 2) return?",
+   "options": [
+    "undefined",
+    "[1, 2, 3]",
+    "[2, 4, 6]",
+    "6"
+   ],
+   "correct_index": 2,
+   "explanation": "map returns a new array with each element transformed."
+  },
+  {
+   "id": "js_basics_4",
+   "concept_id": "js_basics",
+   "question": "Which operator compares both value and type?",
+   "options": [
+    "=",
+    "!=",
+    "==",
+    "==="
+   ],
+   "correct_index": 3,
+   "explanation": "=== is strict equality with no type coercion."
+  },
+  {
+   "id": "js_basics_5",
+   "concept_id": "js_basics",
+   "question": "What does '5' + 3 evaluate to?",
+   "options": [
+    "\"53\"",
+    "8",
+    "NaN",
+    "\"35\""
+   ],
+   "correct_index": 0,
+   "explanation": "With a string operand, + concatenates: the number becomes \"3\"."
+  }
+ ],
+ "js_functions": [
+  {
+   "id": "js_functions_1",
+   "concept_id": "js_functions",
+   "question": "What is a closure?",
+   "options": [
+    "A way to close the browser window",
+    "A function that remembers variables from the scope where it was created",
+    "A loop construct",
+    "A function with no parameters"
+   ],
+   "correct_index": 1,
+   "explanation": "Closures keep access to their outer scope even after it has returned."
+  },
+  {
+   "id": "js_functions_2",
+   "concept_id": "js_functions",
+   "question": "How do arrow functions differ regarding `this`?",
+   "options": [
+    "They always bind this to window",
+    "They cannot return values",
+    "They create a new this per call",
+    "They have no own `this` and use the enclosing one"
+   ],
+   "correct_index": 3,
+   "explanation": "Arrow functions capture `this` lexically."
+  },
+  {
+   "id": "js_functions_3",
+   "concept_id": "js_functions",
+   "question": "What does `const add = (a, b = 2) => a + b; add(1)` return?",
+   "options": [
+    "NaN",
+    "undefined",
+    "3",
+    "12"
+   ],
+   "correct_index": 2,
+   "explanation": "b defaults to 2, so 1 + 2 = 3."
+  },
+  {
+   "id": "js_functions_4",
+   "concept_id": "js_functions",
+   "question": "Which can be called before its declaration line (hoisted with its body)?",
+   "options": [
+    "A class expression",
+    "A const arrow function",
+    "A let variable",
+    "A function declaration"
+   ],
+   "correct_index": 3,
+   "explanation": "Function declarations are fully hoisted."
+  },
+  {
+   "id": "js_functions_5",
+   "concept_id": "js_functions",
+   "question": "What is `const {a, b} = obj` called?",
+   "options": [
+    "Destructuring",
+    "Spreading",
+    "Currying",
+    "Chaining"
+   ],
+   "correct_index": 0,
+   "explanation": "It unpacks properties of obj into variables."
+  }
+ ],
+ "js_async": [
+  {
+   "id": "js_async_1",
+   "concept_id": "js_async",
+   "question": "What does an async function always return?",
+   "options": [
+    "A Promise",
+    "undefined",
+    "A callback",
+    "The raw return value"
+   ],
+   "correct_index": 0,
+   "explanation": "Return values are wrapped in a Promise."
+  },
+  {
+   "id": "js_async_2",
+   "concept_id": "js_async",
+   "question": "Where can `await` be used?",
+   "options": [
+    "Inside async functions (or top-level in ES modules)",
+    "Only inside callbacks",
+    "Only inside loops",
+    "In any normal function"
+   ],
+   "correct_index": 0,
+   "explanation": "await needs an async context."
+  },
+  {
+   "id": "js_async_3",
+   "concept_id": "js_async",
+   "question": "What is the usual way to handle a rejected promise in a chain?",
+   "options": [
+    ".reject()",
+    ".stop()",
+    ".after()",
+    ".catch()"
+   ],
+   "correct_index": 3,
+   "explanation": ".catch(handler) handles rejections."
+  },
+  {
+   "id": "js_async_4",
+   "concept_id": "js_async",
+   "question": "When does Promise.all reject?",
+   "options": [
+    "Never",
+    "Only when the last one rejects",
+    "As soon as any one of the promises rejects",
+    "Only when all promises reject"
+   ],
+   "correct_index": 2,
+   "explanation": "Promise.all fails fast on the first rejection."
+  },
+  {
+   "id": "js_async_5",
+   "concept_id": "js_async",
+   "question": "What is the log order? console.log('A'); setTimeout(() => console.log('B'), 0); Promise.resolve().then(() => console.log('C')); console.log('D');",
+   "options": [
+    "A C D B",
+    "A D C B",
+    "A B C D",
+    "A D B C"
+   ],
+   "correct_index": 1,
+   "explanation": "Sync code first, then microtasks (promises), then macrotasks (timers)."
+  }
+ ],
+ "js_fetch": [
+  {
+   "id": "js_fetch_1",
+   "concept_id": "js_fetch",
+   "question": "What does fetch() return?",
+   "options": [
+    "The parsed JSON directly",
+    "An XMLHttpRequest",
+    "A Promise that resolves to a Response",
+    "A string"
+   ],
+   "correct_index": 2,
+   "explanation": "You then call response.json() (another Promise)."
+  },
+  {
+   "id": "js_fetch_2",
+   "concept_id": "js_fetch",
+   "question": "How do you read a JSON response body?",
+   "options": [
+    "response.data",
+    "JSON.parse(response)",
+    "response.body",
+    "await response.json()"
+   ],
+   "correct_index": 3,
+   "explanation": "response.json() parses the body and returns a Promise."
+  },
+  {
+   "id": "js_fetch_3",
+   "concept_id": "js_fetch",
+   "question": "Does fetch() reject on an HTTP 404?",
+   "options": [
+    "Yes - any 4xx rejects",
+    "Only when used with await",
+    "No - it resolves, and response.ok is false",
+    "Yes - but only 404"
+   ],
+   "correct_index": 2,
+   "explanation": "fetch only rejects on network failure; check response.ok."
+  },
+  {
+   "id": "js_fetch_4",
+   "concept_id": "js_fetch",
+   "question": "How do you POST JSON with fetch?",
+   "options": [
+    "method: 'JSON'",
+    "method: 'POST' and body: data (an object) only",
+    "method: 'POST', a Content-Type: application/json header, and body: JSON.stringify(data)",
+    "fetch.post(data)"
+   ],
+   "correct_index": 2,
+   "explanation": "The body must be a string; set the JSON content type."
+  },
+  {
+   "id": "js_fetch_5",
+   "concept_id": "js_fetch",
+   "question": "Which check detects an HTTP error response?",
+   "options": [
+    "if (!response.ok) throw new Error(...)",
+    "if (response.error)",
+    "if (response.status === 'fail')",
+    "try/catch alone always catches it"
+   ],
+   "correct_index": 0,
+   "explanation": "response.ok is false for status codes outside 200-299."
+  }
+ ],
+ "react_basics": [
+  {
+   "id": "react_basics_1",
+   "concept_id": "react_basics",
+   "question": "What does JSX compile to?",
+   "options": [
+    "CSS rules",
+    "Function calls that create React elements",
+    "XML parsed by the browser at runtime",
+    "Plain HTML strings"
+   ],
+   "correct_index": 1,
+   "explanation": "JSX is syntax sugar for React.createElement / jsx() calls."
+  },
+  {
+   "id": "react_basics_2",
+   "concept_id": "react_basics",
+   "question": "How does a parent pass data to a child component?",
+   "options": [
+    "Through props",
+    "It cannot",
+    "Through localStorage only",
+    "Through the child's state"
+   ],
+   "correct_index": 0,
+   "explanation": "Props flow down from parent to child."
+  },
+  {
+   "id": "react_basics_3",
+   "concept_id": "react_basics",
+   "question": "Component names must start with...",
+   "options": [
+    "An uppercase letter",
+    "A lowercase letter",
+    "An underscore",
+    "A number"
+   ],
+   "correct_index": 0,
+   "explanation": "Lowercase names are treated as HTML tags."
+  },
+  {
+   "id": "react_basics_4",
+   "concept_id": "react_basics",
+   "question": "What is the `key` prop used for in lists?",
+   "options": [
+    "Styling list items",
+    "Accessibility labels",
+    "Letting React identify items between renders",
+    "Sorting items"
+   ],
+   "correct_index": 2,
+   "explanation": "Stable keys let React update the right items."
+  },
+  {
+   "id": "react_basics_5",
+   "concept_id": "react_basics",
+   "question": "Props are...",
+   "options": [
+    "Mutable local variables",
+    "Global state",
+    "Read-only inputs to a component",
+    "Only event handlers"
+   ],
+   "correct_index": 2,
+   "explanation": "A component must never modify its own props."
+  }
+ ],
+ "react_hooks": [
+  {
+   "id": "react_hooks_1",
+   "concept_id": "react_hooks",
+   "question": "With `const [n, setN] = useState(0)`, how do you safely increment based on the previous value?",
+   "options": [
+    "n++",
+    "n = n + 1",
+    "setN.increment()",
+    "setN(prev => prev + 1)"
+   ],
+   "correct_index": 3,
+   "explanation": "The updater form avoids stale values."
+  },
+  {
+   "id": "react_hooks_2",
+   "concept_id": "react_hooks",
+   "question": "When does `useEffect(fn, [])` run fn?",
+   "options": [
+    "After every render",
+    "Once after the first render",
+    "Never",
+    "Before the first render"
+   ],
+   "correct_index": 1,
+   "explanation": "An empty dependency array means mount only."
+  },
+  {
+   "id": "react_hooks_3",
+   "concept_id": "react_hooks",
+   "question": "What is a rule of hooks?",
+   "options": [
+    "Call hooks at the top level of components, not inside loops or conditions",
+    "Hooks only work in class components",
+    "Call hooks anywhere",
+    "Hooks must be inside useEffect"
+   ],
+   "correct_index": 0,
+   "explanation": "Hook order must be identical on every render."
+  },
+  {
+   "id": "react_hooks_4",
+   "concept_id": "react_hooks",
+   "question": "Why does `arr.push(x)` on a state array not update the UI?",
+   "options": [
+    "push is asynchronous",
+    "State is compared by reference; mutation doesn't trigger a re-render",
+    "Arrays are not allowed in state",
+    "State arrays are frozen"
+   ],
+   "correct_index": 1,
+   "explanation": "Create a new array instead: setArr([...arr, x])."
+  },
+  {
+   "id": "react_hooks_5",
+   "concept_id": "react_hooks",
+   "question": "When does a useEffect cleanup function run?",
+   "options": [
+    "After every click",
+    "Only on mount",
+    "Only on errors",
+    "Before the next effect run and on unmount"
+   ],
+   "correct_index": 3,
+   "explanation": "Cleanup undoes the previous effect (timers, subscriptions)."
+  }
+ ],
+ "react_data_fetching": [
+  {
+   "id": "react_data_fetching_1",
+   "concept_id": "react_data_fetching",
+   "question": "Where do you typically start a fetch on mount?",
+   "options": [
+    "In a constructor",
+    "Directly in the component body",
+    "Inside useEffect with an empty dependency array",
+    "Inside the JSX return"
+   ],
+   "correct_index": 2,
+   "explanation": "Effects are for side effects like network requests."
+  },
+  {
+   "id": "react_data_fetching_2",
+   "concept_id": "react_data_fetching",
+   "question": "Why is calling fetch directly in the component body a bug?",
+   "options": [
+    "It blocks the network",
+    "It is a syntax error",
+    "It re-runs every render and can loop forever when it sets state",
+    "It is perfectly fine"
+   ],
+   "correct_index": 2,
+   "explanation": "Setting state re-renders, which fetches again, and so on."
+  },
+  {
+   "id": "react_data_fetching_3",
+   "concept_id": "react_data_fetching",
+   "question": "Which states should a data-fetching UI usually handle?",
+   "options": [
+    "None of them",
+    "Only data",
+    "Only error",
+    "loading, error and data"
+   ],
+   "correct_index": 3,
+   "explanation": "Users need feedback while waiting and when things fail."
+  },
+  {
+   "id": "react_data_fetching_4",
+   "concept_id": "react_data_fetching",
+   "question": "Why is `useEffect(async () => {...})` discouraged?",
+   "options": [
+    "It disables other hooks",
+    "The async function returns a Promise instead of a cleanup function",
+    "It is a syntax error",
+    "It is slower"
+   ],
+   "correct_index": 1,
+   "explanation": "Define an async function inside the effect and call it."
+  },
+  {
+   "id": "react_data_fetching_5",
+   "concept_id": "react_data_fetching",
+   "question": "How do you avoid setting state from a stale or unmounted fetch?",
+   "options": [
+    "Wrap it in setTimeout",
+    "Abort the request (AbortController) or ignore the result in the effect cleanup",
+    "Nothing is needed",
+    "Use var instead of let"
+   ],
+   "correct_index": 1,
+   "explanation": "Cleanup cancels or ignores outdated responses."
+  }
+ ]
+}

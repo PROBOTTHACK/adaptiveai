@@ -1,0 +1,103 @@
+{
+ "concepts": [
+  {
+   "id": "html_basics",
+   "name": "HTML Basics",
+   "prereqs": [],
+   "cluster": "frontend"
+  },
+  {
+   "id": "css_basics",
+   "name": "CSS Basics",
+   "prereqs": [
+    "html_basics"
+   ],
+   "cluster": "frontend"
+  },
+  {
+   "id": "js_basics",
+   "name": "JavaScript Basics",
+   "prereqs": [],
+   "cluster": "javascript"
+  },
+  {
+   "id": "js_functions",
+   "name": "Functions, Scope & Closures",
+   "prereqs": [
+    "js_basics"
+   ],
+   "cluster": "javascript"
+  },
+  {
+   "id": "js_async",
+   "name": "Promises & async/await",
+   "prereqs": [
+    "js_functions"
+   ],
+   "cluster": "javascript"
+  },
+  {
+   "id": "js_fetch",
+   "name": "Fetch API",
+   "prereqs": [
+    "js_async"
+   ],
+   "cluster": "javascript"
+  },
+  {
+   "id": "react_basics",
+   "name": "React Components & Props",
+   "prereqs": [
+    "js_functions",
+    "html_basics"
+   ],
+   "cluster": "react"
+  },
+  {
+   "id": "react_hooks",
+   "name": "State & Effects (Hooks)",
+   "prereqs": [
+    "react_basics"
+   ],
+   "cluster": "react"
+  },
+  {
+   "id": "react_data_fetching",
+   "name": "Data Fetching in React",
+   "prereqs": [
+    "react_hooks",
+    "js_fetch"
+   ],
+   "cluster": "react"
+  }
+ ],
+ "clusters": [
+  {
+   "id": "frontend",
+   "name": "Frontend Foundations",
+   "concepts": [
+    "html_basics",
+    "css_basics"
+   ]
+  },
+  {
+   "id": "javascript",
+   "name": "JavaScript Essentials",
+   "concepts": [
+    "js_basics",
+    "js_functions",
+    "js_async",
+    "js_fetch"
+   ]
+  },
+  {
+   "id": "react",
+   "name": "React Mastery",
+   "concepts": [
+    "react_basics",
+    "react_hooks",
+    "react_data_fetching"
+   ]
+  }
+ ]
+}
