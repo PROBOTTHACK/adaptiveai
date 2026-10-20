@@ -6,11 +6,11 @@ import { statusOf } from "./status.js";
 export const cx = (...c) => c.filter(Boolean).join(" ");
 
 const BUTTON_SIZE = {
-  sm: { box: "h-11 gap-2 px-4 text-[15px]", withDisc: "pr-1.5", disc: "size-8" },
-  md: { box: "h-12 gap-2.5 px-5", withDisc: "pr-1.5", disc: "size-9" },
-  lg: { box: "h-14 gap-3 px-6", withDisc: "pr-2", disc: "size-10" },
-  xl: { box: "h-[60px] gap-3 px-6 text-[17px]", withDisc: "pr-2", disc: "size-11" },
-  hero: { box: "h-16 gap-2.5 px-6 text-[17px]", withDisc: "pr-2", disc: "size-12" },
+  sm: { box: "h-11 gap-2 px-4 text-[15px]", withDisc: "pr-1.5", disc: "size-8", balance: "pl-8" },
+  md: { box: "h-12 gap-2.5 px-5", withDisc: "pr-1.5", disc: "size-9", balance: "pl-9" },
+  lg: { box: "h-14 gap-3 px-6", withDisc: "pr-2", disc: "size-10", balance: "pl-10" },
+  xl: { box: "h-[60px] gap-3 px-6 text-[17px]", withDisc: "pr-2", disc: "size-11", balance: "pl-11" },
+  hero: { box: "h-16 gap-2.5 px-6 text-[17px]", withDisc: "pr-2", disc: "size-12", balance: "pl-12" },
 };
 const BUTTON_VARIANT = {
   primary: { box: "lift bg-ink text-white", disc: "bg-white text-ink" },
@@ -26,7 +26,8 @@ const DISC_GLYPH = { arrow: I.ArrowRight, play: I.Play };
 
 /**
  * The one button. `icon` / `iconRight` are plain glyphs; `arrow` adds the trailing round disc ("arrow" or "play") and
- * `disc` overrides its colours. `round` makes an icon-only circle (give it an aria-label).
+ * `disc` overrides its colours. `round` makes an icon-only circle (give it an aria-label). On a `block` button the disc
+ * sits in the right corner and the label stays centred.
  * Renders an <a> with `as="a"`. `loading` shows a spinner and blocks clicks.
  */
 export function Button({
@@ -70,7 +71,7 @@ export function Button({
       ) : (
         Icon && <Icon />
       )}
-      {children}
+      {block && Glyph ? <span className={cx("flex-1 text-center", s.balance)}>{children}</span> : children}
       {IconRight && !loading && <IconRight />}
       {Glyph && (
         <span aria-hidden="true" className={cx("grid shrink-0 place-items-center rounded-full", s.disc, disc ?? v.disc)}>
