@@ -47,6 +47,7 @@ Tests always run in mock mode on in-memory SQLite: they never touch your databas
 |---|---|---|
 | `LLM_MODE` | `mock` | `mock` = template lessons, no network. `live` = try the providers below. Read at API start: restart after changing. |
 | `GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `MISTRAL_API_KEY` | empty | Any subset. Providers without a key are skipped. |
+| `YOUTUBE_API_KEY` | empty | Optional. Empty = the lesson carousel shows the hand-picked videos in `backend/app/data/videos.json`. Set = top YouTube search results per concept (Data API v3 `search.list`, 100 of the free 10,000 daily quota units per search), cached for 7 days; on any API error the cache or the curated list is shown. |
 | `DATABASE_URL` | `sqlite:///./adaptiveai.db` | Relative to the API's working directory (`backend/`). |
 | `PUBLIC_BASE_URL` | empty | Optional origin where the frontend is served, e.g. `https://learn.example.org`. Certificates then show an absolute `…/verify/<id>` link. Empty = relative link in the PDF; the app uses the browser's origin (fine locally). |
 

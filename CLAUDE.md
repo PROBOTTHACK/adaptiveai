@@ -9,7 +9,8 @@ Full spec: `docs/SPEC.md` (read once per session, only the parts you need). Mile
 
 ## Scope (do not exceed; if something seems to need more, ask)
 IN: name-only login, goal+deadline, diagnostic, path, modules, tests, branch/merge, pacing, certificate (PDF + verify), simple UI.
-OUT: JWT/passwords, Alembic, Docker, Postgres, Redis, vector DB, rate-limit engine, provider key rotation, YouTube API,
+OUT: JWT/passwords, Alembic, Docker, Postgres, Redis, vector DB, rate-limit engine, provider key rotation, YouTube API (exception, approved: optional live source for the lesson video carousel in
+`videos.py`, curated `data/videos.json` by default),
 clarifying questions, gamification, proctoring, more subjects.
 
 ## Stack

@@ -1,5 +1,5 @@
 // Lesson: pastel hero, numbered sections with code, key takeaways and the quiz start; side rail with the outline,
-// where the concept fits, a video search and the lesson source.
+// where the concept fits and the lesson source. Recommended videos sit between the takeaways and the quiz.
 import { useMemo, useState } from "react";
 import { api } from "../api.js";
 import { ACTIONABLE, buildModel, conceptName, prereqs, unlocks } from "../lib/graph.js";
@@ -30,6 +30,7 @@ import {
   cx,
 } from "../ui/kit.jsx";
 import { Page } from "../ui/Shell.jsx";
+import { LessonVideos } from "./LessonVideos.jsx";
 
 const isTemplate = (servedBy) => servedBy === "mock" || servedBy === "template";
 
@@ -145,7 +146,7 @@ export default function Workspace({ goalId, itemId, onExit, onStart }) {
     );
   if (!mod.data) return <LessonSkeleton slow={mod.slow} />;
 
-  const { lesson, video_url, served_by } = mod.data;
+  const { lesson, videos, video_source, video_url, served_by } = mod.data;
   const refresher = item.kind === "branch";
   const tone = refresher ? "bg-peach" : conceptLook(item.concept_id).fill;
   const blocked = blockedReason(item);
@@ -190,6 +191,7 @@ export default function Workspace({ goalId, itemId, onExit, onStart }) {
               ))}
             </ul>
           </Card>
+          <LessonVideos videos={videos} source={video_source} searchUrl={video_url} topic={conceptName(item.concept_id)} />
           <section aria-label="Quiz" className="flex flex-col gap-3 pt-1">
             <p className="m-0 text-sm text-ink-faint">
               Pass with {PASS_OVERALL * 100}% overall and no concept under {MIN_CONCEPT_SCORE * 100}%. A weak prerequisite opens a short refresher;
@@ -224,23 +226,6 @@ export default function Workspace({ goalId, itemId, onExit, onStart }) {
             </ol>
           </Card>
           {!ctx.error && <WhereItFits model={model} conceptId={item.concept_id} />}
-          <Card
-            as="a"
-            href={video_url}
-            target="_blank"
-            rel="noreferrer"
-            tone="butter"
-            radius="card"
-            pad="none"
-            className="lift flex items-center gap-3.5 px-5 py-[18px] text-ink no-underline"
-          >
-            <IconDisc icon={I.Video} size="panel" className="bg-ink text-white" />
-            <span className="flex-1">
-              <span className="block font-bold">Prefer video?</span>
-              <span className="block text-sm text-ink-soft">Search YouTube for {conceptName(item.concept_id)}</span>
-            </span>
-            <I.External className="size-4" />
-          </Card>
           <p className="m-0 flex items-start gap-2.5 px-2 py-1 text-sm text-ink-faint">
             <Dot className={cx("mt-[7px]", isTemplate(served_by) ? "bg-detour" : "bg-mastery")} />
             {isTemplate(served_by)

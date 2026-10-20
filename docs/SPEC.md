@@ -12,7 +12,9 @@
 3. **Diagnostic**: 1 random question per target concept. Correct -> concept `confidence=1.0` (skipped from path, `mastered=true`);
    wrong -> `confidence=0.0`.
 4. **Path**: topological order of non-skipped target concepts, one main PathItem each. First is `available`, rest `locked`.
-5. **Module**: lesson for the item's concept (LLM or template, cached) + YouTube *search URL* (`https://www.youtube.com/results?search_query=<name>+tutorial`) + practice task.
+5. **Module**: lesson for the item's concept (LLM or template, cached) + YouTube *search URL* (`https://www.youtube.com/results?search_query=<name>+tutorial`) + practice task
+   + a carousel of recommended videos (opens on YouTube): the curated `data/videos.json` by default, or live YouTube Data API
+   search results when `YOUTUBE_API_KEY` is set (cached per concept for 7 days; any failure falls back to cache, then curated).
 6. **Test**: 5 questions from the bank (see 3). Submit -> grader -> engine decides next state.
 7. **Dashboard** (on the path page): % done, pacing, active branches, certificates.
 
@@ -67,7 +69,7 @@ Diagnostic questions are stored on Goal (`diagnostic` JSON, server-side) so subm
 - POST /goals {cluster_id, deadline, weekly_hours} -> goal + diagnostic questions (answers stripped)
 - POST /goals/{id}/diagnostic {answers:{question_id:index}} -> confidences + created path
 - GET /goals/{id}/path -> items grouped (main + branches with parent), pacing, progress, certificates
-- GET /items/{id}/module -> lesson (generated/cached) + video_url
+- GET /items/{id}/module -> lesson (generated/cached) + videos [{id, title, channel}] + video_source ("curated" | "youtube") + video_url
 - POST /items/{id}/test/start -> {attempt_id, questions(no answers)} · POST /items/{id}/test/submit {attempt_id, answers}
   -> {overall, concept_scores, passed, per-question explanations, outcome: advance|branch_created|merged|retry|goal_completed, new_certificates}
 - GET /certificates/{public_id}/pdf · GET /verify/{public_id} (public: valid, holder name, cluster, date)

@@ -69,6 +69,14 @@ class ModuleContent(Base):
     served_by: Mapped[str] = mapped_column(String(40))
 
 
+class VideoCache(Base):
+    """Live YouTube results per concept (only when YOUTUBE_API_KEY is set); refreshed after videos.CACHE_TTL."""
+    __tablename__ = "video_cache"
+    concept_id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    videos: Mapped[list] = mapped_column(JSON)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
 class TestAttempt(Base):
     __tablename__ = "test_attempts"
     __test__ = False  # not a pytest class

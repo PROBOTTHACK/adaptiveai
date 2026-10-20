@@ -3,6 +3,7 @@ import random
 from datetime import date, timedelta
 
 os.environ["LLM_MODE"] = "mock"  # tests always run mock
+os.environ["YOUTUBE_API_KEY"] = ""  # tests never call YouTube (set before .env is read; setdefault keeps it)
 
 import pytest
 from sqlalchemy import create_engine, select

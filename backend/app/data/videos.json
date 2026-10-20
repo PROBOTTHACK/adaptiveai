@@ -1,0 +1,50 @@
+{
+  "html_basics": [
+    { "id": "UB1O30fR-EE", "title": "HTML Crash Course For Absolute Beginners", "channel": "Traversy Media" },
+    { "id": "qz0aGYrrlhU", "title": "HTML Tutorial for Beginners: HTML Crash Course", "channel": "Programming with Mosh" },
+    { "id": "pQN-pnXPaVg", "title": "HTML Full Course - Build a Website Tutorial", "channel": "freeCodeCamp.org" }
+  ],
+  "css_basics": [
+    { "id": "OEV8gMkCHXQ", "title": "CSS in 100 Seconds", "channel": "Fireship" },
+    { "id": "yfoY53QXEnI", "title": "CSS Crash Course For Absolute Beginners", "channel": "Traversy Media" },
+    { "id": "1Rs2ND1ryYc", "title": "CSS Tutorial - Zero to Hero (Complete Course)", "channel": "freeCodeCamp.org" }
+  ],
+  "js_basics": [
+    { "id": "DHjqpvDnNGE", "title": "JavaScript in 100 Seconds", "channel": "Fireship" },
+    { "id": "hdI2bqOjy3c", "title": "JavaScript Crash Course For Beginners", "channel": "Traversy Media" },
+    { "id": "W6NZfCO5SIk", "title": "JavaScript Course for Beginners", "channel": "Programming with Mosh" },
+    { "id": "PkZNo7MFNFg", "title": "Learn JavaScript - Full Course for Beginners", "channel": "freeCodeCamp.org" }
+  ],
+  "js_functions": [
+    { "id": "N8ap4k_1QEQ", "title": "JavaScript Functions", "channel": "Programming with Mosh" },
+    { "id": "3a0I8ICR1Vg", "title": "Learn Closures In 7 Minutes", "channel": "Web Dev Simplified" },
+    { "id": "vKJpN5FAeF4", "title": "Closures Explained in 100 Seconds", "channel": "Fireship" }
+  ],
+  "js_async": [
+    { "id": "DHvZLI7Db8E", "title": "JavaScript Promises In 10 Minutes", "channel": "Web Dev Simplified" },
+    { "id": "vn3tm0quoqE", "title": "The Async Await Episode I Promised", "channel": "Fireship" },
+    { "id": "PoRJizFvM7s", "title": "Async JS Crash Course - Callbacks, Promises, Async Await", "channel": "Traversy Media" }
+  ],
+  "js_fetch": [
+    { "id": "cuEtnrL9-H0", "title": "Learn Fetch API In 6 Minutes", "channel": "Web Dev Simplified" },
+    { "id": "Oive66jrwBs", "title": "Fetch API Introduction", "channel": "Traversy Media" },
+    { "id": "PoRJizFvM7s", "title": "Async JS Crash Course - Callbacks, Promises, Async Await", "channel": "Traversy Media" }
+  ],
+  "react_basics": [
+    { "id": "Tn6-PIqc4UM", "title": "React in 100 Seconds", "channel": "Fireship" },
+    { "id": "SqcY0GlETPk", "title": "React Tutorial for Beginners", "channel": "Programming with Mosh" },
+    { "id": "w7ejDZ8SWv8", "title": "React JS Crash Course", "channel": "Traversy Media" },
+    { "id": "bMknfKXIFA8", "title": "React Course - Beginner's Tutorial for React JavaScript Library", "channel": "freeCodeCamp.org" }
+  ],
+  "react_hooks": [
+    { "id": "TNhaISOUy6Q", "title": "10 React Hooks Explained", "channel": "Fireship" },
+    { "id": "O6P86uwfdR0", "title": "Learn useState In 15 Minutes - React Hooks Explained", "channel": "Web Dev Simplified" },
+    { "id": "0ZJgIjIuY7U", "title": "Learn useEffect In 13 Minutes", "channel": "Web Dev Simplified" }
+  ],
+  "react_data_fetching": [
+    { "id": "00lxm_doFYw", "title": "Fetching Data in React - Complete Tutorial", "channel": "Cosden Solutions" },
+    { "id": "0ZJgIjIuY7U", "title": "Learn useEffect In 13 Minutes", "channel": "Web Dev Simplified" },
+    { "id": "novnyCaa7To", "title": "React Query in 100 Seconds", "channel": "Fireship" },
+    { "id": "r8Dg0KVnfMA", "title": "Learn React Query In 50 Minutes", "channel": "Web Dev Simplified" }
+  ]
+}

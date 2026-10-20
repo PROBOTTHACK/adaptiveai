@@ -4,5 +4,6 @@ export * from "./data.jsx";
 export * from "./feedback.jsx";
 export * from "./controls.jsx";
 export * from "./content.jsx";
+export * from "./Carousel.jsx";
 export { EDGE, STATUS, statusOf } from "./status.js";
 export { conceptLook, pastelAt } from "./concepts.js";

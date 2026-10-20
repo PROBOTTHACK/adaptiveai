@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import llm
+from app import llm, videos
 from app.db import get_db
 from app.engine import graph
 from app.engine.branching import submit_attempt
@@ -134,8 +134,10 @@ def get_path(goal_id: int, user: User = Depends(current_user), db: Session = Dep
 def module(item_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
     item = _own_item(db, item_id, user)
     lesson, served_by = llm.get_lesson(db, item.concept_id)
+    recommended, video_source = videos.get_videos(db, item.concept_id)
     name = graph.concept_name(item.concept_id)
     return {"item": _item_out(db, item), "lesson": lesson, "served_by": served_by,
+            "videos": recommended, "video_source": video_source,
             "video_url": "https://www.youtube.com/results?search_query=" + name.replace(" ", "+") + "+tutorial"}
 
 
