@@ -1,150 +1,136 @@
-// The path as a branch/merge route: main line, refresher lanes forking off the paused parent and merging back into it.
-import { useEffect, useRef, useState } from "react";
-import { ACTIONABLE, clusterName, conceptName } from "../lib/graph.js";
+// The path as a vertical route: main stops in order, refresher detours indented under the module they paused, and the
+// certificate at the end. Built from GET /path items (with nested branches).
+import { useEffect, useRef } from "react";
+import { ACTIONABLE, conceptName } from "../lib/graph.js";
+import { pct } from "../lib/format.js";
 import { prefersReducedMotion } from "../lib/hooks.js";
 import * as I from "../ui/icons.jsx";
-import { Button, EmptyState, STATE, StatePill, cx } from "../ui/kit.jsx";
+import { Button, Card, EmptyState, IconDisc, STATUS, cx } from "../ui/kit.jsx";
 
-const ROW = {
-  passed: "border-ink-100 bg-ink-50/70",
-  available: "border-signal-200 bg-white shadow-[0_0_0_3px_rgb(110_91_245/0.08)]",
-  in_progress: "border-signal-300 bg-white shadow-[0_0_0_3px_rgb(110_91_245/0.12)]",
-  paused: "border-detour-300 bg-[repeating-linear-gradient(135deg,var(--color-detour-50)_0_8px,#fff_8px_16px)]",
-  locked: "border-ink-100 bg-white",
-};
-const NODE = {
-  passed: "bg-mastery-500 text-white",
-  available: "bg-signal-600 text-white",
-  in_progress: "bg-signal-600 text-white",
-  paused: "bg-detour-400 text-ink-950",
-  locked: "bg-ink-200 text-ink-500",
-};
+const INDENT = 44;
 
-function RouteItem({ item, lane, last, onOpenItem, highlightItemId }) {
+/** Flatten main items and their (nested) refresher lanes in reading order. */
+function stops(items, out = []) {
+  for (const item of items) {
+    out.push(item);
+    for (const b of item.branches) stops(b.items, out);
+  }
+  return out;
+}
+
+function stopView(item, model) {
+  const refresher = item.kind === "branch";
+  const isResume = model.resume?.id === item.id;
+  if (item.status === "passed")
+    return { kind: "passed", sub: refresher ? "Done · merged back" : `Mastered · ${pct(model.path.mastery[item.concept_id]?.confidence ?? 1)}` };
+  if (item.status === "paused") return { kind: "paused", sub: "Paused · on detour" };
+  if (ACTIONABLE.includes(item.status)) {
+    if (refresher)
+      return { kind: "detour", sub: `Refresher · closes a gap in ${conceptName(item.concept_id)}`, ring: "border-[3px] border-dashed border-detour" };
+    const merged = item.branches.some((b) => b.status === "resolved");
+    return {
+      kind: isResume ? "current" : item.status,
+      sub: merged ? "Merged back · retake" : item.status === "in_progress" ? "Continue here" : "Up next",
+      ring: "border-[3px] border-ink",
+    };
+  }
+  return { kind: "locked", sub: "Locked" };
+}
+
+function Stop({ number, title, view, depth, last, line, highlight, actions, note }) {
+  const s = STATUS[view.kind];
   const ref = useRef(null);
-  const hl = item.id === highlightItemId;
   useEffect(() => {
-    if (hl) ref.current?.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
-  }, [hl]);
-  const refresher = lane === "branch";
-  const actionable = ACTIONABLE.includes(item.status);
-  const activeBranch = item.branches.find((b) => b.status === "active");
-  const Glyph = STATE[item.status].icon;
+    if (highlight) ref.current?.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+  }, [highlight]);
   return (
-    <li className="relative pl-12">
-      {!refresher && (
-        <span aria-hidden="true" className={cx("absolute left-[19px] top-0 w-0.5 bg-ink-200", last && !item.branches.length ? "h-6" : "bottom-0")} />
-      )}
-      <span aria-hidden="true" className={cx("absolute left-[10px] top-[15px] z-10 grid size-5 place-items-center rounded-full ring-4 ring-white", NODE[item.status])}>
-        <Glyph className="size-3" />
-      </span>
+    <li ref={ref} className="flex gap-4" style={{ paddingLeft: depth * INDENT }}>
+      <div className="flex w-[52px] shrink-0 flex-col items-center">
+        <IconDisc icon={s.glyph} size="xl" className={cx(s.disc, "box-border", view.ring)} />
+        <span aria-hidden="true" className={cx("min-h-[22px] w-0 flex-1 border-l-4", last ? "border-transparent" : line)} />
+      </div>
       <div
-        ref={ref}
         className={cx(
-          "mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border px-4 py-3 transition-shadow duration-300",
-          ROW[item.status],
-          hl && "ring-2 ring-mastery-400 ring-offset-2"
+          "flex min-w-0 flex-1 flex-wrap items-start justify-between gap-2.5 pb-[22px] pt-1",
+          highlight && "rounded-tile outline-2 outline-offset-4 outline-mastery"
         )}
       >
-        <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-medium text-ink-500">
-            {refresher ? `Refresher · depth ${item.depth}` : `Module ${item.position + 1}`} · {clusterName(item.concept_id)}
+        <div className="min-w-0">
+          <p className={cx("m-0 font-display text-[13px] font-extrabold tracking-[0.06em]", depth ? "text-detour-ink" : "text-ink-faint")}>
+            {number}
           </p>
-          <p className={cx("truncate font-medium", item.status === "locked" ? "text-ink-500" : "text-ink-900")}>{item.title}</p>
-          {item.status === "paused" && activeBranch && (
-            <p className="mt-1 flex items-center gap-1.5 text-[12px] font-medium text-detour-700">
-              <I.Pause className="size-3.5" />
-              Paused. It resumes here when the refresher below is passed.
-            </p>
-          )}
-          {hl && (
-            <p className="mt-1 flex items-center gap-1.5 text-[12px] font-medium text-mastery-700">
-              <I.Merge className="size-3.5" />
-              You're back on this module. Retake its assessment to continue.
-            </p>
-          )}
+          <p className="m-0 text-[17px] font-bold">{title}</p>
+          <p className={cx("m-0 text-sm font-semibold", s.sub)}>{view.sub}</p>
+          {note}
         </div>
-        <StatePill state={item.status} />
-        {actionable && (
-          <Button size="sm" variant={refresher ? "detour" : "primary"} iconRight={I.ArrowRight} onClick={() => onOpenItem(item.id)}>
-            {item.status === "in_progress" ? "Continue" : "Start"}
-          </Button>
-        )}
+        {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
       </div>
-      {item.branches.map((b) => (
-        <BranchLane key={b.id} branch={b} parent={item} onOpenItem={onOpenItem} highlightItemId={highlightItemId} />
-      ))}
     </li>
   );
 }
 
-function BranchLane({ branch, parent, onOpenItem, highlightItemId }) {
-  const resolved = branch.status === "resolved";
-  const [open, setOpen] = useState(!resolved);
-  const gaps = [...new Set(branch.items.map((i) => conceptName(i.concept_id)))];
-  const dash = resolved ? undefined : "4 4";
-  return (
-    <div className="relative mb-3">
-      {/* fork: from the parent's rail (x=20 in the parent row) into this lane's rail (x=20 here, 48px further right) */}
-      <svg aria-hidden="true" className="absolute -left-[28px] -top-3 overflow-visible" width="48" height="28">
-        <path d="M0,0 C0,18 48,10 48,28" fill="none" stroke="#f5a524" strokeWidth="2" strokeDasharray={dash} />
-      </svg>
-      <span
-        aria-hidden="true"
-        className={cx("absolute bottom-7 left-[19px] top-4 w-0 border-l-2", resolved ? "border-detour-300" : "border-dashed border-detour-400")}
-      />
-      <div className="relative pb-2 pl-12">
-        <button
-          type="button"
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
-          className="inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-0.5 rounded-full bg-detour-50 px-3 py-1 text-left text-[12px] font-semibold text-detour-800 ring-1 ring-inset ring-detour-200 transition-colors hover:bg-detour-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-detour-500"
-        >
-          <I.Branch className="size-3.5" />
-          Refresher · depth {branch.depth} · gap in {gaps.join(", ")}
-          <span className="font-medium text-detour-700">{resolved ? "· merged" : "· active"}</span>
-          <I.ChevronDown className={cx("size-3.5 transition-transform", open && "rotate-180")} />
-        </button>
-      </div>
-      {open && (
-        <ol aria-label={`Refresher for ${parent.title}`}>
-          {branch.items.map((it, i) => (
-            <RouteItem key={it.id} item={it} lane="branch" last={i === branch.items.length - 1} onOpenItem={onOpenItem} highlightItemId={highlightItemId} />
-          ))}
-        </ol>
-      )}
-      <div className="relative flex items-center gap-1.5 pb-3 pl-12 text-[12px] font-medium text-detour-700">
-        <svg aria-hidden="true" className="absolute -bottom-1 -left-[28px] overflow-visible" width="48" height="24">
-          <path d="M48,0 C48,16 0,8 0,24" fill="none" stroke="#f5a524" strokeWidth="2" strokeDasharray={dash} />
-        </svg>
-        <I.Merge className="size-3.5 shrink-0" />
-        {resolved ? (
-          <span>
-            Merged back into <strong className="font-semibold">“{parent.title}”</strong>
-          </span>
-        ) : (
-          <span>
-            Merges back into <strong className="font-semibold">“{parent.title}”</strong> when passed
-          </span>
-        )}
-      </div>
-    </div>
-  );
-}
-
-export function RouteView({ model, onOpenItem, highlightItemId }) {
-  const items = model.path.items;
+export function RouteView({ model, onOpenItem, onShowOnMap, highlightItemId }) {
+  const items = stops(model.path.items);
   if (!items.length)
     return (
       <EmptyState icon={I.Check} title="No modules on this path">
         The diagnostic recognised every concept in this goal, so there is nothing left to study.
       </EmptyState>
     );
+  const cert = model.path.certificates.find((c) => c.cluster_id === model.path.goal.cluster_id);
   return (
-    <ol aria-label="Learning route" className="relative">
-      {items.map((it, i) => (
-        <RouteItem key={it.id} item={it} lane="main" last={i === items.length - 1} onOpenItem={onOpenItem} highlightItemId={highlightItemId} />
-      ))}
-    </ol>
+    <Card as="ol" aria-label="Learning route" className="m-0 box-border w-full max-w-[760px] list-none self-center p-[clamp(18px,3vw,32px)]">
+      {items.map((it, i) => {
+        const v = stopView(it, model);
+        const next = items[i + 1];
+        const detourLine = it.kind === "branch" || next?.kind === "branch";
+        const line = detourLine
+          ? "border-dashed border-detour"
+          : it.status === "passed"
+            ? "border-solid border-mastery"
+            : "border-solid border-track";
+        const actionable = ACTIONABLE.includes(it.status);
+        return (
+          <Stop
+            key={it.id}
+            number={it.kind === "branch" ? `DETOUR · DEPTH ${it.depth}` : `STOP ${String(it.position + 1).padStart(2, "0")}`}
+            title={it.title}
+            view={v}
+            depth={it.depth}
+            line={line}
+            highlight={it.id === highlightItemId}
+            note={
+              it.id === highlightItemId && (
+                <p className="m-0 mt-1 flex items-center gap-1.5 text-[13px] font-semibold text-mastery-deep">
+                  <I.Branch className="size-3.5" />
+                  You're back on this module. Retake its assessment to continue.
+                </p>
+              )
+            }
+            actions={
+              <>
+                {actionable && (
+                  <Button size="sm" variant={it.kind === "branch" ? "detour" : "primary"} arrow onClick={() => onOpenItem(it.id)}>
+                    {it.status === "in_progress" ? "Continue" : "Start"}
+                  </Button>
+                )}
+                {onShowOnMap && (
+                  <Button size="sm" variant="outline" onClick={() => onShowOnMap(it.concept_id)}>
+                    On map
+                  </Button>
+                )}
+              </>
+            }
+          />
+        );
+      })}
+      <Stop
+        number="GOAL"
+        title="Certificate"
+        view={cert ? { kind: "mastered", sub: "Issued" } : { kind: "locked", sub: "Finish every stop" }}
+        depth={0}
+        last
+      />
+    </Card>
   );
 }

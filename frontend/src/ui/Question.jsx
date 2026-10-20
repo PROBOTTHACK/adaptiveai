@@ -1,22 +1,58 @@
-// Shared question UI for the diagnostic and the assessment: option cards, step rail, keyboard shortcuts.
+// Shared question UI for the diagnostic and the assessment: pastel question card, answer cards, keyboard shortcuts.
 import { useEffect } from "react";
-import { cx, focusRing } from "./kit.jsx";
-import * as I from "./icons.jsx";
+import { pastelAt } from "./concepts.js";
+import { Chip, cx } from "./primitives.jsx";
 
 const LETTERS = "ABCDEFGH";
 
-export function OptionList({ q, value, onChange, disabled = false }) {
+/** Pastel card with the concept chip, the n/total counter, the prompt and (as children) the answers. */
+export function QuestionCard({ q, index, total, chip, tone = pastelAt(index), headingRef, children }) {
   return (
-    <div role="radiogroup" aria-labelledby={`${q.id}-prompt`} className="space-y-3">
+    <div className={cx("flex animate-rise flex-col gap-5 rounded-hero p-[clamp(22px,4vw,40px)]", tone)}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {chip}
+        <span className="font-display text-lg font-extrabold tabular-nums">
+          {index + 1}
+          <span className="text-ink-muted">/{total}</span>
+        </span>
+      </div>
+      <h1
+        id={`${q.id}-prompt`}
+        ref={headingRef}
+        tabIndex={-1}
+        className="m-0 text-pretty font-display text-[clamp(24px,3vw,32px)] font-bold leading-[1.2] tracking-[-0.02em] outline-none"
+      >
+        {q.question}
+      </h1>
+      {children}
+    </div>
+  );
+}
+
+/** Concept label for a QuestionCard. */
+export const QuestionChip = ({ children, mono }) => (
+  <Chip tone="glass" size="lg" mono={mono}>
+    {children}
+  </Chip>
+);
+
+/** Radio answers as large cards; the chosen one turns ink. `columns` lays them out in a responsive grid. */
+export function OptionList({ q, value, onChange, columns = false, disabled = false }) {
+  return (
+    <div
+      role="radiogroup"
+      aria-labelledby={`${q.id}-prompt`}
+      className={cx("grid gap-2.5", columns && "grid-cols-[repeat(auto-fit,minmax(min(280px,100%),1fr))]")}
+    >
       {q.options.map((opt, i) => {
         const on = value === i;
         return (
           <label
             key={i}
             className={cx(
-              "group relative flex cursor-pointer items-start gap-4 rounded-2xl border bg-white px-4 py-4 transition-[border-color,box-shadow,background-color] duration-150 sm:px-5",
-              on ? "border-signal-500 bg-signal-50/70 shadow-[0_0_0_3px_rgb(110_91_245/0.15)]" : "border-ink-200 hover:border-ink-300 hover:bg-ink-50/70",
-              "has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-signal-500",
+              "lift flex min-h-16 cursor-pointer items-center gap-3 rounded-tile border-2 border-ink px-4 py-3 text-base font-semibold",
+              on ? "bg-ink text-white" : "bg-white text-ink",
+              "has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-accent",
               disabled && "cursor-not-allowed opacity-60"
             )}
           >
@@ -24,44 +60,17 @@ export function OptionList({ q, value, onChange, disabled = false }) {
             <span
               aria-hidden="true"
               className={cx(
-                "grid size-8 shrink-0 place-items-center rounded-lg border font-mono text-[13px] font-medium transition-colors duration-150",
-                on ? "border-signal-600 bg-signal-600 text-white" : "border-ink-200 bg-ink-50 text-ink-600 group-hover:border-ink-300"
+                "grid size-8 shrink-0 place-items-center rounded-full font-display font-extrabold",
+                on ? "bg-white text-ink" : "bg-ink text-white"
               )}
             >
-              {on ? <I.Check className="size-4" /> : LETTERS[i]}
+              {LETTERS[i]}
             </span>
-            <span className="pt-1 text-[15px] leading-relaxed text-ink-800">{opt}</span>
+            <span>{opt}</span>
           </label>
         );
       })}
     </div>
-  );
-}
-
-/** Segmented step rail; each segment jumps to its question. */
-export function QuestionStepper({ total, current, answered, flagged = () => false, onJump, label = "Questions" }) {
-  return (
-    <ol aria-label={label} className="flex gap-1.5">
-      {Array.from({ length: total }, (_, i) => (
-        <li key={i} className="flex-1">
-          <button
-            type="button"
-            onClick={() => onJump(i)}
-            aria-current={i === current ? "step" : undefined}
-            aria-label={`Question ${i + 1}: ${answered(i) ? "answered" : "not answered"}${flagged(i) ? ", flagged" : ""}`}
-            className={cx("group block w-full rounded py-2", focusRing)}
-          >
-            <span
-              className={cx(
-                "block h-1.5 rounded-full transition-colors duration-200",
-                i === current ? "bg-signal-600" : answered(i) ? "bg-signal-300" : "bg-ink-200 group-hover:bg-ink-300",
-                flagged(i) && "outline-2 outline-offset-1 outline-detour-400"
-              )}
-            />
-          </button>
-        </li>
-      ))}
-    </ol>
   );
 }
 
