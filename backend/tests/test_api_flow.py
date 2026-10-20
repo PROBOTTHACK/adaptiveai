@@ -137,4 +137,5 @@ def test_auth_and_ownership(client):
     assert client.post(f"/goals/{goal_id}/diagnostic", headers=h1, json={"answers": {}}).status_code == 409
     locked = diag["path"]["items"][1]["id"]
     assert client.post(f"/items/{locked}/test/start", headers=h1).status_code == 409
-    assert [c["id"] for c in client.get("/clusters").json()] == ["frontend", "javascript", "react"]
+    assert [c["id"] for c in client.get("/clusters").json()] == ["frontend", "javascript", "react", "backend", "database",
+                                                                 "mern"]

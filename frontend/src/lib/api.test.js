@@ -34,6 +34,16 @@ test("submitTest POSTs attempt_id + answers to the item's submit endpoint with t
   assert.equal(init.signal, signal);
 });
 
+test("createGoal sends the learner profile with the goal (empty profile by default)", async () => {
+  reply = json(200, { goal: {} });
+  const profile = { level: "intermediate", background: "Python", aims: "a todo app" };
+  await api.createGoal("mern", "2026-12-01", 5, profile);
+  await api.createGoal("react", "2026-12-01", 3);
+  assert.equal(calls[0].url, "/api/goals");
+  assert.deepEqual(JSON.parse(calls[0].init.body), { cluster_id: "mern", deadline: "2026-12-01", weekly_hours: 5, profile });
+  assert.deepEqual(JSON.parse(calls[1].init.body).profile, {});
+});
+
 test("409 from the server rejects with status and the backend's detail", async () => {
   reply = json(409, { detail: "attempt already submitted" });
   await assert.rejects(api.submitTest(1, 2, {}), (e) => e.status === 409 && e.message === "attempt already submitted");

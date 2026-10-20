@@ -38,3 +38,17 @@ Done = `make test` green, works in mock mode, committed, this file ticked, CLAUD
   Outstanding (manual, by the user in a browser): the L4 UI changes ("Still generating" state, lesson timeout/retry, draft
   restore after refresh, restored-answers notice, absolute verify link); visuals, responsive layout, keyboard, reduced motion.
   Optional live check: one lesson with `LLM_MODE=live` (consumes provider quota; needs the user's approval).
+
+- [ ] **L5 Personalised MERN learning** (branch `feature/l5-personalized-learning`; approved plan, SPEC section 7a)
+  - [x] MERN catalog: 7 concepts + clusters `backend`, `database`, `mern`; 35 hand-written fallback questions; `check_data` green.
+  - [x] `llm.complete_json` (shared provider loop); lesson behaviour and `test_llm.py` unchanged.
+  - [x] Engine hooks (no LLM inside): `validate_plan` + `proposer` in `build_path`; `review_concepts` + `reviewer` in
+        `apply_result`; pluggable question `pool` in `create_goal` / `build_test`. Defaults = L1-L4 behaviour.
+  - [x] `planner.py` (path 45s, review 12s budgets), `questions.py` (pools per concept + level, background warm-up),
+        `Goal.profile/plan_source/plan_rationale`, `QuestionPool`, `GoalIn.profile`.
+  - [x] Frontend: profile fields on the goal form, plan note on the route view, journey distinguishes plan-skipped concepts.
+  - [x] Tests: `test_engine_personalized.py`, `test_personalization.py`, conftest removes real provider keys in every test.
+        Automated: 96 backend + 60 frontend tests, data check, build green; A-E unchanged.
+  - [x] Docs: CLAUDE.md rules, SPEC 1-8 + 7a, README (personalisation, DB reset).
+  Outstanding: browser check by the user (goal form, route plan note, MERN tracks on the knowledge map); optional live
+  check with a key (consumes quota; needs approval); commit on the feature branch when the user asks.

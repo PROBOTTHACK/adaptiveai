@@ -168,6 +168,9 @@ function NewGoal({ onCreated, first }) {
   const [clusterId, setClusterId] = useState(null);
   const [deadline, setDeadline] = useState(defaultDeadline);
   const [weekly, setWeekly] = useState("5");
+  const [level, setLevel] = useState("beginner");
+  const [background, setBackground] = useState("");
+  const [aims, setAims] = useState("");
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -185,7 +188,7 @@ function NewGoal({ onCreated, first }) {
     setBusy(true);
     setError(null);
     try {
-      onCreated(await api.createGoal(clusterId, deadline, Number(weekly)));
+      onCreated(await api.createGoal(clusterId, deadline, Number(weekly), { level, background: background.trim(), aims: aims.trim() }));
     } catch (err) {
       setError(err);
       setBusy(false);
@@ -276,6 +279,39 @@ function NewGoal({ onCreated, first }) {
               )}
             </p>
           </div>
+          <fieldset className="mt-6 grid gap-4 sm:grid-cols-[auto_1fr_1fr]">
+            <legend className="mb-2 text-[13px] font-medium text-ink-700">
+              About you <span className="font-normal text-ink-500">(optional, used to personalise your path and questions)</span>
+            </legend>
+            <label className="block">
+              <span className="text-[13px] font-medium text-ink-700">Level</span>
+              <select className={cx(INPUT, "mt-2 h-11 sm:w-40")} value={level} onChange={(e) => setLevel(e.target.value)}>
+                <option value="beginner">Beginner</option>
+                <option value="intermediate">Intermediate</option>
+                <option value="advanced">Advanced</option>
+              </select>
+            </label>
+            <label className="block">
+              <span className="text-[13px] font-medium text-ink-700">Background</span>
+              <input
+                className={cx(INPUT, "mt-2 h-11")}
+                maxLength={300}
+                placeholder="e.g. two years of Python, new to JavaScript"
+                value={background}
+                onChange={(e) => setBackground(e.target.value)}
+              />
+            </label>
+            <label className="block">
+              <span className="text-[13px] font-medium text-ink-700">What you want to build</span>
+              <input
+                className={cx(INPUT, "mt-2 h-11")}
+                maxLength={300}
+                placeholder="e.g. a full-stack todo app"
+                value={aims}
+                onChange={(e) => setAims(e.target.value)}
+              />
+            </label>
+          </fieldset>
           {error && (
             <div className="mt-5">
               <InlineError error={error} />

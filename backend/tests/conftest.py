@@ -15,6 +15,14 @@ from app.engine.test_builder import start_attempt
 from app.models import PathItem, User
 
 
+@pytest.fixture(autouse=True)
+def no_real_provider_keys(monkeypatch):
+    """`.env` may hold real keys: no test may reach a real provider, even when it switches to live mode."""
+    from app import llm
+    for p in llm.load_providers():
+        monkeypatch.delenv(p["key_env"], raising=False)
+
+
 @pytest.fixture
 def db():
     engine = create_engine("sqlite://")
@@ -23,15 +31,15 @@ def db():
         yield s
 
 
-def make_goal(db, cluster="react", known=(), seed=0):
-    """Goal whose diagnostic is answered correctly exactly for concepts in `known`."""
+def make_goal(db, cluster="react", known=(), seed=0, proposer=None):
+    """Goal whose diagnostic is answered correctly exactly for concepts in `known` (optional path proposer)."""
     user = db.scalar(select(User).where(User.name == "t")) or User(name="t")
     db.add(user)
     db.flush()
     goal = create_goal(db, user.id, cluster, date.today() + timedelta(days=28), 5, random.Random(seed))
     answers = {q["id"]: q["correct_index"] if q["concept_id"] in known else (q["correct_index"] + 1) % 4
                for q in goal.diagnostic}
-    submit_diagnostic(db, goal, answers)
+    submit_diagnostic(db, goal, answers, proposer)
     return goal
 
 

@@ -141,10 +141,29 @@ export function RouteView({ model, onOpenItem, highlightItemId }) {
       </EmptyState>
     );
   return (
-    <ol aria-label="Learning route" className="relative">
-      {items.map((it, i) => (
-        <RouteItem key={it.id} item={it} lane="main" last={i === items.length - 1} onOpenItem={onOpenItem} highlightItemId={highlightItemId} />
-      ))}
-    </ol>
+    <>
+      <PlanNote goal={model.path.goal} />
+      <ol aria-label="Learning route" className="relative">
+        {items.map((it, i) => (
+          <RouteItem key={it.id} item={it} lane="main" last={i === items.length - 1} onOpenItem={onOpenItem} highlightItemId={highlightItemId} />
+        ))}
+      </ol>
+    </>
+  );
+}
+
+/** Who ordered this path: the AI planner (with its reason) or the standard prerequisite order. */
+function PlanNote({ goal }) {
+  const ai = goal.plan_source && goal.plan_source !== "standard";
+  return (
+    <div className="mb-4 flex items-start gap-2 rounded-xl border border-ink-100 bg-ink-50/70 px-4 py-3 text-[13px] leading-relaxed text-ink-600">
+      <I.Info className="mt-0.5 size-4 shrink-0 text-ink-500" />
+      <p>
+        <span className={cx("mr-2 rounded-full px-2 py-0.5 text-[11px] font-medium", ai ? "bg-signal-50 text-signal-700" : "bg-ink-100 text-ink-600")}>
+          {ai ? "Personalised by AI" : "Standard path"}
+        </span>
+        {ai ? goal.plan_rationale : "Modules follow the prerequisite order, minus what the diagnostic recognised."}
+      </p>
+    </div>
   );
 }

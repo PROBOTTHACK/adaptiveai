@@ -16,9 +16,12 @@ clarifying questions, gamification, proctoring, more subjects.
 FastAPI + SQLAlchemy (SQLite, `create_all`) in `backend/`; React + Vite + Tailwind in `frontend/`; reportlab for PDF; httpx for LLM.
 
 ## Rules
-1. State transitions (pass/fail/branch/merge) are plain deterministic Python in `backend/app/engine/`. LLM never decides them.
-2. Questions are HAND-WRITTEN in `backend/app/data/question_bank.json`. The LLM generates ONLY module lesson content
-   (`llm.py`), cached in DB per concept. Mock mode returns a template lesson; tests always run mock.
+1. Grading and state transitions (pass/fail/branch/merge) are plain deterministic Python in `backend/app/engine/`; the
+   engine never calls an LLM. In live mode the LLM may only PROPOSE (`planner.py`: path order, refresher concepts);
+   the engine validates every proposal and falls back to its fixed rules (SPEC 7a).
+2. The hand-written `question_bank.json` is the only question source in mock mode and the live fallback. Live mode adds
+   LLM question pools per concept + level (`questions.py`, validated, cached) and lessons (`llm.py`, cached per concept).
+   Mock mode = template lesson, standard path, bank questions; tests always run mock (real provider keys removed).
 3. Never send correct answers to the client before submission.
 4. All env/keys via `.env` (see `.env.example`); never commit it. No new dependencies beyond SPEC unless I approve.
 
@@ -45,6 +48,9 @@ Windows without Make: `.venv\Scripts\python scripts\test_all.py` (see README for
 - [x] L4: README, docs reconciled, LLM budget/cleanup, slow-lesson UI, assessment draft, `PUBLIC_BASE_URL`,
   `scripts/test_all.py`, `test_acceptance.py` (A-E). Automated: 71 backend + 47 frontend tests, build, data check green.
   Not yet browser-verified: the L4 UI changes (see TASKS). Optional left: `prewarm.py`, one live-provider check.
+- [ ] L5 (branch `feature/l5-personalized-learning`, not committed yet): MERN catalog (16 concepts, 6 clusters), LLM path +
+  refresher proposals, question pools, profile on goals. Automated: 96 backend + 60 frontend tests, build, data check green.
+  Not browser-verified; no live call made. Old SQLite DBs must be recreated (new columns).
 - Gotchas: `make` not installed on Windows -> `.venv\Scripts\python scripts\test_all.py`. Only the newest attempt
   is submittable (409 otherwise). SPEC §7 notes: 100-350-word summary tolerance, only LLM lessons cached, live calls are synchronous
   (90s budget). `.env` lives at the repo root, values unquoted, read at API start. `DATABASE_URL` is relative to the API's cwd

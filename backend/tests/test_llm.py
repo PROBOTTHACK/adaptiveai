@@ -19,6 +19,7 @@ def setup(monkeypatch):
     monkeypatch.setenv("A_KEY", "ka")
     monkeypatch.setenv("B_KEY", "kb")
     llm._cooldown_until.clear()
+    llm._last_call.clear()
 
 
 def fake(responses: dict[str, list]):
@@ -171,5 +172,56 @@ def test_providers_yaml_matches_env_example():
     env_keys = {line.split("=", 1)[0].strip() for line in env_example.splitlines() if "=" in line}
     assert [p["name"] for p in providers] == ["groq", "gemini", "openrouter", "mistral"]
     for p in providers:
-        assert set(p) == {"name", "base_url", "key_env", "model"} and p["base_url"].startswith("https://")
+        assert {"name", "base_url", "key_env", "model"} <= set(p) <= {"name", "base_url", "key_env", "model",
+                                                                     "fallback_models", "min_interval"}
+        assert p["base_url"].startswith("https://") and not p["base_url"].endswith("/chat/completions")
         assert p["key_env"] in env_keys and p["model"]
+        assert all(isinstance(m, str) and m for m in p.get("fallback_models", []))
+        assert float(p.get("min_interval", 1)) > 0
+
+
+def model_fake(responses: dict[str, list]):
+    """Per-(host, model) queue of (status, content) replies; records (host, model)."""
+    calls = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        key = (req.url.host, json.loads(req.content)["model"])
+        calls.append(key)
+        status, content = responses[key].pop(0)
+        return httpx.Response(status, json={"choices": [{"message": {"content": content}}]})
+
+    return httpx.Client(transport=httpx.MockTransport(handler)), calls
+
+
+FALLBACK = [{**PROVIDERS[0], "fallback_models": ["m2", "m3"]}, PROVIDERS[1]]
+
+
+def test_fallback_models_are_tried_on_the_same_provider_before_the_next():
+    client, calls = model_fake({("a.test", "m"): [(429, "")], ("a.test", "m2"): [(404, "")],
+                                ("a.test", "m3"): [(200, json.dumps(GOOD))]})
+    assert llm.generate_lesson("js_fetch", FALLBACK, client, sleep=lambda s: None)[1] == "a"
+    assert calls == [("a.test", "m"), ("a.test", "m2"), ("a.test", "m3")]
+
+
+def test_cooldown_is_per_model():
+    client, calls = model_fake({("a.test", "m"): [(429, "")], ("a.test", "m2"): [(200, json.dumps(GOOD))] * 2,
+                                ("a.test", "m3"): []})
+    llm.generate_lesson("js_fetch", FALLBACK, client, sleep=lambda s: None)
+    llm.generate_lesson("js_fetch", FALLBACK, client, sleep=lambda s: None)  # 'm' cooling down, 'm2' still fine
+    assert calls == [("a.test", "m"), ("a.test", "m2"), ("a.test", "m2")]
+
+
+def test_min_interval_is_per_provider():
+    now = [100.0]
+    slept = []
+
+    def sleep(s):
+        slept.append(round(s, 2))
+        now[0] += s
+
+    providers = [{**PROVIDERS[0], "min_interval": 4.0}, {**PROVIDERS[1], "min_interval": 1.1}]
+    client, _ = fake({"a.test": [(500, ""), (200, json.dumps(GOOD))], "b.test": [(200, json.dumps(GOOD))] * 2})
+    llm.generate_lesson("js_fetch", providers, client, sleep=sleep, clock=lambda: now[0])  # a fails, b answers
+    now[0] += 0.5
+    llm.generate_lesson("js_fetch", providers, client, sleep=sleep, clock=lambda: now[0])  # a cooling down -> b
+    assert slept == [0.6]  # first requests never wait; b's second waits 1.1 - 0.5 (a's 4s gap is not shared)

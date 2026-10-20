@@ -1,9 +1,9 @@
 """All HTTP endpoints (SPEC section 6). Thin layer: validation + ownership, then engine calls."""
-from fastapi import APIRouter, Depends, Header, HTTPException, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import llm
+from app import llm, planner, questions
 from app.db import get_db
 from app.engine import graph
 from app.engine.branching import submit_attempt
@@ -42,7 +42,8 @@ def _own_item(db: Session, item_id: int, user: User) -> PathItem:
 def goal_out(g: Goal) -> dict:
     return {"id": g.id, "cluster_id": g.cluster_id, "cluster_name": graph.clusters()[g.cluster_id]["name"],
             "deadline": g.deadline.isoformat(), "weekly_hours": g.weekly_hours, "status": g.status,
-            "diagnostic_done": g.diagnostic_done}
+            "diagnostic_done": g.diagnostic_done, "level": questions.level_of(g.profile),
+            "plan_source": g.plan_source, "plan_rationale": g.plan_rationale}
 
 
 def cert_out(c: Certificate) -> dict:
@@ -106,7 +107,9 @@ def list_goals(user: User = Depends(current_user), db: Session = Depends(get_db)
 @router.post("/goals")
 def new_goal(body: GoalIn, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
     try:
-        goal = create_goal(db, user.id, body.cluster_id, body.deadline, body.weekly_hours)
+        profile = body.profile.model_dump()
+        goal = create_goal(db, user.id, body.cluster_id, body.deadline, body.weekly_hours, profile=profile,
+                           pool=questions.pool_for(db, questions.level_of(profile)))
     except ValueError as e:
         raise HTTPException(422, str(e))
     db.commit()
@@ -118,7 +121,7 @@ def diagnostic(goal_id: int, body: DiagnosticIn, user: User = Depends(current_us
                db: Session = Depends(get_db)) -> dict:
     goal = _own_goal(db, goal_id, user)
     try:
-        confidences = submit_diagnostic(db, goal, body.answers)
+        confidences = submit_diagnostic(db, goal, body.answers, planner.propose_path)
     except ValueError as e:
         raise HTTPException(409, str(e))
     db.commit()
@@ -131,9 +134,13 @@ def get_path(goal_id: int, user: User = Depends(current_user), db: Session = Dep
 
 
 @router.get("/items/{item_id}/module")
-def module(item_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+def module(item_id: int, background: BackgroundTasks, user: User = Depends(current_user),
+           db: Session = Depends(get_db)) -> dict:
     item = _own_item(db, item_id, user)
     lesson, served_by = llm.get_lesson(db, item.concept_id)
+    # Prepare this concept's question pool while the learner reads (live only; never delays this response).
+    background.add_task(questions.warm_pool_task, db.get_bind(), item.concept_id,
+                        questions.level_of(db.get(Goal, item.goal_id).profile))
     name = graph.concept_name(item.concept_id)
     return {"item": _item_out(db, item), "lesson": lesson, "served_by": served_by,
             "video_url": "https://www.youtube.com/results?search_query=" + name.replace(" ", "+") + "+tutorial"}
@@ -143,7 +150,8 @@ def module(item_id: int, user: User = Depends(current_user), db: Session = Depen
 def test_start(item_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
     item = _own_item(db, item_id, user)
     try:
-        attempt = start_attempt(db, item)
+        level = questions.level_of(db.get(Goal, item.goal_id).profile)
+        attempt = start_attempt(db, item, pool=questions.pool_for(db, level))
     except ValueError as e:
         raise HTTPException(409, str(e))
     db.commit()
@@ -158,7 +166,7 @@ def test_submit(item_id: int, body: SubmitIn, user: User = Depends(current_user)
     if attempt is None or attempt.item_id != item.id:
         raise HTTPException(404, "attempt not found")
     try:
-        result = submit_attempt(db, attempt, body.answers)
+        result = submit_attempt(db, attempt, body.answers, planner.propose_review)
     except ValueError as e:
         raise HTTPException(409, str(e))
     db.commit()

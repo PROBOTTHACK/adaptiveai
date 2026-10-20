@@ -32,8 +32,8 @@ export const api = {
   login: (name) => request("/login", { method: "POST", body: { name } }),
   clusters: () => request("/clusters"),
   goals: () => request("/goals"),
-  createGoal: (cluster_id, deadline, weekly_hours) =>
-    request("/goals", { method: "POST", body: { cluster_id, deadline, weekly_hours } }),
+  createGoal: (cluster_id, deadline, weekly_hours, profile = {}) =>
+    request("/goals", { method: "POST", body: { cluster_id, deadline, weekly_hours, profile } }),
   submitDiagnostic: (goalId, answers) => request(`/goals/${goalId}/diagnostic`, { method: "POST", body: { answers } }),
   path: (goalId) => request(`/goals/${goalId}/path`),
   module: (itemId, { signal } = {}) => request(`/items/${itemId}/module`, { signal }),
