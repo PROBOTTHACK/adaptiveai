@@ -45,6 +45,9 @@ Windows without Make: `.venv\Scripts\python scripts\test_all.py` (see README for
 - [x] L4: README, docs reconciled, LLM budget/cleanup, slow-lesson UI, assessment draft, `PUBLIC_BASE_URL`,
   `scripts/test_all.py`, `test_acceptance.py` (A-E). Automated: 71 backend + 47 frontend tests, build, data check green.
   Not yet browser-verified: the L4 UI changes (see TASKS). Optional left: `prewarm.py`, one live-provider check.
+- [x] UI redesign (branch `suv/ui`) from the `prototype-html` mockup: design system in `frontend/src/ui/` (see SPEC §8), top pill
+  nav, new Path page, onboarding, `lib/stats.js` + `lib/lessonView.js` (+ tests). Automated: 71 backend + 62 frontend tests, build,
+  data check, and a jsdom end-to-end run of every flow against the real API. Not yet browser-verified by the user.
 - Gotchas: `make` not installed on Windows -> `.venv\Scripts\python scripts\test_all.py`. Only the newest attempt
   is submittable (409 otherwise). SPEC §7 notes: 100-350-word summary tolerance, only LLM lessons cached, live calls are synchronous
   (90s budget). `.env` lives at the repo root, values unquoted, read at API start. `DATABASE_URL` is relative to the API's cwd

@@ -1,266 +1,291 @@
-// Credentials: formal certificate card, actions (PDF, copy verify link), the credentials page and the public verify page.
-import { useContext, useId, useMemo } from "react";
+// Certificates: the certificate card and its actions (PDF, copy link, verify), the learner's certificate page
+// (earned certificates or the locked state with progress) and the verify page (public at /verify/<id>, or in-app).
+import { useContext, useMemo, useState } from "react";
 import { api, pdfUrl, verifyUrl } from "../api.js";
 import { CLUSTERS, buildModel, conceptName, isDone } from "../lib/graph.js";
-import { fmtDate } from "../lib/format.js";
+import { fmtDate, plural } from "../lib/format.js";
 import { AppContext, useCopy, useDocumentTitle, useLoad } from "../lib/hooks.js";
+import { BadgeArt, Confetti } from "../ui/art.jsx";
 import * as I from "../ui/icons.jsx";
-import { Logo } from "../ui/Shell.jsx";
-import { Button, EmptyState, ErrorState, Eyebrow, Loading, Meter, Panel, Pill, Skeleton } from "../ui/kit.jsx";
+import { Button, Card, Chip, ErrorState, Heading, IconDisc, Loading, Meter, Skeleton, TextField } from "../ui/kit.jsx";
+import { Logo, Page } from "../ui/Shell.jsx";
 
-function rosette(cx, cy, R, a, n, phase, squash) {
-  let d = "";
-  for (let i = 0; i <= 360; i++) {
-    const t = (i / 360) * Math.PI * 2;
-    const r = R + a * Math.sin(n * t + phase);
-    d += `${i ? "L" : "M"}${(cx + r * Math.cos(t)).toFixed(1)},${(cy + r * Math.sin(t) * squash).toFixed(1)}`;
-  }
-  return `${d}Z`;
-}
-const GUILLOCHE = [
-  ...Array.from({ length: 9 }, (_, k) => rosette(300, 200, 250 - k * 6, 16, 11, k * 0.5, 0.7)),
-  ...Array.from({ length: 6 }, (_, k) => rosette(300, 200, 120 - k * 5, 10, 8, k * 0.7, 0.9)),
-];
-
-function Guilloche({ className }) {
-  return (
-    <svg viewBox="0 0 600 400" preserveAspectRatio="xMidYMid slice" className={className} aria-hidden="true">
-      {GUILLOCHE.map((d, i) => (
-        <path key={i} d={d} fill="none" stroke="currentColor" strokeWidth="0.8" />
-      ))}
-    </svg>
-  );
-}
-
-function Seal({ className }) {
-  const id = useId().replace(/[^a-zA-Z0-9]/g, "");
-  const points = Array.from({ length: 48 }, (_, i) => {
-    const r = i % 2 ? 44 : 48;
-    const t = (i / 48) * Math.PI * 2;
-    return `${(50 + r * Math.cos(t)).toFixed(2)},${(50 + r * Math.sin(t)).toFixed(2)}`;
-  }).join(" ");
-  return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <polygon points={points} fill="#4936bb" />
-      <circle cx="50" cy="50" r="38" fill="none" stroke="#ada1ff" strokeWidth="0.8" />
-      <path id={`${id}-ring`} d="M50,50 m-31,0 a31,31 0 1,1 62,0 a31,31 0 1,1 -62,0" fill="none" />
-      <text fontSize="7.2" fontFamily="JetBrains Mono, ui-monospace, monospace" letterSpacing="2.2" fill="#e7e3ff">
-        <textPath href={`#${id}-ring`}>ADAPTIVEAI · VERIFIED MASTERY ·</textPath>
-      </text>
-      <circle cx="50" cy="50" r="20" fill="#fbfaf6" />
-      <path d="M41,50.5 L47.5,57 L60,43.5" fill="none" stroke="#4936bb" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-export function CredentialCard({ cert, holder }) {
+export function CertificateCard({ cert, holder }) {
   const concepts = CLUSTERS[cert.cluster_id]?.concepts ?? [];
   return (
-    <article
-      aria-label={`Certificate of mastery: ${cert.cluster_name}, issued to ${holder} on ${fmtDate(cert.issued_at, "long")}`}
-      className="relative rounded-[28px] bg-[#fbfaf6] p-2 shadow-lift ring-1 ring-ink-200"
+    <Card
+      as="article"
+      tone="outline"
+      radius="hero"
+      pad="none"
+      aria-label={`Certificate of completion: ${cert.cluster_name}, issued to ${holder} on ${fmtDate(cert.issued_at, "long")}`}
+      className="relative flex flex-col items-center gap-4 overflow-hidden p-[clamp(28px,5vw,60px)] text-center"
     >
-      <div className="rounded-[22px] border border-ink-900/80 p-1">
-        <div className="relative overflow-hidden rounded-[18px] border border-ink-900/20 px-6 py-10 text-center sm:px-12 sm:py-12">
-          <Guilloche className="pointer-events-none absolute inset-0 h-full w-full text-signal-700/[0.08]" />
-          <div className="relative">
-            <Logo onInk={false} className="justify-center" />
-            <p className="mt-6 font-mono text-[10px] uppercase tracking-[0.35em] text-ink-500">Certificate of mastery</p>
-            <p className="mt-6 font-display italic text-ink-500">This certifies that</p>
-            <p className="mt-2 break-words font-display text-4xl text-ink-950 sm:text-5xl">{holder}</p>
-            <p className="mt-4 font-display italic text-ink-500">has demonstrated mastery of every concept in</p>
-            <p className="mt-2 font-display text-2xl text-signal-700 sm:text-3xl">{cert.cluster_name}</p>
-            <ul className="mt-5 flex flex-wrap justify-center gap-1.5">
-              {concepts.map((c) => (
-                <li key={c}>
-                  <Pill>{conceptName(c)}</Pill>
-                </li>
-              ))}
-            </ul>
-            <div className="mt-10 grid items-end gap-6 sm:grid-cols-3">
-              <div className="sm:text-left">
-                <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-400">Issued</p>
-                <p className="mt-1 font-display text-ink-900">{fmtDate(cert.issued_at, "long")}</p>
-              </div>
-              <Seal className="mx-auto size-24" />
-              <div className="sm:text-right">
-                <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-400">Credential ID</p>
-                <p className="mt-1 break-all font-mono text-[13px] text-ink-900">{cert.public_id}</p>
-              </div>
-            </div>
-          </div>
-        </div>
+      <Confetti />
+      <BadgeArt />
+      <p className="m-0 text-[13px] font-extrabold uppercase tracking-[0.16em]">Certificate of completion</p>
+      <Heading as="p" size="hero" className="break-words">
+        {holder}
+      </Heading>
+      <p className="m-0 max-w-[500px] text-pretty text-[17px] text-ink-soft">
+        finished the <strong>{cert.cluster_name}</strong> path: {plural(concepts.length, "concept")} mastered.
+      </p>
+      <ul className="m-0 flex list-none flex-wrap justify-center gap-1.5 p-0">
+        {concepts.map((c) => (
+          <li key={c}>
+            <Chip size="sm" tone="locked">
+              {conceptName(c)}
+            </Chip>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-2 flex flex-wrap justify-center gap-2.5">
+        <Chip tone="sky" size="xl">
+          Issued {fmtDate(cert.issued_at)}
+        </Chip>
+        <Chip tone="lilac" size="xl" mono>
+          {cert.public_id}
+        </Chip>
       </div>
-    </article>
+    </Card>
   );
 }
 
-export function CredentialActions({ cert, showVerify = true }) {
+/** PDF, copy verify link, open verify page. `onVerify(id)` opens the in-app page; without it the public link opens. */
+export function CertificateActions({ cert, onVerify, showVerify = true }) {
   const [copied, copy] = useCopy();
   const link = verifyUrl(cert);
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <Button as="a" href={pdfUrl(cert.public_id)} target="_blank" rel="noreferrer" icon={I.External}>
-        View PDF
+    <div className="flex flex-wrap justify-center gap-2.5">
+      <Button as="a" href={pdfUrl(cert.public_id)} target="_blank" rel="noreferrer" icon={I.Download}>
+        Download PDF
       </Button>
-      <Button variant="secondary" icon={copied === link ? I.Check : I.Copy} onClick={() => copy(link)}>
-        {copied === link ? "Link copied" : "Copy verify link"}
+      <Button variant="outline" icon={copied === link ? I.Check : I.Copy} onClick={() => copy(link)}>
+        {copied === link ? "Link copied!" : "Copy verify link"}
       </Button>
-      {showVerify && (
-        <Button as="a" variant="ghost" href={link} target="_blank" rel="noreferrer" icon={I.Shield}>
-          Open verification page
-        </Button>
-      )}
+      {showVerify &&
+        (onVerify ? (
+          <Button variant="outline" onClick={() => onVerify(cert.public_id)}>
+            Open verify page
+          </Button>
+        ) : (
+          <Button as="a" variant="outline" href={link} target="_blank" rel="noreferrer">
+            Open verify page
+          </Button>
+        ))}
       <span className="sr-only" aria-live="polite">
         {copied === link ? "Verification link copied to clipboard" : copied === "error" ? "Couldn't copy. Select the link manually." : ""}
       </span>
-      {copied === "error" && <span className="break-all font-mono text-[12px] text-ink-600">{link}</span>}
+      {copied === "error" && <span className="w-full break-all text-center font-mono text-xs text-ink-muted">{link}</span>}
     </div>
   );
 }
 
-/** Logged-in credentials page: earned certificates plus real progress toward each started goal's cluster. */
-export function Credentials({ goals, onOpenGoal }) {
+/** No certificate yet: progress toward the closest goal. */
+function LockedCertificate({ model, onOpenGoal }) {
+  const cl = model && CLUSTERS[model.path.goal.cluster_id];
+  const done = cl ? cl.concepts.filter((c) => isDone(model.nodes[c]?.state)).length : 0;
+  return (
+    <Card tone="butter" radius="hero" pad="none" className="flex flex-col items-center gap-3.5 p-[clamp(28px,5vw,60px)] text-center">
+      <IconDisc icon={I.Lock} size="xxl" className="border-2 border-ink bg-white text-ink" />
+      <Heading as="h1" size="lg">
+        Your certificate waits at the end of the map
+      </Heading>
+      <p className="m-0 max-w-[440px] text-ink-soft">Clear every stop on your atlas to get a certificate with a public ID anyone can verify.</p>
+      {cl && (
+        <>
+          <Meter
+            className="mt-1.5 w-full max-w-[360px]"
+            size="lg"
+            tone="ink"
+            track="bg-ink-wash"
+            value={done / cl.concepts.length}
+            label={`${cl.name} progress`}
+          />
+          <p className="m-0 font-bold">
+            {done} of {plural(cl.concepts.length, "concept")} in {cl.name}
+          </p>
+          <Button className="mt-1.5" onClick={() => onOpenGoal(model.path.goal.id)}>
+            Back to my map
+          </Button>
+        </>
+      )}
+    </Card>
+  );
+}
+
+/** Logged-in certificate page: earned certificates plus real progress toward each started goal's cluster. */
+export function Credentials({ goals, onOpenGoal, onVerify }) {
   const { user } = useContext(AppContext);
   const started = (goals ?? []).filter((g) => g.diagnostic_done);
   const ids = started.map((g) => g.id).join(",");
   const paths = useLoad(() => Promise.all(started.map((g) => api.path(g.id))), [ids]);
   const models = useMemo(() => (paths.data ? paths.data.map(buildModel) : []), [paths.data]);
-  useDocumentTitle("Credentials · AdaptiveAI");
+  useDocumentTitle("Certificate · AdaptiveAI");
   const certs = paths.data?.[0]?.certificates ?? [];
+  const pending = models.filter((m) => !m.path.certificates.some((c) => c.cluster_id === m.path.goal.cluster_id));
 
+  if (goals === null || (started.length > 0 && paths.loading))
+    return (
+      <Loading label="Loading certificates">
+        <Page width="medium">
+          <Skeleton className="h-[480px] rounded-hero" />
+        </Page>
+      </Loading>
+    );
+  if (paths.error)
+    return (
+      <Page width="medium">
+        <ErrorState error={paths.error} onRetry={paths.reload} title="Couldn't load your certificates" />
+      </Page>
+    );
   return (
-    <div className="animate-rise space-y-8">
-      <header>
-        <Eyebrow>Credentials</Eyebrow>
-        <h1 className="mt-1 font-display text-3xl tracking-tight text-ink-950 sm:text-[2.6rem]">Your certificates</h1>
-        <p className="mt-2 max-w-2xl text-[14px] text-ink-500">
-          Issued automatically when every concept in a goal's cluster is mastered. Each one has a public verification link.
-        </p>
-      </header>
-      {goals === null || (started.length > 0 && paths.loading) ? (
-        <Loading label="Loading credentials">
-          <Skeleton className="h-96 rounded-[28px]" />
-        </Loading>
-      ) : paths.error ? (
-        <ErrorState error={paths.error} onRetry={paths.reload} title="Couldn't load your credentials" />
+    <Page width="medium" gap="gap-[18px]">
+      {certs.length === 0 ? (
+        <LockedCertificate model={pending[0]} onOpenGoal={onOpenGoal} />
       ) : (
-        <>
-          {certs.length === 0 ? (
-            <EmptyState icon={I.Award} title="No certificates yet">
-              Master every concept in a goal and its certificate appears here, ready to share.
-            </EmptyState>
-          ) : (
-            <div className="space-y-10">
-              {certs.map((c) => (
-                <div key={c.public_id} className="space-y-4">
-                  <CredentialCard cert={c} holder={user?.name} />
-                  <CredentialActions cert={c} />
-                </div>
-              ))}
-            </div>
-          )}
-          {models.some((m) => !m.path.certificates.some((c) => c.cluster_id === m.path.goal.cluster_id)) && (
-            <Panel className="p-6">
-              <Eyebrow>Working towards</Eyebrow>
-              <ul className="mt-4 divide-y divide-ink-100">
-                {models
-                  .filter((m) => !m.path.certificates.some((c) => c.cluster_id === m.path.goal.cluster_id))
-                  .map((m) => {
-                    const cl = CLUSTERS[m.path.goal.cluster_id];
-                    const done = cl.concepts.filter((c) => isDone(m.nodes[c]?.state)).length;
-                    return (
-                      <li key={m.path.goal.id} className="flex flex-wrap items-center gap-4 py-4">
-                        <div className="min-w-0 flex-1">
-                          <p className="font-medium text-ink-900">{cl.name}</p>
-                          <p className="text-[12px] text-ink-500">
-                            {done} of {cl.concepts.length} concepts mastered
-                          </p>
-                          <Meter className="mt-2 max-w-sm" value={done / cl.concepts.length} label={`${cl.name} progress`} />
-                        </div>
-                        <Button variant="secondary" size="sm" iconRight={I.ArrowRight} onClick={() => onOpenGoal(m.path.goal.id)}>
-                          Open goal
-                        </Button>
-                      </li>
-                    );
-                  })}
-              </ul>
-            </Panel>
-          )}
-        </>
+        certs.map((c) => (
+          <section key={c.public_id} aria-label={`${c.cluster_name} certificate`} className="flex flex-col gap-[18px]">
+            <CertificateCard cert={c} holder={user?.name} />
+            <CertificateActions cert={c} onVerify={onVerify} />
+          </section>
+        ))
       )}
-    </div>
+      {(certs.length > 0 ? pending : pending.slice(1)).length > 0 && (
+        <Card as="section" aria-labelledby="working-towards" className="flex flex-col gap-3">
+          <Heading id="working-towards" size="xs">
+            Working towards
+          </Heading>
+          {(certs.length > 0 ? pending : pending.slice(1)).map((m) => {
+            const cl = CLUSTERS[m.path.goal.cluster_id];
+            const done = cl.concepts.filter((c) => isDone(m.nodes[c]?.state)).length;
+            return (
+              <div key={m.path.goal.id} className="flex flex-wrap items-center gap-4 rounded-[18px] bg-canvas px-4 py-3">
+                <div className="min-w-0 flex-1">
+                  <p className="m-0 font-bold">{cl.name}</p>
+                  <p className="m-0 text-[13px] text-ink-faint">
+                    {done} of {plural(cl.concepts.length, "concept")} mastered
+                  </p>
+                  <Meter className="mt-2 max-w-sm" value={done / cl.concepts.length} label={`${cl.name} progress`} />
+                </div>
+                <Button size="sm" variant="outline" arrow onClick={() => onOpenGoal(m.path.goal.id)}>
+                  Open map
+                </Button>
+              </div>
+            );
+          })}
+        </Card>
+      )}
+    </Page>
   );
 }
 
-/** Public verification page at /verify/<public_id>. */
-export function Verify({ publicId }) {
-  const { data, error, reload } = useLoad(() => api.verify(publicId), [publicId]);
-  useDocumentTitle(data?.valid ? `Verified: ${data.cluster_name} · AdaptiveAI` : "Verify a credential · AdaptiveAI");
+/** Certificate IDs are 16 lowercase hex characters (backend: uuid4().hex[:16]). */
+const ID_PATTERN = /^[0-9a-f]{16}$/;
+
+function VerifyResult({ publicId }) {
+  // A malformed ID can't exist, so it is answered locally instead of sending an arbitrary path to the API.
+  const { data, error, reload } = useLoad(() => (ID_PATTERN.test(publicId) ? api.verify(publicId) : Promise.resolve({ valid: false })), [publicId]);
+  if (error) return <ErrorState error={error} onRetry={reload} title="Couldn't check this certificate" />;
+  if (!data)
+    return (
+      <Loading label="Checking certificate">
+        <Skeleton className="h-48 rounded-card" />
+      </Loading>
+    );
+  if (!data.valid)
+    return (
+      <Card role="status" tone="peach" radius="card" pad="none" className="flex items-start gap-3 px-[22px] py-5">
+        <IconDisc size="md" className="bg-ink text-white">
+          ?
+        </IconDisc>
+        <div>
+          <p className="m-0 font-extrabold">No certificate found</p>
+          <p className="m-0 text-sm text-ink-soft">
+            Nothing matches <span className="break-all font-mono">{publicId}</span>. Check for typos: IDs are 16 characters of 0–9 and a–f. A learner
+            must finish the path before an ID exists.
+          </p>
+        </div>
+      </Card>
+    );
+  const rows = [
+    ["Learner", data.holder],
+    ["Path", `${data.cluster_name} · ${plural(CLUSTERS[data.cluster_id]?.concepts.length ?? 0, "concept")}`],
+    ["Issued", fmtDate(data.issued_at, "long")],
+    ["ID", data.public_id],
+  ];
   return (
-    <div className="min-h-screen bg-paper text-ink-800">
-      <header className="mx-auto flex max-w-4xl items-center justify-between px-4 py-6 sm:px-6">
-        <Logo onInk={false} />
-        <span className="flex items-center gap-1.5 text-[12px] text-ink-500">
+    <Card role="status" tone="outline" radius="card" className="flex animate-pop flex-col gap-3.5">
+      <div className="flex items-center gap-3">
+        <IconDisc icon={I.Check} size="md" className="bg-accent text-white" />
+        <Heading as="p" size="sm">
+          Valid certificate
+        </Heading>
+      </div>
+      <dl className="m-0 grid grid-cols-[max-content_1fr] gap-x-5 gap-y-2">
+        {rows.map(([k, v]) => (
+          <div key={k} className="contents">
+            <dt className="text-ink-faint">{k}</dt>
+            <dd className={k === "ID" ? "m-0 break-all font-mono font-bold" : "m-0 font-bold"}>{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <CertificateActions cert={data} showVerify={false} />
+    </Card>
+  );
+}
+
+/** Verify by ID. `standalone` adds its own header for the public, signed-out page. */
+export function VerifyPage({ initialId = "", standalone = false, onBack }) {
+  const [input, setInput] = useState(initialId);
+  const [query, setQuery] = useState(initialId.trim().toLowerCase());
+  useDocumentTitle("Verify a certificate · AdaptiveAI");
+  const submit = (e) => {
+    e.preventDefault();
+    setQuery(input.trim().toLowerCase());
+  };
+  const body = (
+    <Page width="slim" gap="gap-[18px]">
+      <Card as="form" onSubmit={submit} tone="sky" radius="hero" pad="none" className="flex flex-col gap-4 p-[clamp(22px,4vw,36px)]">
+        <p className="m-0 font-bold text-ink-soft">Public page · no sign-in</p>
+        <Heading as="h1" size="lg">
+          Verify a certificate
+        </Heading>
+        <div className="flex flex-wrap items-end gap-2.5">
+          <TextField
+            className="flex-[1_1_240px]"
+            label="Certificate ID"
+            mono
+            value={input}
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="e.g. 3f9a1c27b84e5d60"
+            onChange={(e) => setInput(e.target.value)}
+          />
+          <Button type="submit" disabled={!input.trim()}>
+            Verify
+          </Button>
+        </div>
+      </Card>
+      {query && <VerifyResult key={query} publicId={query} />}
+      {onBack && (
+        <Button variant="outline" size="md" className="self-start" onClick={onBack}>
+          Back
+        </Button>
+      )}
+    </Page>
+  );
+  if (!standalone) return body;
+  return (
+    <div className="box-border flex min-h-screen flex-col gap-5 p-[clamp(16px,3vw,32px)]">
+      <header className="flex items-center justify-between gap-3">
+        <Logo />
+        <span className="flex items-center gap-1.5 text-sm font-semibold text-ink-faint">
           <I.Shield className="size-4" />
-          Credential verification
+          Certificate verification
         </span>
       </header>
-      <main id="main" className="mx-auto max-w-4xl px-4 pb-16 sm:px-6">
-        {error ? (
-          <ErrorState error={error} onRetry={reload} title="Couldn't check this credential" />
-        ) : !data ? (
-          <Loading label="Checking credential" className="space-y-4">
-            <Skeleton className="h-20 rounded-2xl" />
-            <Skeleton className="h-96 rounded-[28px]" />
-          </Loading>
-        ) : data.valid ? (
-          <div className="animate-rise space-y-6">
-            <section role="status" className="flex items-start gap-4 rounded-2xl border border-mastery-200 bg-[linear-gradient(100deg,var(--color-mastery-50),#fff_75%)] p-5 shadow-panel">
-              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-mastery-500 text-white">
-                <I.Shield className="size-5" />
-              </span>
-              <div>
-                <p className="font-semibold text-ink-900">Verified credential</p>
-                <p className="mt-0.5 text-[14px] text-ink-600">
-                  Issued by AdaptiveAI to <strong className="font-semibold">{data.holder}</strong> for {data.cluster_name} on {fmtDate(data.issued_at, "long")}. It
-                  matches our records.
-                </p>
-              </div>
-            </section>
-            <CredentialCard cert={data} holder={data.holder} />
-            <Panel className="p-6">
-              <dl className="grid gap-4 text-[14px] sm:grid-cols-2">
-                {[
-                  ["Holder", data.holder],
-                  ["Credential", `${data.cluster_name} · certificate of mastery`],
-                  ["Issued", fmtDate(data.issued_at, "long")],
-                  ["Credential ID", data.public_id],
-                ].map(([k, v]) => (
-                  <div key={k}>
-                    <dt className="text-[12px] text-ink-500">{k}</dt>
-                    <dd className="mt-0.5 break-all font-medium text-ink-900">{v}</dd>
-                  </div>
-                ))}
-              </dl>
-              <div className="mt-6">
-                <CredentialActions cert={data} showVerify={false} />
-              </div>
-            </Panel>
-          </div>
-        ) : (
-          <Panel className="animate-rise p-8 text-center sm:p-12">
-            <span className="mx-auto grid size-16 place-items-center rounded-full bg-danger-50 text-danger-600">
-              <I.X className="size-8" />
-            </span>
-            <h1 className="mt-5 font-display text-3xl text-ink-950">No credential found</h1>
-            <p className="mx-auto mt-2 max-w-md text-[15px] text-ink-600">
-              Nothing matches ID <span className="break-all font-mono text-[13px] text-ink-900">{publicId}</span>. Check the link, or ask the holder to share it
-              again.
-            </p>
-          </Panel>
-        )}
-      </main>
+      <main id="main">{body}</main>
     </div>
   );
 }

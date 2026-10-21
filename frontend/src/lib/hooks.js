@@ -1,8 +1,26 @@
 // Small shared hooks + app context. No dependencies.
-import { createContext, useCallback, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { loadWithDeadline } from "./lesson.js";
 
 export const AppContext = createContext({ user: null, logout: () => {} });
+
+/** Setter for the shell's leave guard ({message, onLeave} or null); provided by App. */
+export const GuardContext = createContext(() => {});
+
+/**
+ * While `message` is set, navigating away through the shell asks first; `onLeave` runs before a confirmed leave.
+ * Cleared on unmount.
+ */
+export function useNavGuard(message, onLeave) {
+  const set = useContext(GuardContext);
+  const leave = useRef(onLeave);
+  leave.current = onLeave;
+  useEffect(() => {
+    if (!message) return undefined;
+    set({ message, onLeave: () => leave.current?.() });
+    return () => set(null);
+  }, [message, set]);
+}
 
 /** Run an async loader on mount / when deps change. Returns {data, error, loading, reload}. */
 export function useLoad(fn, deps) {

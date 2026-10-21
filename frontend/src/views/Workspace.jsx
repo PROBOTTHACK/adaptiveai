@@ -1,89 +1,37 @@
-// Lesson workspace: outline rail, focused reading column, context rail (where this concept fits, why you're here, video).
-import { useEffect, useMemo, useState } from "react";
+// Lesson: pastel hero, numbered sections with code, key takeaways and the quiz start; side rail with the outline,
+// where the concept fits, a video search and the lesson source.
+import { useMemo, useState } from "react";
 import { api } from "../api.js";
-import { ACTIONABLE, buildModel, clusterName, conceptName, prereqs, unlocks } from "../lib/graph.js";
-import { hours } from "../lib/format.js";
-import { useCopy, useDocumentTitle, useLoad, useTimedLoad } from "../lib/hooks.js";
+import { ACTIONABLE, buildModel, conceptName, prereqs, unlocks } from "../lib/graph.js";
+import { useDocumentTitle, useLoad, useTimedLoad } from "../lib/hooks.js";
+import { lessonOutline } from "../lib/lessonView.js";
 import { MIN_CONCEPT_SCORE, PASS_OVERALL, TEST_SIZE } from "../lib/rules.js";
 import * as I from "../ui/icons.jsx";
-import { FocusShell } from "../ui/Shell.jsx";
-import { Button, ErrorState, Eyebrow, InlineError, Loading, Panel, Pill, STATE, STATE_DOT, Skeleton, StatePill, cx, focusRing } from "../ui/kit.jsx";
+import {
+  Button,
+  Callout,
+  Card,
+  Chip,
+  CodeBlock,
+  ConceptRow,
+  Dot,
+  ErrorState,
+  Heading,
+  IconDisc,
+  InlineError,
+  Kicker,
+  Loading,
+  NumberBadge,
+  STATUS,
+  Skeleton,
+  StatusChip,
+  Steps,
+  conceptLook,
+  cx,
+} from "../ui/kit.jsx";
+import { Page } from "../ui/Shell.jsx";
 
-const SECTIONS = [
-  ["overview", "Overview"],
-  ["key-points", "Key points"],
-  ["examples", "Worked examples"],
-  ["practice", "Practice"],
-  ["assessment", "Assessment"],
-];
-
-function useScrollSpy(ids, ready) {
-  const [active, setActive] = useState(ids[0]);
-  useEffect(() => {
-    if (!ready) return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        const vis = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (vis[0]) setActive(vis[0].target.id);
-      },
-      { rootMargin: "-15% 0px -70% 0px" }
-    );
-    ids.forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) io.observe(el);
-    });
-    return () => io.disconnect();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready]);
-  return active;
-}
-
-function Outline({ active }) {
-  return (
-    <>
-      <nav aria-label="Lesson outline" className="hidden lg:block">
-        <div className="sticky top-24">
-          <Eyebrow>In this module</Eyebrow>
-          <ol className="mt-3 space-y-0.5 border-l border-ink-200">
-            {SECTIONS.map(([id, label]) => (
-              <li key={id}>
-                <a
-                  href={`#${id}`}
-                  aria-current={active === id ? "location" : undefined}
-                  className={cx(
-                    "-ml-px block border-l-2 py-1.5 pl-4 text-[13px] transition-colors duration-150",
-                    active === id ? "border-signal-600 font-medium text-ink-900" : "border-transparent text-ink-500 hover:border-ink-300 hover:text-ink-800",
-                    focusRing
-                  )}
-                >
-                  {label}
-                </a>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </nav>
-      <nav aria-label="Lesson outline" className="-mx-4 overflow-x-auto px-4 lg:hidden">
-        <ol className="flex gap-2">
-          {SECTIONS.map(([id, label]) => (
-            <li key={id}>
-              <a
-                href={`#${id}`}
-                className={cx(
-                  "block whitespace-nowrap rounded-full px-3 py-1.5 text-[12px] font-medium ring-1 ring-inset",
-                  active === id ? "bg-ink-900 text-white ring-ink-900" : "bg-white text-ink-600 ring-ink-200",
-                  focusRing
-                )}
-              >
-                {label}
-              </a>
-            </li>
-          ))}
-        </ol>
-      </nav>
-    </>
-  );
-}
+const isTemplate = (servedBy) => servedBy === "mock" || servedBy === "template";
 
 function blockedReason(item) {
   if (ACTIONABLE.includes(item.status)) return null;
@@ -92,97 +40,70 @@ function blockedReason(item) {
   return "This module is still locked.";
 }
 
-function StartCard({ item, starting, error, onStart, compact = false }) {
-  const blocked = blockedReason(item);
+function LessonSection({ n, section }) {
   return (
-    <div className={cx(!compact && "rounded-2xl bg-ink-950 p-5 text-white shadow-stage")}>
-      {!compact && (
-        <>
-          <Eyebrow className="text-signal-300">Assessment</Eyebrow>
-          <p className="mt-2 text-[14px] leading-relaxed text-ink-200">
-            Up to {TEST_SIZE} questions · pass at {PASS_OVERALL * 100}% overall with no concept under {MIN_CONCEPT_SCORE * 100}%.
-          </p>
-        </>
-      )}
-      <Button
-        className={cx(!compact && "mt-4 w-full")}
-        size={compact ? "md" : "lg"}
-        variant={compact ? "primary" : item.kind === "branch" ? "detour" : "light"}
-        iconRight={I.ArrowRight}
-        loading={starting}
-        disabled={!!blocked}
-        onClick={onStart}
-      >
-        {starting ? "Preparing questions…" : "Take assessment"}
-      </Button>
-      {blocked && <p className={cx("mt-2 text-[12px]", compact ? "text-ink-500" : "text-ink-300")}>{blocked}</p>}
-      {error && (
-        <div className="mt-3">
-          <InlineError error={error} />
-        </div>
-      )}
-    </div>
+    <Card
+      as="section"
+      id={section.id}
+      aria-labelledby={`${section.id}-h`}
+      radius="card"
+      pad="none"
+      className="flex scroll-mt-4 flex-col gap-3 p-[clamp(18px,3vw,28px)]"
+    >
+      <div className="flex items-center gap-3">
+        <NumberBadge n={n} tone="solid" />
+        <Heading id={`${section.id}-h`} size="sm">
+          {section.title}
+        </Heading>
+      </div>
+      {section.paragraphs.map((p, i) => (
+        <p key={i} className="m-0 max-w-[680px] text-pretty text-ink-soft">
+          {p}
+        </p>
+      ))}
+      {section.code && <CodeBlock code={section.code.code} caption={section.code.language} />}
+      {section.steps && <Steps items={section.steps} />}
+    </Card>
   );
 }
 
 function WhereItFits({ model, conceptId }) {
-  if (!model) return <Skeleton className="h-48 rounded-2xl" />;
-  const reqs = prereqs(conceptId).filter((p) => model.nodes[p]);
-  const next = unlocks(conceptId, model.targets);
+  if (!model) return <Skeleton className="h-48 rounded-card" />;
   const row = (id, here = false) => {
     const n = model.nodes[id];
-    return (
-      <li
-        key={id}
-        className={cx(
-          "flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px]",
-          here ? "bg-signal-50 font-semibold text-signal-800 ring-1 ring-inset ring-signal-200" : "text-ink-700"
-        )}
-      >
-        <span aria-hidden="true" className={cx("size-2 shrink-0 rounded-full", STATE_DOT[n.state])} />
-        <span className="min-w-0 flex-1 truncate">{n.name}</span>
-        <span className="text-[11px] font-normal text-ink-500">{here ? "this module" : STATE[n.state].label}</span>
-      </li>
-    );
+    return <ConceptRow key={id} dot={STATUS[n.state].dot} title={n.name} meta={here ? "this lesson" : STATUS[n.state].label} current={here} />;
   };
+  const reqs = prereqs(conceptId).filter((p) => model.nodes[p]);
+  const next = unlocks(conceptId, model.targets);
   return (
-    <Panel className="p-5">
-      <Eyebrow>Where this fits</Eyebrow>
-      <p className="mt-3 text-[11px] font-medium uppercase tracking-wider text-ink-400">Builds on</p>
-      <ul className="mt-1">{reqs.length ? reqs.map((id) => row(id)) : <li className="px-3 py-2 text-[13px] text-ink-400">No prerequisites</li>}</ul>
-      <div aria-hidden="true" className="ml-[17px] h-3 w-px bg-ink-200" />
-      <ul>{row(conceptId, true)}</ul>
-      <div aria-hidden="true" className="ml-[17px] h-3 w-px bg-ink-200" />
-      <p className="text-[11px] font-medium uppercase tracking-wider text-ink-400">Unlocks</p>
-      <ul className="mt-1">{next.length ? next.map((id) => row(id)) : <li className="px-3 py-2 text-[13px] text-ink-400">The end of this goal</li>}</ul>
-    </Panel>
+    <Card radius="card" pad="none" className="flex flex-col gap-2 p-5">
+      <Heading as="h2" size="xxs">
+        Where this fits
+      </Heading>
+      <Kicker>Builds on</Kicker>
+      {reqs.length ? reqs.map((id) => row(id)) : <p className="m-0 text-sm text-ink-faint">No prerequisites</p>}
+      {row(conceptId, true)}
+      <Kicker>Unlocks</Kicker>
+      {next.length ? next.map((id) => row(id)) : <p className="m-0 text-sm text-ink-faint">The end of this goal</p>}
+    </Card>
   );
 }
 
-function WorkspaceSkeleton({ slow }) {
+function LessonSkeleton({ slow }) {
   return (
-    <Loading label={slow ? "Still generating your lesson" : "Preparing your lesson"} className="grid gap-10 lg:grid-cols-[200px_minmax(0,1fr)] xl:grid-cols-[200px_minmax(0,1fr)_300px]">
-      <div className="hidden space-y-3 lg:block">
-        {SECTIONS.map(([id]) => (
-          <Skeleton key={id} className="h-4 w-32" />
-        ))}
-      </div>
-      <div className="space-y-4">
-        <Skeleton className="h-3 w-40" />
-        <Skeleton className="h-12 w-3/4" />
+    <Loading label={slow ? "Still generating your lesson" : "Preparing your lesson"}>
+      <Page width="lesson">
+        <Skeleton className="h-64 rounded-hero" />
         {slow ? (
-          <p className="flex items-center gap-2 pt-2 text-[14px] font-medium text-ink-700">
-            <I.Spark className="size-4 shrink-0 text-signal-600" />
+          <Callout tone="accent" icon={I.Clock}>
             Still generating your lesson… A new lesson can take up to a minute and a half; it opens instantly next time.
-          </p>
+          </Callout>
         ) : (
-          <p className="pt-2 text-[13px] text-ink-500">Preparing your lesson. A freshly generated lesson can take a moment.</p>
+          <p className="m-0 text-sm text-ink-faint">Preparing your lesson. A freshly generated lesson can take a moment.</p>
         )}
-        {Array.from({ length: 6 }, (_, i) => (
-          <Skeleton key={i} className={cx("h-4", i % 3 === 2 ? "w-2/3" : "w-full")} />
-        ))}
-      </div>
-      <Skeleton className="hidden h-64 rounded-2xl xl:block" />
+        <Skeleton className="h-56 rounded-card" />
+        <Skeleton className="h-56 rounded-card" />
+      </Page>
     </Loading>
   );
 }
@@ -191,13 +112,9 @@ export default function Workspace({ goalId, itemId, onExit, onStart }) {
   const mod = useTimedLoad((signal) => api.module(itemId, { signal }), [itemId]);
   const ctx = useLoad(() => api.path(goalId), [goalId]);
   const model = useMemo(() => (ctx.data ? buildModel(ctx.data) : null), [ctx.data]);
+  const outline = useMemo(() => (mod.data ? lessonOutline(mod.data.lesson) : null), [mod.data]);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState(null);
-  const [copied, copy] = useCopy();
-  const active = useScrollSpy(
-    SECTIONS.map((s) => s[0]),
-    !!mod.data
-  );
   const item = mod.data?.item;
   const refresherFor = (model && item && model.itemById[item.id]?.lane?.parentItem) || null;
   useDocumentTitle(item ? `${item.title} · AdaptiveAI` : "Lesson · AdaptiveAI");
@@ -207,196 +124,131 @@ export default function Workspace({ goalId, itemId, onExit, onStart }) {
     setStartError(null);
     try {
       const attempt = await api.startTest(itemId);
-      onStart(attempt, { title: item.title, conceptId: item.concept_id, kind: item.kind, depth: item.depth, refresherFor: refresherFor?.title ?? null });
+      onStart(attempt, {
+        title: item.title,
+        conceptId: item.concept_id,
+        kind: item.kind,
+        depth: item.depth,
+        refresherFor: refresherFor?.title ?? null,
+      });
     } catch (e) {
       setStartError(e);
       setStarting(false);
     }
   }
 
-  const crumbs = [ctx.data?.goal.cluster_name ?? "Goal", item ? (item.kind === "branch" ? "Refresher" : `Module ${item.position + 1}`) : "Lesson", item?.title ?? "…"];
-  const served = mod.data?.served_by;
-
-  return (
-    <FocusShell
-      crumbs={crumbs}
-      onExit={onExit}
-      right={
-        served && (
-          <Pill tone={served === "mock" || served === "template" ? "ink" : "signal"} icon={I.Spark}>
-            {served === "mock" || served === "template" ? "Template lesson" : `Generated · ${served}`}
-          </Pill>
-        )
-      }
-    >
-      {mod.error ? (
+  if (mod.error)
+    return (
+      <Page width="lesson">
         <ErrorState error={mod.error} onRetry={mod.reload} title="Couldn't open this lesson" />
-      ) : !mod.data ? (
-        <WorkspaceSkeleton slow={mod.slow} />
-      ) : (
-        (() => {
-          const { lesson, video_url } = mod.data;
-          const paras = lesson.summary.split(/\n{2,}/).filter(Boolean);
-          return (
-            <div className="grid gap-8 pb-24 lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-10 lg:pb-0 xl:grid-cols-[200px_minmax(0,1fr)_300px]">
-              <Outline active={active} />
-              <article className="min-w-0 max-w-[70ch] animate-rise">
-                <section id="overview" aria-labelledby="h-overview" className="scroll-mt-24">
-                  <Eyebrow className={refresherFor ? "text-detour-700" : "text-signal-700"}>
-                    {item.kind === "branch" ? `Refresher · depth ${item.depth}` : `Module ${item.position + 1}`} · {clusterName(item.concept_id)}
-                  </Eyebrow>
-                  <h1 id="h-overview" className="mt-3 font-display text-[2.3rem] leading-[1.1] tracking-tight text-ink-950 sm:text-5xl">
-                    {lesson.title}
-                  </h1>
-                  <div className="mt-5 flex flex-wrap items-center gap-2">
-                    <StatePill state={item.status} />
-                    <Pill icon={I.Book}>{conceptName(item.concept_id)}</Pill>
-                    {model?.perItemHours != null && <Pill icon={I.Clock}>≈ {hours(model.perItemHours)} effort</Pill>}
-                  </div>
-                  {refresherFor && (
-                    <div className="mt-7 flex gap-4 rounded-2xl border border-detour-200 bg-[linear-gradient(100deg,var(--color-detour-50),#fff)] p-5">
-                      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-detour-400 text-ink-950">
-                        <I.Branch className="size-5" />
-                      </span>
-                      <div>
-                        <p className="font-semibold text-ink-900">Why you're here</p>
-                        <p className="mt-1 text-[14px] leading-relaxed text-ink-600">
-                          Your assessment for “{refresherFor.title}” showed a gap in {conceptName(item.concept_id)}. Pass this refresher and
-                          “{refresherFor.title}” resumes exactly where you left it.
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                  <div className="mt-8 space-y-5 text-[17px] leading-8 text-ink-700">
-                    {paras.map((p, i) => (
-                      <p key={i}>{p}</p>
-                    ))}
-                  </div>
-                </section>
+      </Page>
+    );
+  if (!mod.data) return <LessonSkeleton slow={mod.slow} />;
 
-                <section id="key-points" aria-labelledby="h-key" className="mt-14 scroll-mt-24">
-                  <h2 id="h-key" className="font-display text-2xl text-ink-900">
-                    Key points
-                  </h2>
-                  <ol className="mt-5 grid gap-3">
-                    {lesson.key_points.map((k, i) => (
-                      <li key={i} className="flex gap-4 rounded-2xl border border-ink-200/80 bg-white p-4 shadow-panel">
-                        <span aria-hidden="true" className="font-display text-2xl leading-none tabular-nums text-signal-500">
-                          {String(i + 1).padStart(2, "0")}
-                        </span>
-                        <span className="pt-0.5 text-[15px] leading-relaxed text-ink-800">{k}</span>
-                      </li>
-                    ))}
-                  </ol>
-                </section>
-
-                <section id="examples" aria-labelledby="h-examples" className="mt-14 scroll-mt-24">
-                  <h2 id="h-examples" className="font-display text-2xl text-ink-900">
-                    Worked examples
-                  </h2>
-                  <span className="sr-only" aria-live="polite">
-                    {copied && copied !== "error" ? "Code copied to clipboard" : copied === "error" ? "Copy failed" : ""}
-                  </span>
-                  <div className="mt-5 space-y-8">
-                    {lesson.snippets.map((s, i) => {
-                      const key = `snippet-${i}`;
-                      return (
-                        <div key={key}>
-                          <figure className="overflow-hidden rounded-2xl bg-ink-950 shadow-lift ring-1 ring-ink-900">
-                            <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-2.5">
-                              <figcaption className="min-w-0 truncate">
-                                <span className="font-mono text-[11px] uppercase tracking-wider text-signal-300">{s.language}</span>
-                                <span className="ml-3 text-[13px] text-ink-200">{s.title}</span>
-                              </figcaption>
-                              <Button size="sm" variant="glass" icon={copied === key ? I.Check : I.Copy} onClick={() => copy(s.code, key)}>
-                                {copied === key ? "Copied" : "Copy"}
-                              </Button>
-                            </div>
-                            <pre className="overflow-x-auto p-4 font-mono text-[13px] leading-6 text-ink-100">
-                              <code>{s.code}</code>
-                            </pre>
-                          </figure>
-                          <p className="mt-3 text-[15px] leading-relaxed text-ink-600">{s.explanation}</p>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </section>
-
-                <section id="practice" aria-labelledby="h-practice" className="mt-14 scroll-mt-24">
-                  <h2 id="h-practice" className="font-display text-2xl text-ink-900">
-                    {lesson.practice.title}
-                  </h2>
-                  <p className="mt-2 text-[15px] leading-relaxed text-ink-600">{lesson.practice.description}</p>
-                  <ol className="mt-6">
-                    {lesson.practice.steps.map((s, i, all) => (
-                      <li key={i} className="relative flex gap-4 pb-5 last:pb-0">
-                        {i < all.length - 1 && <span aria-hidden="true" className="absolute bottom-0 left-4 top-8 w-px bg-ink-200" />}
-                        <span className="relative grid size-8 shrink-0 place-items-center rounded-full bg-white font-mono text-[12px] text-ink-700 ring-1 ring-ink-200">
-                          {i + 1}
-                        </span>
-                        <p className="pt-1 text-[15px] leading-relaxed text-ink-800">{s}</p>
-                      </li>
-                    ))}
-                  </ol>
-                </section>
-
-                <section id="assessment" aria-labelledby="h-assess" className="mt-14 scroll-mt-24">
-                  <Panel className="overflow-hidden">
-                    <div className="grid items-center gap-6 bg-[radial-gradient(120%_140%_at_100%_0%,var(--color-signal-50),#fff_60%)] p-6 sm:grid-cols-[1fr_auto] sm:p-8">
-                      <div>
-                        <Eyebrow className="text-signal-700">Assessment</Eyebrow>
-                        <h2 id="h-assess" className="mt-1 font-display text-2xl text-ink-900">
-                          Ready to check your understanding?
-                        </h2>
-                        <ul className="mt-4 space-y-2 text-[14px] text-ink-600">
-                          <li className="flex gap-2">
-                            <I.Check className="mt-0.5 size-4 shrink-0 text-mastery-600" />
-                            Up to {TEST_SIZE} questions on {conceptName(item.concept_id)} and its prerequisites
-                          </li>
-                          <li className="flex gap-2">
-                            <I.Check className="mt-0.5 size-4 shrink-0 text-mastery-600" />
-                            Pass with {PASS_OVERALL * 100}% overall and no concept under {MIN_CONCEPT_SCORE * 100}%
-                          </li>
-                          <li className="flex gap-2">
-                            <I.Branch className="mt-0.5 size-4 shrink-0 text-detour-600" />A weak prerequisite opens a short refresher; this module waits for you
-                          </li>
-                        </ul>
-                      </div>
-                      <StartCard compact item={item} starting={starting} error={startError} onStart={start} />
-                    </div>
-                  </Panel>
-                </section>
-              </article>
-
-              <aside aria-label="Module context" className="space-y-5 lg:col-start-2 xl:sticky xl:top-24 xl:col-start-auto xl:self-start">
-                <div className="hidden xl:block">
-                  <StartCard item={item} starting={starting} error={startError} onStart={start} />
-                </div>
-                {!ctx.error && <WhereItFits model={model} conceptId={item.concept_id} />}
-                <Panel className="p-5">
-                  <Eyebrow>Watch</Eyebrow>
-                  <p className="mt-2 text-[13px] leading-relaxed text-ink-600">Prefer video? Search YouTube for a short {conceptName(item.concept_id)} tutorial.</p>
-                  <Button as="a" href={video_url} target="_blank" rel="noreferrer" className="mt-3 w-full" variant="secondary" icon={I.Video} iconRight={I.External}>
-                    Find a tutorial
-                  </Button>
-                </Panel>
-              </aside>
-
-              <div className="fixed inset-x-0 bottom-0 z-20 border-t border-ink-200 bg-paper/90 px-4 py-3 backdrop-blur-md lg:hidden">
-                <div className="flex items-center justify-between gap-3">
-                  <p className="min-w-0 truncate text-[12px] text-ink-500">
-                    Up to {TEST_SIZE} questions · pass at {PASS_OVERALL * 100}%
-                  </p>
-                  <Button iconRight={I.ArrowRight} loading={starting} disabled={!!blockedReason(item)} onClick={start}>
-                    Take assessment
-                  </Button>
-                </div>
-              </div>
+  const { lesson, video_url, served_by } = mod.data;
+  const refresher = item.kind === "branch";
+  const tone = refresher ? "bg-peach" : conceptLook(item.concept_id).fill;
+  const blocked = blockedReason(item);
+  return (
+    <Page width="lesson">
+      <div className="flex flex-wrap items-start gap-6">
+        <article className="flex min-w-0 flex-[999_1_540px] flex-col gap-4">
+          <header className={cx("relative flex flex-col gap-3.5 overflow-hidden rounded-hero p-[clamp(22px,4vw,40px)]", tone)}>
+            <span aria-hidden="true" className="absolute -right-[30px] -top-[30px] size-40 rounded-full bg-white/45" />
+            <div className="relative flex flex-wrap items-center gap-2.5">
+              <Chip tone="ink">{refresher ? `Detour · depth ${item.depth}` : `Stop ${String(item.position + 1).padStart(2, "0")}`}</Chip>
+              <span className="text-sm font-semibold text-ink-soft">
+                {outline.minutes} min read · up to {TEST_SIZE}-question quiz
+                {refresher && refresherFor ? ` · merges back to “${refresherFor.title}”` : ""}
+              </span>
+              <StatusChip status={item.status} size="sm" />
             </div>
-          );
-        })()
-      )}
-    </FocusShell>
+            <Heading as="h1" size="lg" className="relative">
+              {lesson.title}
+            </Heading>
+            {outline.intro && <p className="relative m-0 max-w-[620px] text-pretty text-lg text-ink-soft">{outline.intro}</p>}
+          </header>
+          {refresherFor && (
+            <Callout tone="detour" icon={I.Branch} title="Why you're here">
+              Your assessment for “{refresherFor.title}” showed a gap in {conceptName(item.concept_id)}. Pass this refresher and “{refresherFor.title}
+              ” resumes exactly where you left it.
+            </Callout>
+          )}
+          {outline.sections.map((s, i) => (
+            <LessonSection key={s.id} n={i + 1} section={s} />
+          ))}
+          <Card tone="mint" radius="card" pad="none" className="flex flex-col gap-2.5 px-6 py-[22px]">
+            <Heading as="h2" size="xs">
+              Key takeaways
+            </Heading>
+            <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+              {outline.takeaways.map((t, i) => (
+                <li key={i} className="flex items-start gap-2.5">
+                  <IconDisc icon={I.Check} size="xs" className="mt-px bg-ink text-white" />
+                  <span className="font-medium">{t}</span>
+                </li>
+              ))}
+            </ul>
+          </Card>
+          <section aria-label="Quiz" className="flex flex-col gap-3 pt-1">
+            <p className="m-0 text-sm text-ink-faint">
+              Pass with {PASS_OVERALL * 100}% overall and no concept under {MIN_CONCEPT_SCORE * 100}%. A weak prerequisite opens a short refresher;
+              this module waits for you.
+            </p>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <Button variant="outline" size="md" onClick={onExit}>
+                Back to map
+              </Button>
+              <Button arrow="play" disc={cx(tone, "text-ink")} loading={starting} disabled={!!blocked} onClick={start}>
+                {starting ? "Preparing questions…" : `Take the quiz · up to ${TEST_SIZE} questions`}
+              </Button>
+            </div>
+            {blocked && <p className="m-0 text-right text-sm text-ink-faint">{blocked}</p>}
+            <InlineError error={startError} />
+          </section>
+        </article>
+        <aside aria-label="Lesson context" className="flex flex-[1_1_280px] flex-col gap-3.5">
+          <Card radius="card" pad="none" className="flex flex-col gap-3 p-5">
+            <Heading as="h2" size="xxs">
+              In this lesson
+            </Heading>
+            <ol className="m-0 flex list-none flex-col gap-3 p-0">
+              {outline.sections.map((s, i) => (
+                <li key={s.id}>
+                  <a href={`#${s.id}`} className="flex items-center gap-2.5 text-[15px] font-medium text-ink no-underline hover:text-accent">
+                    <NumberBadge n={i + 1} />
+                    {s.title}
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </Card>
+          {!ctx.error && <WhereItFits model={model} conceptId={item.concept_id} />}
+          <Card
+            as="a"
+            href={video_url}
+            target="_blank"
+            rel="noreferrer"
+            tone="butter"
+            radius="card"
+            pad="none"
+            className="lift flex items-center gap-3.5 px-5 py-[18px] text-ink no-underline"
+          >
+            <IconDisc icon={I.Video} size="panel" className="bg-ink text-white" />
+            <span className="flex-1">
+              <span className="block font-bold">Prefer video?</span>
+              <span className="block text-sm text-ink-soft">Search YouTube for {conceptName(item.concept_id)}</span>
+            </span>
+            <I.External className="size-4" />
+          </Card>
+          <p className="m-0 flex items-start gap-2.5 px-2 py-1 text-sm text-ink-faint">
+            <Dot className={cx("mt-[7px]", isTemplate(served_by) ? "bg-detour" : "bg-mastery")} />
+            {isTemplate(served_by)
+              ? "Mock mode: lesson text is a template. Live mode lets an LLM write it."
+              : `Lesson written by an LLM (${served_by}).`}
+          </p>
+        </aside>
+      </div>
+    </Page>
   );
 }
