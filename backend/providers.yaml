@@ -13,7 +13,7 @@
   base_url: https://generativelanguage.googleapis.com/v1beta/openai
   key_env: GEMINI_API_KEY
   model: gemini-3.7-flash
-  fallback_models: [gemini-2.5-flash, gemini-2.5-flash-lite]
+  fallback_models: [gemini-2.5-flash, gemini-2.5-flash-lite, gemini-3.5-flash, gemini-3.6-flash]
   min_interval: 4.0  # 60 / 15
 - name: openrouter
   base_url: https://openrouter.ai/api/v1

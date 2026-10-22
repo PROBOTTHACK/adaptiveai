@@ -35,28 +35,6 @@ def prereqs(concept_id: str) -> list[str]:
     return list(concepts()[concept_id]["prereqs"])
 
 
-def ancestors(concept_id: str) -> set[str]:
-    """All transitive prerequisites of a concept."""
-    out: set[str] = set()
-    stack = prereqs(concept_id)
-    while stack:
-        p = stack.pop()
-        if p not in out:
-            out.add(p)
-            stack.extend(prereqs(p))
-    return out
-
-
-def preferred_order(concept_ids: list[str]) -> list[str]:
-    """Order `concept_ids` as given, but move each concept after all of its (transitive) prerequisites in the list."""
-    wanted = set(concept_ids)
-    done: list[str] = []
-    while len(done) < len(concept_ids):
-        placed = set(done)
-        done.append(next(c for c in concept_ids if c not in placed and ancestors(c) & wanted <= placed))
-    return done
-
-
 def cluster_concepts(cluster_id: str) -> list[str]:
     return list(clusters()[cluster_id]["concepts"])
 
