@@ -2,12 +2,12 @@
 // connectors that route around nodes. Pure functions (no graph import) so Node can test them.
 
 export const NODE_H = 84;
-export const MIN_W = 190;
-export const MAX_W = 230;
+export const MIN_W = 220;
+export const MAX_W = 250;
 export const ROW_GAP = 80; // vertical room between rows for connectors and badges
 export const GUTTER = 36; // minimum horizontal space between nodes in a row
 export const PAD = 32;
-export const TEXT_INSET = 90; // padding (2×16) + state disc (40) + gap (14) + borders inside a node
+export const TEXT_INSET = 90; // padding (2×14) + state disc (46) + gap (12) + borders inside a node
 const CHAR_W = 8.5; // average glyph width of the 15px semibold label, measured in Chrome (8.2 wrapped to 3 lines)
 const CLEAR = 14; // connector clearance around nodes
 
@@ -94,6 +94,28 @@ export function atlasLayout(ids, prereqsOf, nameOf) {
     nodes[id] = { x: Math.round(x[id] - minX + PAD), y: PAD + level[id] * (NODE_H + ROW_GAP), w: width[id], h: NODE_H, row: level[id] };
   }
   return { nodes, rows, width: Math.round(maxX - minX + 2 * PAD), height: PAD * 2 + rows.length * NODE_H + (rows.length - 1) * ROW_GAP };
+}
+
+export const GOAL_ID = "finish";
+export const GOAL_W = MIN_W;
+
+/**
+ * Add the goal (certificate) node one row below the layout, centred, and the connectors from every node in the last
+ * row into it. Returns {layout, edges}; the layout's `rows`, `nodes` and `height` include the goal.
+ */
+export function withGoal(L) {
+  const lastRow = L.rows.length - 1;
+  const top = L.height - PAD + ROW_GAP;
+  const goal = { x: Math.round(L.width / 2), y: top, w: GOAL_W, h: NODE_H, row: lastRow + 1 };
+  const layout = { ...L, nodes: { ...L.nodes, [GOAL_ID]: goal }, rows: [...L.rows, [GOAL_ID]], height: top + NODE_H + PAD };
+  const edges = (L.rows[lastRow] ?? []).map((from) => {
+    const a = L.nodes[from];
+    const start = [a.x, a.y + a.h];
+    const end = [goal.x, goal.y];
+    const dy = (end[1] - start[1]) / 2;
+    return { from, d: `M${start[0]},${start[1]} C${start[0]},${start[1] + dy} ${end[0]},${end[1] - dy} ${end[0]},${end[1]}` };
+  });
+  return { layout, edges };
 }
 
 const blocked = (L, row, x, skip) =>

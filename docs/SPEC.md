@@ -142,10 +142,15 @@ profile (level, background, aims; each <= 300 chars). Never the user's name or i
   the bank; they never wait for the LLM. Answers stay server-side (`strip_answers` unchanged).
 
 ## 8. Frontend (React + Vite + Tailwind, one `src/api.js`, no router lib: a `view` state is fine)
-**Styling:** "Ink & Signal" design system. One CSS file, `src/index.css`, holds ONLY design tokens (`@theme`: colours, fonts),
-keyframes and the `prefers-reduced-motion` rule; all component styling is Tailwind utilities. Shared components live in
-`src/ui/` (kit, shell, question, icons). Fonts (Fraunces, Inter, JetBrains Mono) load from the Google Fonts CDN in `index.html`;
-every font stack has system fallbacks, so the app works offline / with the CDN blocked.
+**Styling:** AdaptiveAI design system (from the `prototype-html` mockup). `src/index.css` holds ONLY design tokens (`@theme`:
+colours, fonts, radii, shadows, animations), the `lift` utility, the global focus style and the `prefers-reduced-motion` rule.
+Components live in `src/ui/` and views import them from `ui/kit.jsx` only: `primitives` (Button, Card, Heading, Kicker, Chip,
+StatusChip, Dot, IconDisc, Sticker), `data` (ConicRing, Meter, Segments, StatRows, StackBar), `feedback` (Skeleton, ErrorState,
+InlineError, EmptyState, Callout), `controls` (ToggleGroup, TextField, ZoomControls, Kbd), `content` (CodeBlock, ConceptRow,
+NumberBadge, Steps), `status.js` (one look per learning state and edge kind), `concepts.js` (icon + pastel per concept),
+`icons.jsx` (every glyph), `art.jsx` (illustrations), `Shell.jsx` (top bar with pill nav, leave guard, page widths) and
+`Question.jsx`. Views never restyle a button, chip or icon by hand: add a variant in `ui/` instead. Fonts (Outfit, DM Sans,
+JetBrains Mono) load from the Google Fonts CDN in `index.html`; every stack has system fallbacks.
 
 **Required views** (functional requirements unchanged; file names in brackets):
 Login(name) + NewGoal(cluster, deadline, hours, optional level/background/aims) [Start] · Diagnostic · Path = dashboard on top (% done, pacing, active branches,

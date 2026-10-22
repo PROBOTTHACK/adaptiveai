@@ -6,6 +6,9 @@ import {
   MAX_W,
   MIN_W,
   NODE_H,
+  GOAL_ID,
+  PAD,
+  ROW_GAP,
   TEXT_INSET,
   atlasLayout,
   fitTransform,
@@ -13,6 +16,7 @@ import {
   revealTransform,
   routeEdges,
   samplePath,
+  withGoal,
   wrapLabel,
   zoomAt,
 } from "./atlas.js";
@@ -113,3 +117,20 @@ test("viewport helpers: fit caps at 100%, reveal brings a node into view, zoom k
   const z = zoomAt({ s: 1, tx: 10, ty: 20 }, 1.25, 200, 100);
   assert.ok(Math.abs((200 - z.tx) / z.s - (200 - 10)) < 1e-9 && Math.abs((100 - z.ty) / z.s - (100 - 20)) < 1e-9);
 });
+
+for (const [name, ids] of Object.entries(SETS)) {
+  test(`${name}: the goal node sits centred below the last row, inside the canvas, fed by every last-row node`, () => {
+    const L = atlasLayout(ids, prereqsOf, nameOf);
+    const { layout, edges } = withGoal(L);
+    const g = layout.nodes[GOAL_ID];
+    const last = L.rows.at(-1);
+    assert.equal(g.row, L.rows.length);
+    assert.deepEqual(layout.rows.at(-1), [GOAL_ID]);
+    assert.ok(Math.abs(g.x - L.width / 2) <= 0.5);
+    for (const id of last) assert.equal(g.y - (L.nodes[id].y + L.nodes[id].h), ROW_GAP);
+    assert.equal(layout.height, g.y + g.h + PAD);
+    assert.ok(g.x - g.w / 2 >= 0 && g.x + g.w / 2 <= layout.width, "goal outside canvas");
+    assert.deepEqual(edges.map((e) => e.from), last);
+    for (const e of edges) assert.match(e.d, new RegExp(`${g.x},${g.y}$`));
+  });
+}
