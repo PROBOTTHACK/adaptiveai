@@ -1,8 +1,10 @@
 """Deterministic state machine: pass -> advance/merge/complete; fail with gaps -> branch; else retry.
 
-The LLM never touches anything in here.
+No LLM calls in here. An optional `reviewer` may suggest which prerequisites a branch reviews; the suggestion is
+validated (`review_concepts`) and never decides pass/fail.
 """
 import uuid
+from collections.abc import Callable
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -11,6 +13,9 @@ from app import config
 from app.engine import graph
 from app.engine.grader import GradeResult, grade
 from app.models import Branch, Certificate, Goal, Mastery, PathItem, TestAttempt
+
+# reviewer(item_concept_id, candidates, context{scores, wrong, profile}) -> chosen concept ids or None
+Reviewer = Callable[[str, list[str], dict], list[str] | None]
 
 
 def _mastery(db: Session, goal_id: int, concept_id: str) -> Mastery:
@@ -32,6 +37,24 @@ def find_gaps(db: Session, item: PathItem, concept_scores: dict[str, float]) -> 
     return [p for p in graph.prereqs(item.concept_id)
             if p in concept_scores and concept_scores[p] < config.MIN_CONCEPT_SCORE
             and not has_passed_item(db, item.goal_id, p)]
+
+
+def review_concepts(db: Session, item: PathItem, concept_scores: dict[str, float], wrong: list[str],
+                    reviewer: Reviewer | None = None) -> list[str]:
+    """Concepts for a remediation branch after a fail. Default: `find_gaps`.
+    A reviewer (planner.py in live mode) may pick others, but only among the item's transitive prerequisites without a
+    passed item in this goal; its first MAX_BRANCH_ITEMS valid picks, run in prerequisite order. Nothing valid -> `find_gaps`."""
+    gaps = find_gaps(db, item, concept_scores)
+    if reviewer is None:
+        return gaps
+    candidates = [c for c in graph.topo_order(graph.ancestors(item.concept_id))
+                  if not has_passed_item(db, item.goal_id, c)]
+    if not candidates:
+        return gaps
+    goal = db.get(Goal, item.goal_id)
+    picked = reviewer(item.concept_id, candidates, {"scores": concept_scores, "wrong": wrong, "profile": goal.profile or {}})
+    chosen = [c for c in dict.fromkeys(picked or ()) if c in candidates][: config.MAX_BRANCH_ITEMS]
+    return [c for c in candidates if c in chosen] or gaps
 
 
 def create_branch(db: Session, item: PathItem, gaps: list[str]) -> Branch:
@@ -74,11 +97,12 @@ def issue_certificates(db: Session, goal: Goal) -> list[Certificate]:
     return new
 
 
-def apply_result(db: Session, item: PathItem, result: GradeResult) -> dict:
+def apply_result(db: Session, item: PathItem, result: GradeResult, reviewer: Reviewer | None = None,
+                 wrong: list[str] | None = None) -> dict:
     """Apply a graded test to the path. Returns {outcome, branch_id, new_certificates}."""
     goal = db.get(Goal, item.goal_id)
     if not result.passed:
-        gaps = find_gaps(db, item, result.concept_scores)
+        gaps = review_concepts(db, item, result.concept_scores, wrong or [], reviewer)
         if gaps and item.depth < config.MAX_DEPTH:
             branch = create_branch(db, item, gaps)
             return {"outcome": "branch_created", "branch_id": branch.id, "new_certificates": []}
@@ -109,7 +133,8 @@ def apply_result(db: Session, item: PathItem, result: GradeResult) -> dict:
     return {"outcome": outcome, "branch_id": item.branch_id, "new_certificates": certs}
 
 
-def submit_attempt(db: Session, attempt: TestAttempt, responses: dict[str, int]) -> dict:
+def submit_attempt(db: Session, attempt: TestAttempt, responses: dict[str, int],
+                   reviewer: Reviewer | None = None) -> dict:
     """Grade an open attempt, store the result, and drive the state machine."""
     if attempt.responses is not None:
         raise ValueError("attempt already submitted")
@@ -123,6 +148,7 @@ def submit_attempt(db: Session, attempt: TestAttempt, responses: dict[str, int])
     result = grade(attempt.questions, responses)
     attempt.responses = responses
     attempt.overall, attempt.concept_scores, attempt.passed = result.overall, result.concept_scores, result.passed
-    outcome = apply_result(db, item, result)
+    wrong = [q["question"] for q in attempt.questions if responses.get(q["id"]) != q["correct_index"]]
+    outcome = apply_result(db, item, result, reviewer, wrong)
     return {"overall": result.overall, "concept_scores": result.concept_scores, "passed": result.passed,
             "per_question": result.per_question, **outcome}

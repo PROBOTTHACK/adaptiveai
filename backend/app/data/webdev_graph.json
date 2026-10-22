@@ -69,6 +69,65 @@
     "js_fetch"
    ],
    "cluster": "react"
+  },
+  {
+   "id": "node_basics",
+   "name": "Node.js Fundamentals",
+   "prereqs": [
+    "js_async"
+   ],
+   "cluster": "backend"
+  },
+  {
+   "id": "npm_modules",
+   "name": "npm & Modules",
+   "prereqs": [
+    "node_basics"
+   ],
+   "cluster": "backend"
+  },
+  {
+   "id": "express_routing",
+   "name": "Express Routing & Middleware",
+   "prereqs": [
+    "npm_modules"
+   ],
+   "cluster": "backend"
+  },
+  {
+   "id": "rest_api_design",
+   "name": "REST API Design",
+   "prereqs": [
+    "express_routing"
+   ],
+   "cluster": "backend"
+  },
+  {
+   "id": "mongodb_basics",
+   "name": "MongoDB Basics",
+   "prereqs": [
+    "js_basics"
+   ],
+   "cluster": "database"
+  },
+  {
+   "id": "mongoose_models",
+   "name": "Mongoose Models",
+   "prereqs": [
+    "mongodb_basics",
+    "node_basics"
+   ],
+   "cluster": "database"
+  },
+  {
+   "id": "mern_integration",
+   "name": "MERN Integration",
+   "prereqs": [
+    "react_data_fetching",
+    "rest_api_design",
+    "mongoose_models"
+   ],
+   "cluster": "mern"
   }
  ],
  "clusters": [
@@ -97,6 +156,31 @@
     "react_basics",
     "react_hooks",
     "react_data_fetching"
+   ]
+  },
+  {
+   "id": "backend",
+   "name": "Node & Express",
+   "concepts": [
+    "node_basics",
+    "npm_modules",
+    "express_routing",
+    "rest_api_design"
+   ]
+  },
+  {
+   "id": "database",
+   "name": "MongoDB & Mongoose",
+   "concepts": [
+    "mongodb_basics",
+    "mongoose_models"
+   ]
+  },
+  {
+   "id": "mern",
+   "name": "MERN Full Stack",
+   "concepts": [
+    "mern_integration"
    ]
   }
  ]

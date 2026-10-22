@@ -1,4 +1,5 @@
-"""Lesson generation (the ONLY LLM task). Mock mode / any failure -> template lesson. Never decides state."""
+"""LLM access: provider fallback (`complete_json`) + lesson generation. Mock mode / any failure -> template lesson.
+Path proposals and question pools (planner.py, questions.py) reuse `complete_json`; the engine validates them."""
 import json
 import logging
 import os
@@ -25,7 +26,7 @@ SHAPE = ('{"title": str, "summary": str (150-250 words), "key_points": [3-5 str]
 MIN_GAP_S, COOLDOWN_S, TIMEOUT_S = 2.0, 60.0, 60.0
 LESSON_BUDGET_S = 90.0  # total per lesson; no call or repair starts after it (the frontend waits 120s)
 _cooldown_until: dict[str, float] = {}
-_last_call = [0.0]
+_last_call: dict[str, float] = {}  # provider name -> time of its last request
 
 
 class Snippet(BaseModel):
@@ -83,6 +84,12 @@ def load_providers(path: Path = PROVIDERS_FILE) -> list[dict]:
     return yaml.safe_load(path.read_text(encoding="utf-8")) or []
 
 
+def _attempts(providers: list[dict]) -> list[dict]:
+    """One entry per (provider, model): `model` first, then `fallback_models`, provider by provider."""
+    return [{**p, "model": m, "slot": f"{p['name']}/{m}"}
+            for p in providers for m in [p["model"], *p.get("fallback_models", [])]]
+
+
 def parse_json(text: str) -> dict:
     """Tolerant JSON parse: strips ``` fences and surrounding prose."""
     text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text.strip())
@@ -95,10 +102,10 @@ class _Unavailable(Exception):
 
 
 def _call(client: httpx.Client, p: dict, key: str, messages: list[dict], sleep, clock, timeout: float) -> str:
-    wait = MIN_GAP_S - (clock() - _last_call[0])
+    wait = float(p.get("min_interval", MIN_GAP_S)) - (clock() - _last_call.get(p["name"], float("-inf")))
     if wait > 0:
         sleep(wait)
-    _last_call[0] = clock()
+    _last_call[p["name"]] = clock()
     try:
         r = client.post(f"{p['base_url'].rstrip('/')}/chat/completions", timeout=timeout,
                         headers={"Authorization": f"Bearer {key}"},
@@ -114,45 +121,53 @@ def _call(client: httpx.Client, p: dict, key: str, messages: list[dict], sleep, 
 
 def generate_lesson(concept_id: str, providers: list[dict] | None = None, client: httpx.Client | None = None,
                     sleep=time.sleep, clock=time.monotonic, budget_s: float = LESSON_BUDGET_S) -> tuple[dict, str]:
-    """Try providers in order; returns (lesson, served_by). All fail / budget used up -> (template, 'template').
+    """Try providers in order; returns (lesson, served_by). All fail / budget used up -> (template, 'template')."""
+    user = f"Concept: {graph.concept_name(concept_id)}\nLevel: beginner\nShape: {SHAPE}"
+    lesson, by = complete_json(SYSTEM_PROMPT, user, Lesson, providers, client, sleep, clock, budget_s)
+    return (lesson, by) if lesson is not None else (template_lesson(concept_id), "template")
+
+
+def complete_json(system: str, user: str, model: type[BaseModel], providers: list[dict] | None = None,
+                  client: httpx.Client | None = None, sleep=time.sleep, clock=time.monotonic,
+                  budget_s: float = LESSON_BUDGET_S) -> tuple[dict | None, str]:
+    """Ask providers in order for JSON valid against `model`. Returns (data, provider) or (None, 'template').
     A client created here is always closed; a passed-in client belongs to the caller."""
     providers = load_providers() if providers is None else providers
     if not any(os.getenv(p["key_env"]) for p in providers):
-        return template_lesson(concept_id), "template"  # no keys at all: no network, no client
+        return None, "template"  # no keys at all: no network, no client
     if client is None:
         with httpx.Client() as own:
-            return _generate(concept_id, providers, own, sleep, clock, budget_s)
-    return _generate(concept_id, providers, client, sleep, clock, budget_s)
+            return _complete(system, user, model, providers, own, sleep, clock, budget_s)
+    return _complete(system, user, model, providers, client, sleep, clock, budget_s)
 
 
-def _generate(concept_id: str, providers: list[dict], client: httpx.Client, sleep, clock,
-              budget_s: float) -> tuple[dict, str]:
+def _complete(system: str, user: str, model: type[BaseModel], providers: list[dict], client: httpx.Client, sleep,
+              clock, budget_s: float) -> tuple[dict | None, str]:
     deadline = clock() + budget_s
-    user = f"Concept: {graph.concept_name(concept_id)}\nLevel: beginner\nShape: {SHAPE}"
-    for p in providers:
+    for p in _attempts(providers):
         key = os.getenv(p["key_env"], "")
-        if not key or _cooldown_until.get(p["name"], 0) > clock():
+        if not key or _cooldown_until.get(p["slot"], 0) > clock():
             continue
-        messages = [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user}]
+        messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
         try:
             for _ in range(2):  # first try + one repair
                 remaining = deadline - clock()
                 if remaining <= 0:
-                    log.warning("lesson budget of %ss used up; serving the template", budget_s)
-                    return template_lesson(concept_id), "template"
+                    log.warning("LLM budget of %ss used up; using the fallback", budget_s)
+                    return None, "template"
                 text = _call(client, p, key, messages, sleep, clock, min(TIMEOUT_S, remaining))
                 try:
-                    return Lesson.model_validate(parse_json(text)).model_dump(), p["name"]
+                    return model.model_validate(parse_json(text)).model_dump(), p["name"]
                 except (ValueError, ValidationError) as e:
                     messages += [{"role": "assistant", "content": text},
                                  {"role": "user", "content": f"Invalid output: {str(e)[:500]}. Return ONLY corrected JSON."}]
-            log.warning("provider %s returned invalid lessons twice", p["name"])
+            log.warning("%s returned invalid %s twice", p["slot"], model.__name__)
         except _Unavailable as e:
-            log.warning("provider %s unavailable (%s); cooling down", p["name"], e)
-            _cooldown_until[p["name"]] = clock() + COOLDOWN_S
+            log.warning("%s unavailable (%s); cooling down", p["slot"], e)
+            _cooldown_until[p["slot"]] = clock() + COOLDOWN_S
         except (httpx.HTTPError, KeyError, IndexError, ValueError) as e:
-            log.warning("provider %s failed (%s)", p["name"], type(e).__name__)
-    return template_lesson(concept_id), "template"
+            log.warning("%s failed (%s)", p["slot"], type(e).__name__)
+    return None, "template"
 
 
 def get_lesson(db: Session, concept_id: str, mode: str | None = None) -> tuple[dict, str]:

@@ -5,9 +5,14 @@ diagnostic and gets a path of modules. Each module ends with a 5-question test. 
 prerequisite opens a remediation **branch**; passing it **merges** back to the same module. Mastering a cluster issues a
 certificate with a public verification page.
 
-Grading, branching, merging, pacing and certificates are deterministic Python (`backend/app/engine/`). Questions are
-hand-written (`backend/app/data/question_bank.json`). An LLM is used for **one** thing: writing lesson text, and the app works
-fully without it (template lessons). Spec: `docs/SPEC.md`. Milestones: `docs/TASKS.md`.
+Tracks cover web development on the MERN stack: Frontend, JavaScript, React, Node & Express, MongoDB & Mongoose, and
+MERN Full Stack.
+
+Grading, branching, merging, pacing and certificates are deterministic Python (`backend/app/engine/`). In live mode an LLM
+writes lesson text, **proposes** a personalised path order (from the learner's profile and diagnostic), **proposes** which
+prerequisites a refresher reviews, and writes question pools per concept and level. Python validates every proposal and
+falls back to its fixed rules; the LLM never grades. The app works fully without an LLM (template lessons, hand-written
+questions in `backend/app/data/question_bank.json`, standard path). Spec: `docs/SPEC.md`. Milestones: `docs/TASKS.md`.
 
 ## Requirements
 Python 3.10+ and Node 20+ with npm (developed on Python 3.13 and Node 20.19). No Docker, database server or API key required.
@@ -39,13 +44,14 @@ With GNU Make: `make api` and `make web`. The Vite dev server proxies `/api/*` t
 | Frontend tests only | `cd frontend; npm test` | |
 | Data files | `.venv\Scripts\python scripts\check_data.py` | `make check` |
 
-Tests always run in mock mode on in-memory SQLite: they never touch your database or call an LLM provider.
+Tests always run in mock mode on in-memory SQLite: they never touch your database or call an LLM provider (real
+provider keys from `.env` are removed for every test, even the ones that switch to live mode with a faked LLM).
 `test_all.py` stops at the first failing step and exits non-zero.
 
 ## Configuration (`.env` at the repo root)
 | Variable | Default | Meaning |
 |---|---|---|
-| `LLM_MODE` | `mock` | `mock` = template lessons, no network. `live` = try the providers below. Read at API start: restart after changing. |
+| `LLM_MODE` | `mock` | `mock` = template lessons, standard path, hand-written questions, no network. `live` = use the providers below for lessons, path/refresher proposals and question pools. Read at API start: restart after changing. |
 | `GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `MISTRAL_API_KEY` | empty | Any subset. Providers without a key are skipped. |
 | `DATABASE_URL` | `sqlite:///./adaptiveai.db` | Relative to the API's working directory (`backend/`). |
 | `PUBLIC_BASE_URL` | empty | Optional origin where the frontend is served, e.g. `https://learn.example.org`. Certificates then show an absolute `…/verify/<id>` link. Empty = relative link in the PDF; the app uses the browser's origin (fine locally). |
@@ -56,22 +62,41 @@ shell take precedence. `.env` is git-ignored: never commit it, and never paste k
 ### Live lessons (optional)
 Providers are tried in the order of `backend/providers.yaml` (all OpenAI-compatible chat-completions endpoints):
 
-| Provider | Key | Model | Free tier (check the provider's console; limits change) |
+| Provider | Key | Model (then fallback models) | Gap between requests |
 |---|---|---|---|
-| Groq | `GROQ_API_KEY` | `llama-3.3-70b-versatile` | Yes, no card; per-minute and per-day limits |
-| Gemini | `GEMINI_API_KEY` | `gemini-3.8-flash` | Yes, with per-day limits |
-| OpenRouter | `OPENROUTER_API_KEY` | `meta-llama/llama-3.3-70b-instruct:free` | ~50 requests/day; free variants may disappear |
-| Mistral | `MISTRAL_API_KEY` | `mistral-small-latest` | Limited free tier |
+| Groq | `GROQ_API_KEY` | `openai/gpt-oss-120b` (`qwen/qwen3.8-27b`, `openai/gpt-oss-20b`, `llama-3.1-8b-instant`) | 2.4s |
+| Gemini | `GEMINI_API_KEY` | `gemini-3.7-flash` (`gemini-2.5-flash`, `gemini-2.5-flash-lite`) | 4.0s |
+| OpenRouter | `OPENROUTER_API_KEY` | `qwen/qwen3.8-27b:free` (`openai/gpt-oss-120b:free`, `openai/gpt-oss-20b:free`, `meta-llama/llama-3.3-70b-instruct:free`) | 4.0s |
+| Mistral | `MISTRAL_API_KEY` | `mistral-small-latest` (`open-mistral-nemo`, `ministral-8b-latest`, `ministral-3b-latest`) | 1.1s |
 
-Model IDs were checked against the official docs on 2026-10-16 without live calls; verify again before relying on them.
+Each provider tries its model, then its fallback models, before moving to the next provider; each model has its own
+cooldown. Free tiers and model IDs change: check the provider's console if an entry keeps failing.
 The easiest setup is Groq: create a key at console.groq.com, then set `LLM_MODE=live` and `GROQ_API_KEY=...` in `.env`
 and restart the API. Check the configuration without any network call:
 ```powershell
 cd backend; ..\.venv\Scripts\python -c "from app import config, llm, os; print('mode', config.LLM_MODE); [print(p['name'], p['model'], 'key set' if os.getenv(p['key_env']) else 'no key') for p in llm.load_providers()]"
 ```
-Behaviour: 429/5xx/timeout/network error -> that provider cools down for 60s and the next is tried; invalid JSON -> one repair
-request, then the next provider; everything failed or the 90s budget used up -> template lesson. Only real LLM lessons are
-cached (per concept), so each concept is generated once. Only the concept name is sent; no personal data.
+Behaviour: 429/5xx/timeout/network error -> that model cools down for 60s and the next model/provider is tried; invalid JSON
+-> one repair request, then the next model/provider; everything failed or the 90s budget used up -> template lesson. Only real LLM lessons are
+cached (per concept), so each concept is generated once.
+
+Personalisation in live mode (all optional, all with a fallback):
+- **Path**: when the diagnostic is submitted, the planner orders the remaining concepts for the learner and may leave out
+  prerequisites the profile says they know (45s budget). The server always keeps the goal's own concepts and puts
+  prerequisites first. The route view shows "Personalised by AI" with the reason, or "Standard path".
+- **Refresher**: after a failed test the planner may choose up to 3 unpassed prerequisites to review (12s budget, so the
+  submit stays under the browser's 20s limit). Nothing valid -> the standard gap rule.
+- **Questions**: opening a module generates a pool of 10 questions for that concept at the goal's level in the background
+  (cached per concept + level). Tests and the diagnostic use a cached pool when there is one, else the hand-written bank;
+  they never wait for the LLM.
+
+Sent to providers: concept names, scores, the text of wrongly answered questions, and the optional profile (level,
+background, what you want to build). Never your name or user id.
+
+### Upgrading a database from before L5
+L5 added columns (`goals.profile`, `plan_source`, `plan_rationale`) and a `question_pools` table. There are no migrations
+(`create_all` only adds missing tables), so delete the old SQLite file (by default `backend\adaptiveai.db`) or point
+`DATABASE_URL` at a new one, then run `scripts/seed_demo.py` again if you want the demo user.
 
 ## Demo script (acceptance A-E, mock mode)
 To keep your normal database untouched, use a separate demo database in **both** terminals before starting:
@@ -96,6 +121,8 @@ To keep your normal database untouched, use a separate demo database in **both**
 - In-progress assessment answers survive a page refresh in the same tab (`sessionStorage`), not a new tab or browser.
   Confirming "Leave" discards the draft. After a submit whose result couldn't be confirmed (timeout, network, 5xx) the draft
   is kept, even if you open the dashboard, so a refresh reopens the assessment and "Check again" finds out what happened.
+- In live mode, submitting the diagnostic can take up to ~45s while the path is planned ("Building your path…").
+- A question pool exists only after its module was opened once in live mode; until then the hand-written bank is used.
 - Fonts load from Google Fonts; with the CDN blocked the app falls back to system fonts.
 - FastAPI does not serve the built frontend; for a deployment, serve `frontend/dist` and proxy `/api` to the API yourself.
 - Browser behaviour (layout, keyboard, reduced motion) is verified manually, not by automated tests.

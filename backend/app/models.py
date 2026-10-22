@@ -27,6 +27,9 @@ class Goal(Base):
     status: Mapped[str] = mapped_column(String(20), default="active")  # active | completed
     diagnostic: Mapped[list] = mapped_column(JSON, default=list)  # full questions incl. answers (server only)
     diagnostic_done: Mapped[bool] = mapped_column(Boolean, default=False)
+    profile: Mapped[dict] = mapped_column(JSON, default=dict)  # {level, background, aims} from the goal form
+    plan_source: Mapped[str] = mapped_column(String(40), default="standard")  # standard | <provider that planned it>
+    plan_rationale: Mapped[str] = mapped_column(String(1000), default="")
 
 
 class Mastery(Base):
@@ -66,6 +69,15 @@ class ModuleContent(Base):
     __tablename__ = "module_content"
     concept_id: Mapped[str] = mapped_column(String(40), primary_key=True)
     content: Mapped[dict] = mapped_column(JSON)
+    served_by: Mapped[str] = mapped_column(String(40))
+
+
+class QuestionPool(Base):
+    """LLM-generated MCQs per (concept, level), incl. answers (server only). Only real LLM pools are stored."""
+    __tablename__ = "question_pools"
+    concept_id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    level: Mapped[str] = mapped_column(String(20), primary_key=True)
+    questions: Mapped[list] = mapped_column(JSON)
     served_by: Mapped[str] = mapped_column(String(40))
 
 

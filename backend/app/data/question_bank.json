@@ -601,5 +601,474 @@
    "correct_index": 1,
    "explanation": "Cleanup cancels or ignores outdated responses."
   }
+ ],
+ "node_basics": [
+  {
+   "id": "node_basics_1",
+   "concept_id": "node_basics",
+   "question": "What is Node.js?",
+   "options": [
+    "A browser extension",
+    "A JavaScript runtime built on V8 that runs outside the browser",
+    "A CSS framework",
+    "A database"
+   ],
+   "correct_index": 1,
+   "explanation": "Node.js runs JavaScript on the server using Chrome's V8 engine."
+  },
+  {
+   "id": "node_basics_2",
+   "concept_id": "node_basics",
+   "question": "Why can one Node.js process handle many requests at once?",
+   "options": [
+    "It starts a new thread per request",
+    "It caches every response",
+    "It uses a non-blocking event loop for I/O",
+    "It runs requests in the browser"
+   ],
+   "correct_index": 2,
+   "explanation": "I/O is delegated and callbacks run on the event loop, so the main thread is not blocked while waiting."
+  },
+  {
+   "id": "node_basics_3",
+   "concept_id": "node_basics",
+   "question": "Which global object is NOT available in Node.js by default?",
+   "options": [
+    "process",
+    "console",
+    "setTimeout",
+    "window"
+   ],
+   "correct_index": 3,
+   "explanation": "`window` belongs to browsers; Node has `globalThis`/`process` instead."
+  },
+  {
+   "id": "node_basics_4",
+   "concept_id": "node_basics",
+   "question": "Which core module reads files from disk?",
+   "options": [
+    "fs",
+    "http",
+    "path",
+    "os"
+   ],
+   "correct_index": 0,
+   "explanation": "`fs` (file system) provides readFile, writeFile and their promise versions."
+  },
+  {
+   "id": "node_basics_5",
+   "concept_id": "node_basics",
+   "question": "What does `process.env.PORT` hold?",
+   "options": [
+    "The CPU count",
+    "An environment variable named PORT (a string or undefined)",
+    "The default port 3000 always",
+    "The process id"
+   ],
+   "correct_index": 1,
+   "explanation": "Environment variables are exposed as strings on `process.env`."
+  }
+ ],
+ "npm_modules": [
+  {
+   "id": "npm_modules_1",
+   "concept_id": "npm_modules",
+   "question": "Which file lists a project's dependencies and scripts?",
+   "options": [
+    "index.js",
+    "node_modules",
+    "package.json",
+    ".env"
+   ],
+   "correct_index": 2,
+   "explanation": "`package.json` holds metadata, dependencies and npm scripts."
+  },
+  {
+   "id": "npm_modules_2",
+   "concept_id": "npm_modules",
+   "question": "What does `npm install express` do?",
+   "options": [
+    "Starts an Express server",
+    "Creates a new project",
+    "Uninstalls express",
+    "Downloads express into node_modules and records it in package.json"
+   ],
+   "correct_index": 3,
+   "explanation": "npm installs the package locally and adds it to `dependencies`."
+  },
+  {
+   "id": "npm_modules_3",
+   "concept_id": "npm_modules",
+   "question": "Which line imports a default export using ES modules?",
+   "options": [
+    "import x from './x.js'",
+    "const x = require('./x')",
+    "include './x.js'",
+    "using x from './x'"
+   ],
+   "correct_index": 0,
+   "explanation": "`import x from` is ES module syntax; `require` is CommonJS."
+  },
+  {
+   "id": "npm_modules_4",
+   "concept_id": "npm_modules",
+   "question": "Why commit package-lock.json?",
+   "options": [
+    "It stores secrets",
+    "It pins exact dependency versions so installs are reproducible",
+    "It speeds up the browser",
+    "npm refuses to run without it in git"
+   ],
+   "correct_index": 1,
+   "explanation": "The lockfile records the exact resolved versions of the whole dependency tree."
+  },
+  {
+   "id": "npm_modules_5",
+   "concept_id": "npm_modules",
+   "question": "How do you run the script `\"dev\": \"node server.js\"` from package.json?",
+   "options": [
+    "node dev",
+    "npm dev server.js",
+    "npm run dev",
+    "run dev"
+   ],
+   "correct_index": 2,
+   "explanation": "Custom scripts run with `npm run <name>`."
+  }
+ ],
+ "express_routing": [
+  {
+   "id": "express_routing_1",
+   "concept_id": "express_routing",
+   "question": "Which call handles GET requests to /users?",
+   "options": [
+    "app.route('GET /users')",
+    "app.listen('/users')",
+    "app.use.get('/users')",
+    "app.get('/users', handler)"
+   ],
+   "correct_index": 3,
+   "explanation": "`app.get(path, handler)` registers a GET route."
+  },
+  {
+   "id": "express_routing_2",
+   "concept_id": "express_routing",
+   "question": "How do you read `42` from the route `/users/:id` when requesting /users/42?",
+   "options": [
+    "req.params.id",
+    "req.query.id",
+    "req.body.id",
+    "req.id"
+   ],
+   "correct_index": 0,
+   "explanation": "Named route segments are available on `req.params`."
+  },
+  {
+   "id": "express_routing_3",
+   "concept_id": "express_routing",
+   "question": "What must a middleware call to pass control to the next handler?",
+   "options": [
+    "return true",
+    "next()",
+    "res.end()",
+    "app.next()"
+   ],
+   "correct_index": 1,
+   "explanation": "Middleware receives `(req, res, next)` and calls `next()` to continue the chain."
+  },
+  {
+   "id": "express_routing_4",
+   "concept_id": "express_routing",
+   "question": "Which middleware lets Express parse a JSON request body into `req.body`?",
+   "options": [
+    "express.static()",
+    "express.urlencoded() only",
+    "express.json()",
+    "cors()"
+   ],
+   "correct_index": 2,
+   "explanation": "`app.use(express.json())` parses JSON bodies."
+  },
+  {
+   "id": "express_routing_5",
+   "concept_id": "express_routing",
+   "question": "How do you send a JSON response with status 201?",
+   "options": [
+    "res.json(201, data)",
+    "res.send(data, 201)",
+    "return 201, data",
+    "res.status(201).json(data)"
+   ],
+   "correct_index": 3,
+   "explanation": "`res.status()` sets the code and returns res, so `.json()` can be chained."
+  }
+ ],
+ "rest_api_design": [
+  {
+   "id": "rest_api_design_1",
+   "concept_id": "rest_api_design",
+   "question": "Which HTTP method should create a new resource in a collection like /posts?",
+   "options": [
+    "POST",
+    "GET",
+    "DELETE",
+    "HEAD"
+   ],
+   "correct_index": 0,
+   "explanation": "POST to a collection creates a new item."
+  },
+  {
+   "id": "rest_api_design_2",
+   "concept_id": "rest_api_design",
+   "question": "Which status code means the requested resource does not exist?",
+   "options": [
+    "200",
+    "404",
+    "201",
+    "500"
+   ],
+   "correct_index": 1,
+   "explanation": "404 Not Found: the server cannot find the resource."
+  },
+  {
+   "id": "rest_api_design_3",
+   "concept_id": "rest_api_design",
+   "question": "Which URL best follows REST conventions for one user?",
+   "options": [
+    "/getUser?id=7",
+    "/user-get/7",
+    "/users/7",
+    "/api/doGetUser"
+   ],
+   "correct_index": 2,
+   "explanation": "Resources are nouns; the method (GET) says what to do."
+  },
+  {
+   "id": "rest_api_design_4",
+   "concept_id": "rest_api_design",
+   "question": "What does it mean that PUT is idempotent?",
+   "options": [
+    "It is cached by browsers",
+    "It cannot change data",
+    "It always returns 204",
+    "Sending the same request twice has the same effect as once"
+   ],
+   "correct_index": 3,
+   "explanation": "Idempotent requests can be safely repeated without additional effect."
+  },
+  {
+   "id": "rest_api_design_5",
+   "concept_id": "rest_api_design",
+   "question": "Which status code fits a request with invalid input data?",
+   "options": [
+    "400",
+    "301",
+    "202",
+    "503"
+   ],
+   "correct_index": 0,
+   "explanation": "400 Bad Request (or 422) signals a client-side validation problem."
+  }
+ ],
+ "mongodb_basics": [
+  {
+   "id": "mongodb_basics_1",
+   "concept_id": "mongodb_basics",
+   "question": "How does MongoDB store data?",
+   "options": [
+    "Tables with fixed columns",
+    "JSON-like documents (BSON) in collections",
+    "Plain text files",
+    "Key-value pairs only in RAM"
+   ],
+   "correct_index": 1,
+   "explanation": "MongoDB is a document database; documents live in collections."
+  },
+  {
+   "id": "mongodb_basics_2",
+   "concept_id": "mongodb_basics",
+   "question": "Which field does MongoDB add to every document as its primary key?",
+   "options": [
+    "id",
+    "pk",
+    "_id",
+    "key"
+   ],
+   "correct_index": 2,
+   "explanation": "Each document has a unique `_id`, an ObjectId by default."
+  },
+  {
+   "id": "mongodb_basics_3",
+   "concept_id": "mongodb_basics",
+   "question": "Which query finds users whose age is greater than 18?",
+   "options": [
+    "find({ age: > 18 })",
+    "find('age > 18')",
+    "select age > 18",
+    "find({ age: { $gt: 18 } })"
+   ],
+   "correct_index": 3,
+   "explanation": "Comparison operators like `$gt` are used inside the filter object."
+  },
+  {
+   "id": "mongodb_basics_4",
+   "concept_id": "mongodb_basics",
+   "question": "Which method changes only the `name` field of one matching document?",
+   "options": [
+    "updateOne(filter, { $set: { name } })",
+    "insertOne",
+    "replaceAll",
+    "find(filter).name"
+   ],
+   "correct_index": 0,
+   "explanation": "`$set` updates the given fields and leaves the rest of the document untouched."
+  },
+  {
+   "id": "mongodb_basics_5",
+   "concept_id": "mongodb_basics",
+   "question": "Why add an index on a frequently queried field?",
+   "options": [
+    "To encrypt it",
+    "To make reads on that field faster",
+    "To make it required",
+    "To hide it from queries"
+   ],
+   "correct_index": 1,
+   "explanation": "Indexes avoid scanning the whole collection, at a small cost on writes."
+  }
+ ],
+ "mongoose_models": [
+  {
+   "id": "mongoose_models_1",
+   "concept_id": "mongoose_models",
+   "question": "What does a Mongoose Schema define?",
+   "options": [
+    "The HTTP routes",
+    "The React components",
+    "The shape, types and validation of documents",
+    "The database password"
+   ],
+   "correct_index": 2,
+   "explanation": "A schema describes fields, types, defaults and validators."
+  },
+  {
+   "id": "mongoose_models_2",
+   "concept_id": "mongoose_models",
+   "question": "What does `mongoose.model('User', userSchema)` return?",
+   "options": [
+    "A plain object",
+    "A database connection",
+    "A JSON file",
+    "A Model class used to query and create users"
+   ],
+   "correct_index": 3,
+   "explanation": "Models are constructors bound to a collection with static query methods."
+  },
+  {
+   "id": "mongoose_models_3",
+   "concept_id": "mongoose_models",
+   "question": "Which schema option makes a field mandatory?",
+   "options": [
+    "required: true",
+    "mandatory: true",
+    "notNull: true",
+    "must: true"
+   ],
+   "correct_index": 0,
+   "explanation": "`required: true` rejects documents without that field on save."
+  },
+  {
+   "id": "mongoose_models_4",
+   "concept_id": "mongoose_models",
+   "question": "Mongoose model methods like `User.find()` return a query you usually...",
+   "options": [
+    "ignore",
+    "await (it is thenable)",
+    "pass to res.render",
+    "call with new"
+   ],
+   "correct_index": 1,
+   "explanation": "Queries are thenable, so `await User.find()` gives the documents."
+  },
+  {
+   "id": "mongoose_models_5",
+   "concept_id": "mongoose_models",
+   "question": "How do you store a reference to another document so it can be populated?",
+   "options": [
+    "type: String, link: 'User'",
+    "foreignKey: 'User'",
+    "type: mongoose.Schema.Types.ObjectId, ref: 'User'",
+    "join: 'users'"
+   ],
+   "correct_index": 2,
+   "explanation": "An ObjectId field with `ref` lets `.populate()` replace it with the referenced document."
+  }
+ ],
+ "mern_integration": [
+  {
+   "id": "mern_integration_1",
+   "concept_id": "mern_integration",
+   "question": "In a MERN app, which part talks directly to MongoDB?",
+   "options": [
+    "The React components",
+    "The browser",
+    "Vite",
+    "The Express/Node server"
+   ],
+   "correct_index": 3,
+   "explanation": "The API server owns the database connection; React only calls the API."
+  },
+  {
+   "id": "mern_integration_2",
+   "concept_id": "mern_integration",
+   "question": "Your React app on :5173 calls an Express API on :5000 and the browser blocks it. What is the usual fix?",
+   "options": [
+    "Enable CORS on the server or proxy /api through the dev server",
+    "Use var",
+    "Disable JavaScript",
+    "Move MongoDB to the client"
+   ],
+   "correct_index": 0,
+   "explanation": "Different origins need CORS headers, or a dev proxy that makes the call same-origin."
+  },
+  {
+   "id": "mern_integration_3",
+   "concept_id": "mern_integration",
+   "question": "Where should the MongoDB connection string live?",
+   "options": [
+    "In a React component",
+    "In an environment variable read by the server",
+    "In localStorage",
+    "In the HTML"
+   ],
+   "correct_index": 1,
+   "explanation": "Secrets stay on the server (e.g. `.env`) and are never shipped to the browser."
+  },
+  {
+   "id": "mern_integration_4",
+   "concept_id": "mern_integration",
+   "question": "How does React send a new item to `POST /api/items`?",
+   "options": [
+    "fetch('/api/items?create=' + item)",
+    "axios.get('/api/items', item)",
+    "fetch('/api/items', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item) })",
+    "document.post(item)"
+   ],
+   "correct_index": 2,
+   "explanation": "Send JSON in the body with the method and content type set."
+  },
+  {
+   "id": "mern_integration_5",
+   "concept_id": "mern_integration",
+   "question": "After a successful POST, what keeps the React list in sync?",
+   "options": [
+    "Reload the page",
+    "Nothing, it updates itself",
+    "Edit the DOM manually",
+    "Update state with the created item (or refetch)"
+   ],
+   "correct_index": 3,
+   "explanation": "Setting state with the server's response re-renders the list."
+  }
  ]
 }

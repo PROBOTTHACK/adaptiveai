@@ -1,19 +1,29 @@
-# Ordered LLM providers for LLM_MODE=live. All are OpenAI-compatible chat-completions endpoints.
-# Entries without their key_env set in .env are skipped. Model IDs change: verify against each provider's docs.
-# Last checked against official docs (no live calls): 2026-10-16. See docs/SPEC.md section 7.
+# Ordered LLM providers for LLM_MODE=live. All are OpenAI-compatible chat-completions endpoints
+# (base_url + /chat/completions). Entries without their key_env set in .env are skipped.
+# model is tried first, then fallback_models in order (each model has its own 60s cooldown after 429/5xx/timeout;
+# any other failure moves on to the next model). min_interval = seconds between requests to this provider.
+# Models and intervals from the user's research setup (2026-10-21); model IDs change: verify against each provider's docs.
 - name: groq
   base_url: https://api.groq.com/openai/v1
   key_env: GROQ_API_KEY
-  model: llama-3.3-70b-versatile
+  model: openai/gpt-oss-120b
+  fallback_models: [qwen/qwen3.8-27b, openai/gpt-oss-20b, llama-3.1-8b-instant]
+  min_interval: 2.4  # 60 / 25 requests per minute
 - name: gemini
   base_url: https://generativelanguage.googleapis.com/v1beta/openai
   key_env: GEMINI_API_KEY
-  model: gemini-3.8-flash
+  model: gemini-3.7-flash
+  fallback_models: [gemini-2.5-flash, gemini-2.5-flash-lite, gemini-3.5-flash, gemini-3.6-flash]
+  min_interval: 4.0  # 60 / 15
 - name: openrouter
   base_url: https://openrouter.ai/api/v1
   key_env: OPENROUTER_API_KEY
-  model: meta-llama/llama-3.3-70b-instruct:free
+  model: qwen/qwen3.8-27b:free
+  fallback_models: [openai/gpt-oss-120b:free, openai/gpt-oss-20b:free, meta-llama/llama-3.3-70b-instruct:free]
+  min_interval: 4.0  # 60 / 15
 - name: mistral
   base_url: https://api.mistral.ai/v1
   key_env: MISTRAL_API_KEY
   model: mistral-small-latest
+  fallback_models: [open-mistral-nemo, ministral-8b-latest, ministral-3b-latest]
+  min_interval: 1.1  # free tier: ~1 request/second

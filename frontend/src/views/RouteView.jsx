@@ -79,58 +79,29 @@ export function RouteView({ model, onOpenItem, onShowOnMap, highlightItemId }) {
     );
   const cert = model.path.certificates.find((c) => c.cluster_id === model.path.goal.cluster_id);
   return (
-    <Card as="ol" aria-label="Learning route" className="m-0 box-border w-full max-w-[760px] list-none self-center p-[clamp(18px,3vw,32px)]">
-      {items.map((it, i) => {
-        const v = stopView(it, model);
-        const next = items[i + 1];
-        const detourLine = it.kind === "branch" || next?.kind === "branch";
-        const line = detourLine
-          ? "border-dashed border-detour"
-          : it.status === "passed"
-            ? "border-solid border-mastery"
-            : "border-solid border-track";
-        const actionable = ACTIONABLE.includes(it.status);
-        return (
-          <Stop
-            key={it.id}
-            number={it.kind === "branch" ? `DETOUR · DEPTH ${it.depth}` : `STOP ${String(it.position + 1).padStart(2, "0")}`}
-            title={it.title}
-            view={v}
-            depth={it.depth}
-            line={line}
-            highlight={it.id === highlightItemId}
-            note={
-              it.id === highlightItemId && (
-                <p className="m-0 mt-1 flex items-center gap-1.5 text-[13px] font-semibold text-mastery-deep">
-                  <I.Branch className="size-3.5" />
-                  You're back on this module. Retake its assessment to continue.
-                </p>
-              )
-            }
-            actions={
-              <>
-                {actionable && (
-                  <Button size="sm" variant={it.kind === "branch" ? "detour" : "primary"} arrow onClick={() => onOpenItem(it.id)}>
-                    {it.status === "in_progress" ? "Continue" : "Start"}
-                  </Button>
-                )}
-                {onShowOnMap && (
-                  <Button size="sm" variant="outline" onClick={() => onShowOnMap(it.concept_id)}>
-                    On map
-                  </Button>
-                )}
-              </>
-            }
-          />
-        );
-      })}
-      <Stop
-        number="GOAL"
-        title="Certificate"
-        view={cert ? { kind: "mastered", sub: "Issued" } : { kind: "locked", sub: "Finish every stop" }}
-        depth={0}
-        last
-      />
-    </Card>
+    <>
+      <PlanNote goal={model.path.goal} />
+      <ol aria-label="Learning route" className="relative">
+        {items.map((it, i) => (
+          <RouteItem key={it.id} item={it} lane="main" last={i === items.length - 1} onOpenItem={onOpenItem} highlightItemId={highlightItemId} />
+        ))}
+      </ol>
+    </>
+  );
+}
+
+/** Who ordered this path: the AI planner (with its reason) or the standard prerequisite order. */
+function PlanNote({ goal }) {
+  const ai = goal.plan_source && goal.plan_source !== "standard";
+  return (
+    <div className="mb-4 flex items-start gap-2 rounded-xl border border-ink-100 bg-ink-50/70 px-4 py-3 text-[13px] leading-relaxed text-ink-600">
+      <I.Info className="mt-0.5 size-4 shrink-0 text-ink-500" />
+      <p>
+        <span className={cx("mr-2 rounded-full px-2 py-0.5 text-[11px] font-medium", ai ? "bg-signal-50 text-signal-700" : "bg-ink-100 text-ink-600")}>
+          {ai ? "Personalised by AI" : "Standard path"}
+        </span>
+        {ai ? goal.plan_rationale : "Modules follow the prerequisite order, minus what the diagnostic recognised."}
+      </p>
+    </div>
   );
 }

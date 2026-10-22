@@ -39,3 +39,10 @@ MAX_BRANCH_ITEMS = 3
 
 # Pacing
 HOURS_PER_ITEM = 2
+
+# Personalisation (live mode only; every LLM proposal is validated, with a deterministic fallback)
+LEVELS = ("beginner", "intermediate", "advanced")
+PLAN_BUDGET_S = 45.0       # path proposal at diagnostic submit (synchronous; no client timeout there)
+REVIEW_BUDGET_S = 12.0     # review pick inside test submit: must stay well under the client's 20s submit timeout
+QUESTION_BUDGET_S = 90.0   # question pool generation (runs as a background task after the module request)
+QUESTION_POOL_SIZE = 10

@@ -195,12 +195,19 @@ export function resumeReason(model, item) {
 /** Events that demonstrably happened, in the engine's causal order. Only certificates carry dates. */
 export function journey(path, model) {
   const ev = [];
-  const skipped = model.targets.filter((id) => model.nodes[id].skipped);
+  // Off the main path: recognised by the diagnostic (confidence 1.0), or left out by a personalised plan.
+  const off = model.targets.filter((id) => model.nodes[id].skipped);
+  const skipped = off.filter((id) => (path.mastery[id]?.confidence ?? 0) >= 1);
+  const planned = off.filter((id) => !skipped.includes(id));
+  const detail = [
+    skipped.length && `Skipped: ${skipped.map(conceptName).join(", ")}`,
+    planned.length && `Left out by your personalised plan: ${planned.map(conceptName).join(", ")}`,
+  ].filter(Boolean);
   if (path.goal.diagnostic_done)
     ev.push({
       kind: "diagnostic",
       title: `Diagnostic recognised ${skipped.length} of ${model.targets.length} concepts`,
-      detail: skipped.length ? `Skipped: ${skipped.map(conceptName).join(", ")}` : "Every concept went onto your path",
+      detail: detail.length ? detail.join(" · ") : "Every concept went onto your path",
     });
   const walk = (items) =>
     items.forEach((it) => {
