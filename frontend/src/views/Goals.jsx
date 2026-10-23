@@ -1,9 +1,10 @@
-// Goals: goal cards with progress and a mini map, and the new-goal form (track, deadline, weekly hours).
+// Goals: goal cards with progress and a mini map, and the new-goal form (track, deadline, weekly hours, optional profile).
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api.js";
 import { buildModel, targetConcepts } from "../lib/graph.js";
 import { daysLabel, daysUntil, fmtDate, hours, plural } from "../lib/format.js";
 import { useDocumentTitle, useLoad } from "../lib/hooks.js";
+import { LEVELS, PROFILE_MAX, goalProfile } from "../lib/plan.js";
 import { HOURS_PER_ITEM } from "../lib/rules.js";
 import { progress } from "../lib/stats.js";
 import * as I from "../ui/icons.jsx";
@@ -19,6 +20,7 @@ import {
   InlineError,
   Kicker,
   Loading,
+  SelectField,
   Skeleton,
   TextField,
   cx,
@@ -148,6 +150,9 @@ function NewGoal({ onCreated, first }) {
   const [clusterId, setClusterId] = useState(null);
   const [deadline, setDeadline] = useState(defaultDeadline);
   const [weekly, setWeekly] = useState("5");
+  const [level, setLevel] = useState("beginner");
+  const [background, setBackground] = useState("");
+  const [aims, setAims] = useState("");
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -163,7 +168,7 @@ function NewGoal({ onCreated, first }) {
     setBusy(true);
     setError(null);
     try {
-      onCreated(await api.createGoal(clusterId, deadline, Number(weekly)));
+      onCreated(await api.createGoal(clusterId, deadline, Number(weekly), goalProfile({ level, background, aims })));
     } catch (err) {
       setError(err);
       setBusy(false);
@@ -214,6 +219,33 @@ function NewGoal({ onCreated, first }) {
                 : "Choose a deadline and weekly hours to see the estimate."}
             </p>
           </div>
+          <fieldset className="m-0 flex flex-col gap-3 border-0 p-0">
+            <legend className="mb-3 p-0 text-sm font-bold">
+              About you <span className="font-medium text-ink-faint">(optional, used to personalise your path and questions)</span>
+            </legend>
+            <div className="grid gap-4 sm:grid-cols-[220px_1fr_1fr]">
+              <SelectField
+                label="Level"
+                value={level}
+                onChange={(e) => setLevel(e.target.value)}
+                options={LEVELS.map((l) => ({ value: l, label: l[0].toUpperCase() + l.slice(1) }))}
+              />
+              <TextField
+                label="Background"
+                maxLength={PROFILE_MAX}
+                placeholder="e.g. two years of Python, new to JavaScript"
+                value={background}
+                onChange={(e) => setBackground(e.target.value)}
+              />
+              <TextField
+                label="What you want to build"
+                maxLength={PROFILE_MAX}
+                placeholder="e.g. a full-stack todo app"
+                value={aims}
+                onChange={(e) => setAims(e.target.value)}
+              />
+            </div>
+          </fieldset>
           <InlineError error={error} />
           <div className="flex flex-wrap items-center gap-4">
             <Button type="submit" arrow loading={busy} disabled={!valid}>

@@ -153,7 +153,7 @@ NumberBadge, Steps), `status.js` (one look per learning state and edge kind), `c
 JetBrains Mono) load from the Google Fonts CDN in `index.html`; every stack has system fallbacks.
 
 **Required views** (functional requirements unchanged; file names in brackets):
-Login(name) + NewGoal(cluster, deadline, hours, optional level/background/aims) [Start] · Diagnostic · Path = dashboard on top (% done, pacing, active branches,
+Login(name) + NewGoal(cluster, deadline, hours, optional level/background/aims) [Onboarding, Goals] · Diagnostic · Path = dashboard on top (% done, pacing, active branches,
 certificates) + main list with branch lanes indented under the paused item + "Gap found in X" banner + certificates with PDF link
 [Dashboard, with Knowledge Map (prerequisite graph) and Route view (nested refresher branches, merge-back, "Personalised by AI"
 + rationale or "Standard path")] · Module (lesson, video

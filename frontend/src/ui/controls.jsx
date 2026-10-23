@@ -66,6 +66,25 @@ export function TextField({ label, hint, mono = false, className, inputClassName
   );
 }
 
+/** TextField's look for a native <select> of {value, label} options. Extra props go to the <select>. */
+export function SelectField({ label, options, className, ...props }) {
+  const id = useId();
+  return (
+    <div className={cx("flex flex-col gap-2", className)}>
+      <label htmlFor={id} className="text-sm font-bold">
+        {label}
+      </label>
+      <select id={id} className="h-14 w-full cursor-pointer rounded-full border-[1.5px] border-ink bg-white px-5 text-[17px] text-ink" {...props}>
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 function ZoomButton({ label, icon: Icon, onClick, disabled }) {
   return (
     <button
