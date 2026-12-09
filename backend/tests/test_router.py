@@ -8,7 +8,7 @@ from pydantic import ValidationError
 from sqlalchemy import select
 
 from app import config, llm, planner, questions
-from app.agents import AgentResult, assessment, curriculum
+from app.agents import AgentResult, assessment, content, curriculum, deepdive
 from app.llm import router
 from app.models import AgentRun, QuestionPool
 from conftest import api_goal
@@ -16,7 +16,8 @@ from conftest import api_goal
 SCHEMAS = {"lesson": llm.Lesson, "path_plan": planner.PathPlan, "path_review": planner.ReviewPick,
            "question_generate": questions.QuestionSet, "question_verify": questions.BlindAnswer,
            "goal_parse": curriculum.ParsedGoal, "skill_synthesis": curriculum.CurriculumPlan,
-           "node_questions": assessment.NodeQuestionSet, "node_verify": assessment.BlindAnswers}
+           "node_questions": assessment.NodeQuestionSet, "node_verify": assessment.BlindAnswers,
+           "node_syllabus": deepdive.SyllabusPlan, "lesson_compose": content.ComposedLesson}
 BAD = [(task, case["why"], case["output"])
        for task in SCHEMAS for case in json.loads((router.FIXTURES_DIR / "bad" / f"{task}.json").read_text("utf-8"))]
 MSGS = router.messages("system", "user")

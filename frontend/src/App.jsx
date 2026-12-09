@@ -16,6 +16,7 @@ import { Goals } from "./views/Goals.jsx";
 import { Onboarding } from "./views/Onboarding.jsx";
 import PathView from "./views/Path.jsx";
 import Result from "./views/Result.jsx";
+import NodeLesson from "./views/NodeLesson.jsx";
 import NodeView from "./views/Node.jsx";
 import Roadmap from "./views/Roadmap.jsx";
 import Workspace from "./views/Workspace.jsx";
@@ -36,6 +37,7 @@ const NAV_OF = {
   diagnostic: "goals",
   roadmap: "goals",
   node: "goals",
+  nodeLesson: "goals",
   lesson: "lesson",
   assessment: "lesson",
   result: "path",
@@ -223,7 +225,24 @@ export default function App() {
         );
         break;
       case "node":
-        content = <NodeView nodeId={view.nodeId} onBack={() => go("roadmap", { roadmapId: view.roadmapId })} />;
+        content = (
+          <NodeView
+            nodeId={view.nodeId}
+            onBack={() => go("roadmap", { roadmapId: view.roadmapId })}
+            onOpenLesson={(lessonKey) => go("nodeLesson", { nodeId: view.nodeId, roadmapId: view.roadmapId, lessonKey })}
+          />
+        );
+        break;
+      case "nodeLesson":
+        content = (
+          <NodeLesson
+            key={view.lessonKey}
+            nodeId={view.nodeId}
+            lessonKey={view.lessonKey}
+            onBack={() => go("node", { nodeId: view.nodeId, roadmapId: view.roadmapId })}
+            onOpenLesson={(lessonKey) => go("nodeLesson", { nodeId: view.nodeId, roadmapId: view.roadmapId, lessonKey })}
+          />
+        );
         break;
       default:
         content = (

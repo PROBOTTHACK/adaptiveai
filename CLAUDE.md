@@ -75,11 +75,16 @@ Windows without Make: `.venv\Scripts\python scripts\test_all.py` (see README for
     Python), Alembic `0006` (`web_cache`, `curricula.sources/evidence_kind`), 5 build stages, evidence + sources in the
     roadmap UI. Automated: 330 backend + 99 frontend tests, data check, build green. Not browser-verified; no live
     search or LLM call.
-  - [x] M6 (branch `feature/full-m6-assessment`, PR pending): roadmap topics playable. `engine/node_assessment.py`
+  - [x] M6 (merged, PR #9): roadmap topics playable. `engine/node_assessment.py`
     (pure rules), `agents/assessment.py` (lint, `node_questions` + blind `node_verify`, pools), `node_flow.py` +
     `node_routes.py` (`/nodes/{id}/...`), job `build_questions`, banks `data/node_banks/` (MERN, AI Engineer),
     Alembic `0007`, frontend `views/Node.jsx` + `lib/nodes.js`. Automated: 416 backend + 103 frontend tests, data
     check, build green. Not browser-verified; no live call.
+  - [x] M7 (branch `feature/full-m7-lessons`, PR pending): daily lessons per topic. `engine/syllabus.py` (rules, gate at
+    80%), `agents/deepdive.py` (`node_syllabus`), `agents/content.py` (`lesson_compose`, Tavily sources, grounded
+    flag), `lesson_flow.py`, jobs `build_syllabus`/`build_lesson`, Alembic `0008`, frontend `views/NodeLesson.jsx` +
+    `lib/lessons.js`. Automated: 491 backend + 107 frontend tests, data check, build green. Not browser-verified; no
+    live call.
 - Gotchas: `make` not installed on Windows -> `.venv\Scripts\python scripts\test_all.py`. Only the newest attempt
   is submittable (409 otherwise). SPEC §7 notes: 100-350-word summary tolerance, only LLM lessons cached, live calls are synchronous
   (90s budget). `.env` lives at the repo root, values unquoted, read at API start. `DATABASE_URL` is relative to the API's cwd

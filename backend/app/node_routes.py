@@ -4,13 +4,13 @@ Only topics of a goal's active curriculum are reachable. Answers and explanation
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from app import node_flow
+from app import lesson_flow, node_flow
 from app.agents import orchestrator
 from app.db import get_db
 from app.engine.graph_store import active_curriculum
 from app.models import Curriculum, Goal, Node, User
 from app.routers import current_user
-from app.schemas import SubmitIn
+from app.schemas import LessonDoneIn, SubmitIn
 
 router = APIRouter()
 KINDS = ("diagnostic", "gate")
@@ -68,12 +68,14 @@ def submit_test(node_id: int, kind: str, body: SubmitIn, background: BackgroundT
 
 
 @router.post("/nodes/{node_id}/learn")
-def learn(node_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+def learn(node_id: int, background: BackgroundTasks, user: User = Depends(current_user),
+          db: Session = Depends(get_db)) -> dict:
     node = _own_node(db, node_id, user)
     try:
-        node_flow.learn(db, node)
+        job_ids = node_flow.learn(db, node)
     except node_flow.FlowError as e:
         raise HTTPException(409, str(e))
+    _run_later(background, db, job_ids)
     return node_flow.node_out(db, node)
 
 
@@ -87,3 +89,41 @@ def complete(node_id: int, background: BackgroundTasks, user: User = Depends(cur
         raise HTTPException(409, str(e))
     _run_later(background, db, out["job_ids"])
     return {**out, "node": node_flow.node_out(db, node)}
+
+
+@router.get("/nodes/{node_id}/syllabus")
+def syllabus(node_id: int, background: BackgroundTasks, user: User = Depends(current_user),
+             db: Session = Depends(get_db)) -> dict:
+    node = _own_node(db, node_id, user)
+    try:
+        out, job_ids = lesson_flow.syllabus_out(db, node)
+    except node_flow.FlowError as e:
+        raise HTTPException(409, str(e))
+    _run_later(background, db, job_ids)
+    return out
+
+
+@router.get("/nodes/{node_id}/lessons/{lesson_key}")
+def lesson(node_id: int, lesson_key: str, background: BackgroundTasks, user: User = Depends(current_user),
+           db: Session = Depends(get_db)) -> dict:
+    node = _own_node(db, node_id, user)
+    try:
+        out, job_ids = lesson_flow.lesson_out(db, node, lesson_key)
+    except LookupError:
+        raise HTTPException(404, "lesson not found")
+    except node_flow.FlowError as e:
+        raise HTTPException(409, str(e))
+    _run_later(background, db, job_ids)
+    return out
+
+
+@router.post("/nodes/{node_id}/lessons/{lesson_key}/complete")
+def complete_lesson(node_id: int, lesson_key: str, body: LessonDoneIn, user: User = Depends(current_user),
+                    db: Session = Depends(get_db)) -> dict:
+    node = _own_node(db, node_id, user)
+    try:
+        return lesson_flow.complete(db, node, lesson_key, body.minutes_spent)
+    except LookupError:
+        raise HTTPException(404, "lesson not found")
+    except node_flow.FlowError as e:
+        raise HTTPException(409, str(e))

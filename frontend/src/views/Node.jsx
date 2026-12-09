@@ -1,10 +1,11 @@
-// Roadmap topic (M6): "Test out" (diagnostic) or "Start learning", the study checklist, the topic (gate) test, and its
-// result. The server grades and decides every status; answers and explanations arrive only with the result.
-// Lessons for roadmap topics arrive in M7; until then an open topic shows what to study and the gate test right away.
+// Roadmap topic: "Test out" (diagnostic) or "Start learning" (M6), the topic's daily lessons (M7), the topic (gate) test
+// once 80% of the lessons are done, and its result. The server grades and decides every status; answers and
+// explanations arrive only with the result.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../api.js";
 import { useDocumentTitle, useLoad } from "../lib/hooks.js";
 import { pollJob } from "../lib/jobs.js";
+import { gateShare, gateText, lessonRows, nextLessonKey } from "../lib/lessons.js";
 import { answeredCount, checklist, isDone, outcomeCopy, percent, statusChip } from "../lib/nodes.js";
 import { createSubmitter } from "../lib/submission.js";
 import * as I from "../ui/icons.jsx";
@@ -57,12 +58,77 @@ function Checklist({ node }) {
           </li>
         ))}
       </ul>
-      <p className="m-0 text-sm text-ink-faint">Lessons for this topic are coming next. For now, study these with your own material, then take the topic test.</p>
     </Card>
   );
 }
 
-function Detail({ node, onStart, onChanged, onBack }) {
+function Lessons({ node, onOpenLesson }) {
+  const { data, error, reload } = useLoad(() => api.syllabus(node.id), [node.id]);
+  const [jobError, setJobError] = useState(null);
+  const jobId = data?.status === "preparing" ? data.job_id : null;
+  useEffect(() => {
+    if (!jobId) return undefined;
+    const { promise, cancel } = pollJob(() => api.job(jobId));
+    promise.then(reload, setJobError);
+    return cancel;
+  }, [jobId, reload]);
+  if (error) return <InlineError error={error} />;
+  if (!data) return <Skeleton className="h-40 w-full" />;
+  if (data.status === "preparing")
+    return (
+      <Card pad="md" className="flex flex-col gap-3" aria-live="polite">
+        <Heading as="h2" size="xs">
+          Preparing your lessons…
+        </Heading>
+        <p className="m-0 text-ink-soft">{data.message}</p>
+        {!jobError && <Skeleton className="h-3 w-full" />}
+        <InlineError error={jobError} />
+      </Card>
+    );
+  const rows = lessonRows(data);
+  const next = nextLessonKey(data);
+  return (
+    <Card pad="md" className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Heading as="h2" size="xs">
+          {node.status === "partial" ? "Lessons for your weak spots" : "Lessons"}
+        </Heading>
+        {next && (
+          <Button size="sm" icon={I.Book} onClick={() => onOpenLesson(next)}>
+            {rows.some((r) => r.done) ? "Continue" : "Start lesson 1"}
+          </Button>
+        )}
+      </div>
+      <Meter value={gateShare(data)} label={gateText(data)} />
+      <p className="m-0 text-sm text-ink-faint">{gateText(data)}</p>
+      <ol className="m-0 flex list-none flex-col gap-1.5 p-0">
+        {rows.map((r) => (
+          <li key={r.key}>
+            <button
+              type="button"
+              onClick={() => onOpenLesson(r.key)}
+              className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-[14px] bg-canvas px-3 py-2 text-left hover:bg-canvas-deep"
+            >
+              {r.done ? <I.Check className="size-4 shrink-0 text-mastery-deep" /> : <span className="w-4 shrink-0 text-center font-mono text-xs text-ink-faint">{r.day}</span>}
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate font-semibold text-ink">{r.title}</span>
+                {r.subtopic && <span className="truncate text-xs text-ink-faint">{r.subtopic}</span>}
+              </span>
+              {r.kind !== "Lesson" && (
+                <Chip tone="outline" size="sm">
+                  {r.kind}
+                </Chip>
+              )}
+              <span className="shrink-0 text-[13px] font-semibold text-ink-faint">{r.minutes} min</span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </Card>
+  );
+}
+
+function Detail({ node, onStart, onChanged, onBack, onOpenLesson }) {
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
   const act = (name, fn) => async () => {
@@ -127,16 +193,18 @@ function Detail({ node, onStart, onChanged, onBack }) {
           </div>
         </Card>
       )}
-      {(node.status === "open" || node.status === "partial") && <Checklist node={node} />}
-      {node.can_gate && (
+      {node.kind === "project" && node.status === "open" && <Checklist node={node} />}
+      {node.kind !== "project" && (node.status === "open" || node.status === "partial") && <Lessons node={node} onOpenLesson={onOpenLesson} />}
+      {node.kind !== "project" && (node.status === "open" || node.status === "partial") && (
         <Card pad="lg" className="flex flex-col gap-4">
           <Heading as="h2" size="sm">
             Topic test
           </Heading>
           <p className="m-0 text-ink-soft">5 questions, mostly on your weak spots, plus one review question from an earlier topic that doesn't count. 70% passes and unlocks what comes next.</p>
           {node.last?.gate && <p className="m-0 text-sm text-ink-faint">Last try: {percent(node.last.gate.score)}</p>}
+          {!node.can_gate && node.gate_note && <p className="m-0 text-sm font-semibold text-ink">{node.gate_note}</p>}
           <div>
-            <Button icon={I.Clipboard} disabled={node.needs_live} onClick={() => onStart("gate")}>
+            <Button icon={I.Clipboard} disabled={node.needs_live || !node.can_gate} onClick={() => onStart("gate")}>
               {node.last?.gate ? "Try again" : "Take the topic test"}
             </Button>
           </div>
@@ -279,7 +347,7 @@ function Result({ node, test, result, onDone }) {
   );
 }
 
-export default function NodeView({ nodeId, onBack }) {
+export default function NodeView({ nodeId, onBack, onOpenLesson }) {
   const { data: node, error, reload } = useLoad(() => api.node(nodeId), [nodeId]);
   const [phase, setPhase] = useState({ name: "detail" });
   const [startError, setStartError] = useState(null);
@@ -317,7 +385,7 @@ export default function NodeView({ nodeId, onBack }) {
   if (phase.name === "result") return <Result node={node} test={phase.test} result={phase.result} onDone={back} />;
   return (
     <>
-      <Detail node={node} onStart={start} onChanged={reload} onBack={onBack} />
+      <Detail node={node} onStart={start} onChanged={reload} onBack={onBack} onOpenLesson={onOpenLesson} />
       {startError && (
         <Page width="medium">
           <InlineError error={startError} />

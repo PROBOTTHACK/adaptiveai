@@ -159,8 +159,8 @@ priority (`must_have` = core, `nice_to_have` = optional), `kind` (`topic` | `pro
   roadmap lists its sources. The LLM only sees those counts, never page text.
 - **Playing a roadmap (M6).** Topics whose prerequisites are done are *ready*: **Test out** (a 6-8 question
   diagnostic over every subtopic: >= 75% with no subtopic under 40% skips the topic; >= 50% keeps only the weak
-  subtopics; otherwise the topic opens) or **Start learning**. An open topic shows a study checklist (lessons arrive in
-  M7) and the **topic test**: 5 questions, weak subtopics first, plus one uncounted review question from an earlier
+  subtopics; otherwise the topic opens) or **Start learning**. An open topic has daily lessons (M7, below) and the
+  **topic test**: 5 questions, weak subtopics first, plus one uncounted review question from an earlier
   topic; 70% passes and unlocks the topics that depend on it. Projects are marked done. Endpoints: `GET /nodes/{id}`,
   `POST /nodes/{id}/diagnostic/start|submit`, `/gate/start|submit`, `/learn`, `/complete`.
 - **Questions:** mock mode uses hand-written banks for the MERN and AI Engineer roadmaps
@@ -168,6 +168,19 @@ priority (`must_have` = core, `nice_to_have` = optional), `kind` (`topic` | `pro
   questions per topic (`node_questions`), a second provider answers them blind (`node_verify`), and only matching
   questions are kept (>= 6, every subtopic covered). Pools are built in background jobs when a topic becomes ready;
   a test that starts before its pool exists shows "Preparing your questions…".
+- **Lessons (M7).** An open topic is split into daily lessons (DeepDive Agent, router task `node_syllabus`): every
+  subtopic gets a lesson, plus practice and a mini-project every ~5 lessons; minutes fit your daily time (weekly
+  hours / 5) and the topic's estimate; at most 12. A partial topic lists only its weak subtopics' lessons. The
+  **topic test opens once 80% of the listed lessons are completed**. Mock mode (and any failure) uses that heuristic.
+  Each lesson (Content Agent, router task `lesson_compose`) is written in live mode from up to 4 web pages found with
+  Tavily (`SEARCH_API_KEY`), each trimmed to ~2,500 words, and lists its **sources** with what each contributed.
+  Safeguards: pages are passed in `<source>` blocks the prompt declares as data to ignore instructions in, the model
+  has no tools, the output is schema-checked and may only cite the pages it was given; page text is never stored.
+  No pages -> written from model knowledge; LLM failure or mock mode -> an outline from the lesson's goals; both are
+  marked **"Not grounded in sources"**. Code samples are never run ("Unverified"). Each lesson links a YouTube search
+  (no API). Live lessons are built in background jobs (`build_syllabus`, `build_lesson`) and the next lesson is
+  prefetched. Endpoints: `GET /nodes/{id}/syllabus`, `GET /nodes/{id}/lessons/{key}`,
+  `POST /nodes/{id}/lessons/{key}/complete`.
 - A restart of the API marks unfinished builds failed ("interrupted"), so they can be retried. One worker only.
 - **Daily LLM ceiling:** at most `GOAL_DAILY_LLM_CALLS` (default 60) real LLM calls per goal per UTC day; past it the
   template/fallback is used and the call is logged in `agent_runs` with error `goal_budget`.

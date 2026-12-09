@@ -196,3 +196,28 @@ Appended per milestone. Newest at the bottom.
    active curriculum (`/nodes/{id}/...`), owner-checked through curriculum and goal; a topic of an older curriculum
    version is a 404.
 8. **Certificates for roadmaps** are not part of M6: a finished roadmap shows "Roadmap complete".
+
+## M7: DeepDive + Content agents (2026-12-09)
+1. **Syllabus per goal** (`node_syllabi.scope = goal:<id>`), not shared like question pools: lessons are sized to the
+   learner's daily time (weekly_hours x 60 / 5) and lesson progress refers to lesson keys, so the first syllabus
+   served is kept (heuristic included). Lesson *content* is shared per curriculum/template scope and level.
+2. **Python sizes the plan:** the DeepDive proposal (subtopic given by number) must cover every subtopic with a
+   `lesson`, have unique keys, 3 objectives and 2 search queries per lesson, at most 12 lessons; minutes are clamped
+   to [10, daily] and scaled to the topic's est_hours when the total is off by more than 30%. Otherwise: heuristic.
+3. **Gate at 80%** of the *listed* lessons (`ceil(0.8 n)`). A partial topic lists only weak-subtopic lessons plus
+   topic-wide ones; a failed gate can add weak subtopics, so more lessons must be done before the retry.
+4. **Grounding with page text (user decision), with safeguards:** top 4 pages from the lesson's 2 search queries,
+   trimmed to 2,500 words, in `<source id=n>` blocks declared as data; no tools; schema-validated output; every cited
+   id must be one of the given sources and a grounded prompt must cite at least one, else the lesson is rejected
+   (template). Page text stays in the request and M5's 7-day `web_cache`; stored lessons keep {title, url,
+   contributed} only.
+5. **`grounded:false`** for: no pages (composed from model knowledge, stored), and template lessons (mock / any LLM
+   failure, not stored, retried by the next live build). Snippets are always `verified: false` (no code execution).
+6. **Videos:** a YouTube search URL from the lesson's first search query (user decision; no API, no key). The
+   frontend only links URLs of that exact form.
+7. **Jobs:** live mode queues `build_syllabus` when a topic opens; it prefetches lesson 1 (`build_lesson`), and opening
+   a lesson prefetches the next. While a job runs the API answers `{status: preparing, job_id}`. Mock mode builds
+   everything synchronously.
+8. `lesson_progress.minutes_spent` is the time the lesson page was open (0-600, validated); it is recorded, not used
+   by any rule yet.
+

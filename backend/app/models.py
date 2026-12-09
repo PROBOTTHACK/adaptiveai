@@ -253,3 +253,44 @@ class NodeQuestionPool(Base):
     served_by: Mapped[str] = mapped_column(String(40))
     verified_by: Mapped[str] = mapped_column(String(40))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+# --- Roadmap lessons (FULL_SPEC 2.3 + 2.4, M7) ---
+
+class NodeSyllabus(Base):
+    """A topic's daily lessons (DeepDive Agent), shared like question pools: scope template:<name> or cur:<id>."""
+    __tablename__ = "node_syllabi"
+    scope: Mapped[str] = mapped_column(String(60), primary_key=True)
+    node_key: Mapped[str] = mapped_column(String(60), primary_key=True)
+    level: Mapped[str] = mapped_column(String(20), primary_key=True)
+    lessons: Mapped[list] = mapped_column(JSON)
+    served_by: Mapped[str] = mapped_column(String(40))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class LessonContent(Base):
+    """A composed lesson (Content Agent). Only real LLM lessons are stored; page text never is, only sources."""
+    __tablename__ = "lesson_contents"
+    scope: Mapped[str] = mapped_column(String(60), primary_key=True)
+    node_key: Mapped[str] = mapped_column(String(60), primary_key=True)
+    lesson_key: Mapped[str] = mapped_column(String(60), primary_key=True)
+    level: Mapped[str] = mapped_column(String(20), primary_key=True)
+    version: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
+    content: Mapped[dict] = mapped_column(JSON)
+    sources: Mapped[list] = mapped_column(JSON, default=list)  # [{title, url, contributed}]
+    grounded: Mapped[bool] = mapped_column(Boolean, default=False)
+    served_by: Mapped[str] = mapped_column(String(40))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class LessonProgress(Base):
+    __tablename__ = "lesson_progress"
+    __table_args__ = (UniqueConstraint("goal_id", "node_id", "lesson_key"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    goal_id: Mapped[int] = mapped_column(ForeignKey("goals.id"), index=True)
+    node_id: Mapped[int] = mapped_column(ForeignKey("nodes.id"), index=True)
+    lesson_key: Mapped[str] = mapped_column(String(60))
+    status: Mapped[str] = mapped_column(String(20), default="started")  # started | completed
+    minutes_spent: Mapped[int] = mapped_column(Integer, default=0)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

@@ -43,3 +43,7 @@ class DiagnosticIn(BaseModel):
 class SubmitIn(BaseModel):
     attempt_id: int
     answers: dict[str, int]
+
+
+class LessonDoneIn(BaseModel):
+    minutes_spent: int = Field(0, ge=0, le=600)

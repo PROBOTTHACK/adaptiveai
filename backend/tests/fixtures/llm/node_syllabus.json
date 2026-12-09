@@ -1,0 +1,68 @@
+{
+ "lessons": [
+  {
+   "key": "event_loop",
+   "title": "How the event loop runs your code",
+   "subtopic": 1,
+   "objectives": [
+    "Describe the call stack and task queue",
+    "Predict the order of logs with setTimeout",
+    "Explain why the UI freezes on long loops"
+   ],
+   "est_minutes": 40,
+   "kind": "lesson",
+   "search_queries": [
+    "javascript event loop explained",
+    "call stack task queue microtasks"
+   ]
+  },
+  {
+   "key": "promises",
+   "title": "Promises step by step",
+   "subtopic": 2,
+   "objectives": [
+    "Create and chain promises",
+    "Handle rejections with catch",
+    "Combine promises with Promise.all"
+   ],
+   "est_minutes": 45,
+   "kind": "lesson",
+   "search_queries": [
+    "javascript promises tutorial",
+    "promise chaining error handling"
+   ]
+  },
+  {
+   "key": "async_await",
+   "title": "async/await in practice",
+   "subtopic": 3,
+   "objectives": [
+    "Rewrite a promise chain with await",
+    "Use try/catch with await",
+    "Run awaits in parallel"
+   ],
+   "est_minutes": 45,
+   "kind": "lesson",
+   "search_queries": [
+    "async await javascript tutorial",
+    "await in parallel promise.all"
+   ]
+  },
+  {
+   "key": "async_practice",
+   "title": "Practice: a small async data loader",
+   "subtopic": null,
+   "objectives": [
+    "Fetch two resources in parallel",
+    "Handle a failed request",
+    "Show loading and error states"
+   ],
+   "est_minutes": 50,
+   "kind": "practice",
+   "search_queries": [
+    "javascript async exercises",
+    "fetch error handling exercise"
+   ]
+  }
+ ]
+}
