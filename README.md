@@ -181,6 +181,17 @@ priority (`must_have` = core, `nice_to_have` = optional), `kind` (`topic` | `pro
   (no API). Live lessons are built in background jobs (`build_syllabus`, `build_lesson`) and the next lesson is
   prefetched. Endpoints: `GET /nodes/{id}/syllabus`, `GET /nodes/{id}/lessons/{key}`,
   `POST /nodes/{id}/lessons/{key}/complete`.
+- **Remedial branches (M8a, Path Controller).** A failed topic test goes through a fixed decision table: the
+  uncounted review question comes from a direct prerequisite when possible, and missing it opens a **branch** on that
+  prerequisite; failing the same subtopic twice in a row opens a branch on those subtopics; a first failure re-lists
+  the weak subtopics' lessons; a near miss (60-70%, nothing weak) is a plain retry. A branch **pauses** the topic
+  behind refreshers (a <= 20-minute mini-lesson + a 3-4 question test, 70% passes). Two topics failing on the same
+  concept **share** one refresher, and passing it merges both back. Refreshers covered another way are **pruned**. A
+  topic skipped by diagnostic whose review question is missed comes back as a **quick review** (nothing is paused).
+  In live mode the AI (router task `root_cause`) may pick the root causes among the prerequisites and weak subtopics or
+  propose up to 2 new micro-concepts (with their own generated questions); Python validates the proposal and falls
+  back to the table's items. Every decision is stored in `decisions`. Endpoints: `GET /remedial/{id}`,
+  `POST /remedial/{id}/lesson/complete`, `POST /remedial/{id}/test/start|submit`.
 - A restart of the API marks unfinished builds failed ("interrupted"), so they can be retried. One worker only.
 - **Daily LLM ceiling:** at most `GOAL_DAILY_LLM_CALLS` (default 60) real LLM calls per goal per UTC day; past it the
   template/fallback is used and the call is logged in `agent_runs` with error `goal_budget`.

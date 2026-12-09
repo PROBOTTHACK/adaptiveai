@@ -6,6 +6,7 @@ import { api } from "../api.js";
 import { fmtDate, hours, plural } from "../lib/format.js";
 import { useDocumentTitle, useLoad } from "../lib/hooks.js";
 import { JobFailedError, jobRatio, pollJob, stageList } from "../lib/jobs.js";
+import { itemKind } from "../lib/branches.js";
 import { isOpenable, progressLabel, statusChip } from "../lib/nodes.js";
 import { evidenceLabel, nodeChips, roadmapSummary, safeUrl, sourceLabel, sourcesLabel, weekRows, weekSpan } from "../lib/roadmap.js";
 import * as I from "../ui/icons.jsx";
@@ -25,7 +26,29 @@ import {
 } from "../ui/kit.jsx";
 import { Page } from "../ui/Shell.jsx";
 
-function TopicCard({ node, continued = false, onOpen }) {
+/** Detour lane under a paused topic (M8a): the refreshers it waits on. */
+function DetourLane({ items, onOpenItem }) {
+  if (!items?.length) return null;
+  return (
+    <ul className="m-0 ml-3 flex list-none flex-col gap-1.5 border-l-2 border-dashed border-detour pl-3" aria-label="Refreshers">
+      {items.map((it) => (
+        <li key={it.id}>
+          <button
+            type="button"
+            onClick={() => onOpenItem?.(it.id)}
+            className="flex w-full cursor-pointer items-center gap-2 rounded-[12px] bg-detour-pill px-3 py-2 text-left text-sm text-detour-text hover:brightness-95"
+          >
+            <I.Flag className="size-4 shrink-0" />
+            <span className="font-semibold">{it.title}</span>
+            <span className="ml-auto text-xs">{itemKind(it)}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function TopicCard({ node, continued = false, onOpen, onOpenItem }) {
   if (continued)
     return (
       <div className="flex items-center gap-2 rounded-tile border-[1.5px] border-dashed border-line px-4 py-3 text-sm text-ink-faint">
@@ -62,6 +85,7 @@ function TopicCard({ node, continued = false, onOpen }) {
         </span>
       </div>
       {node.summary && <p className="m-0 text-sm text-ink-soft">{node.summary}</p>}
+      <DetourLane items={node.paused_on} onOpenItem={onOpenItem} />
       {node.subtopics.length > 0 && <p className="m-0 text-[13px] text-ink-faint">{node.subtopics.join(" · ")}</p>}
       <p className="m-0 flex flex-wrap items-center gap-3 text-[13px] font-semibold text-ink-faint">
         <span className="inline-flex items-center gap-1">
@@ -106,7 +130,7 @@ function Sources({ curriculum }) {
   );
 }
 
-function WeekRow({ row, weekly, onOpen }) {
+function WeekRow({ row, weekly, onOpen, onOpenItem }) {
   return (
     <li className="grid gap-3 md:grid-cols-[140px_1fr]">
       <div className="flex items-baseline gap-2 md:flex-col md:gap-0.5">
@@ -119,7 +143,7 @@ function WeekRow({ row, weekly, onOpen }) {
       </div>
       <div className="flex flex-col gap-2">
         {row.starts.map((n) => (
-          <TopicCard key={n.key} node={n} onOpen={onOpen} />
+          <TopicCard key={n.key} node={n} onOpen={onOpen} onOpenItem={onOpenItem} />
         ))}
         {row.continues.map((n) => (
           <TopicCard key={n.key} node={n} continued />
@@ -233,7 +257,7 @@ function FailedBuild({ goal, job, onRetried, onBack }) {
   );
 }
 
-export default function Roadmap({ goalId, onBack, onOpenNode }) {
+export default function Roadmap({ goalId, onBack, onOpenNode, onOpenItem }) {
   const { data, error, reload } = useLoad(() => api.curriculum(goalId), [goalId]);
   useDocumentTitle(`${data?.role ?? "Roadmap"} · AdaptiveAI`);
   if (error)
@@ -300,9 +324,16 @@ export default function Roadmap({ goalId, onBack, onOpenNode }) {
         </Callout>
       )}
 
+      {data.reviews?.length > 0 && (
+        <Callout tone="detour" icon={I.Flag} title="Quick reviews">
+          <p className="m-0 mt-1">You tested out of these topics but missed a review question. A short refresher keeps them fresh.</p>
+          <DetourLane items={data.reviews} onOpenItem={onOpenItem} />
+        </Callout>
+      )}
+
       <ol className="m-0 flex list-none flex-col gap-6 p-0" aria-label="Weekly roadmap">
         {weekRows(data).map((row) => (
-          <WeekRow key={row.week} row={row} weekly={goal.weekly_hours} onOpen={onOpenNode} />
+          <WeekRow key={row.week} row={row} weekly={goal.weekly_hours} onOpen={onOpenNode} onOpenItem={onOpenItem} />
         ))}
       </ol>
     </Page>

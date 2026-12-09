@@ -23,3 +23,5 @@ tasks:
   # M7: DeepDive (agents/deepdive.py) and Content (agents/content.py) agents.
   node_syllabus:     {prefer: [gemini, groq, openrouter, mistral], temperature: 0.3, budget_s: 45}
   lesson_compose:    {prefer: [gemini, groq, openrouter, mistral], temperature: 0.4, budget_s: 90}  # long input
+  # M8a: Path Controller (agents/path_controller.py), synchronous inside the topic-test submit.
+  root_cause:        {prefer: [groq, gemini, openrouter, mistral], temperature: 0.2, budget_s: 15}

@@ -221,3 +221,34 @@ Appended per milestone. Newest at the bottom.
 8. `lesson_progress.minutes_spent` is the time the lesson page was open (0-600, validated); it is recorded, not used
    by any rule yet.
 
+## M8a: Path Controller (2026-12-09)
+FULL_SPEC M8 is split (user decision): M8a = Path Controller (demos D, E, prune, reopen); M8b = Learner Monitor, coach
+note and re-plan (demo F).
+1. **Weak prerequisite = the gate's review question.** Topics only unlock once their prerequisites are passed or
+   skipped, so §6.2's "prereq score < 0.5 and not passed" can't happen on a roadmap. Instead the uncounted review
+   question now comes from a direct prerequisite when one has questions, and a wrong answer there is the gap signal.
+2. **Decision table** (§6.3, `engine/path_control.py`): weak prerequisite -> `branch_prereq`; a subtopic below 0.5 in
+   this and an earlier failed topic test -> `branch_micro` (up to 3 subtopic refreshers); score >= 0.6 with nothing
+   below 0.5 -> `retry`; otherwise `retry_with_focus` (the M6/M7 behaviour). Refreshers never branch again (depth 1);
+   the 3rd failed try on one refresher stores a `struggling` decision for M8b.
+3. **A branch = refresher items** (user decision: mini-lesson + 3-4 question test), not a new curriculum node. Their
+   questions come from the prerequisite's pool, or this topic's pool with the subtopic first; the lesson is the M7
+   Content Agent's (template in mock). The test opens after "Mark read".
+4. **Shared branches:** at most one open item per goal and concept ref (`node:<key>`, `sub:<node>:<s>`,
+   `new:<slug>`), linked to every waiting topic (`remedial_links`). Pure Python match on the ref.
+5. **Merge:** when every item linked to a paused topic is passed or pruned, the topic returns to the status it had
+   (`paused_from`), with the repaired subtopics first in its weak list, so the next gate weighs them. Lessons done
+   before stay done. A paused topic's lessons stay readable; its gate is blocked.
+6. **Prune:** an open item is pruned when its concept was passed another way: a passed `node:K` refresher or K's own
+   topic test covers `node:K`/`sub:K:*` items. A `new:` item whose questions could not be generated is pruned too, so
+   its topics are never stuck. On today's graphs pruning is rare; it is mostly a safety rule.
+7. **Reopen:** a missed review question on a topic skipped by diagnostic creates an unlinked `review` item (shown as
+   "Quick reviews"); the topic stays skipped and nothing is paused. The anti-gaming hard pool (§3) is not built.
+8. **AI root cause** (router task `root_cause`, live, branch actions only): candidates are the direct prerequisites
+   and this topic's weak subtopics; up to 3 causes, at most 2 `new:` ones with titles <= 60 characters. The schema
+   checks shape; `validate_root_causes` checks the refs against the candidates. The call is synchronous inside the
+   gate submit (15 s budget) and logged to `agent_runs`. The prompt has wrong question stems, scores and the level;
+   never answer keys or the learner.
+9. **`decisions`** stores every Path Controller decision (branch, retry, merge, prune, reopen, struggling) with source
+   and rationale; M8b and M9's "why" drawer read it. No endpoint yet.
+

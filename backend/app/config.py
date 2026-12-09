@@ -40,6 +40,13 @@ MAX_PREREQS_IN_TEST = 2   # 1 question each
 # Branching
 MAX_DEPTH = 2
 MAX_BRANCH_ITEMS = 3
+# M8a Path Controller (FULL_SPEC section 6) for roadmap topics
+REMEDIAL_WEAK_BELOW = 0.5   # a subtopic below this after a failed topic test is a gap
+NEAR_MISS = 0.6             # a failed topic test at or above this, with nothing weak, is a near miss: plain retry
+BRANCH_TEST_SIZE = 4        # questions in a remedial item test (at least 3)
+BRANCH_MAX_NEW = 2          # AI may propose at most this many new micro-concepts
+BRANCH_STRUGGLE_TRIES = 3   # failed tries on one remedial item before it is flagged as struggling
+BRANCH_LESSON_MINUTES = 20
 
 # Pacing
 HOURS_PER_ITEM = 2

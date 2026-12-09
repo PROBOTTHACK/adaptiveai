@@ -84,6 +84,8 @@ def curriculum_out(db: Session, goal: Goal) -> dict:
         subs[s.node_id].append(s.title)
     states: dict[str, str] = {}
     weak: dict[str, list] = {}
+    paused: dict[str, list] = {}
+    reviews: list = []
     progress = None
     if goal.kind == "roadmap":
         tops, rows, _ = node_flow.ensure_states(db, goal)  # roadmaps built before M6 get their states here
@@ -91,9 +93,12 @@ def curriculum_out(db: Session, goal: Goal) -> dict:
         states = {k: s.status for k, s in rows.items()}
         weak = {k: list(s.weak_subtopics or []) for k, s in rows.items()}
         progress = node_flow.progress(tops, rows)
+        from app import branch_flow
+        paused = {k: branch_flow.paused_on(db, s.node_id) for k, s in rows.items() if s.status == "paused"}
+        reviews = branch_flow.reviews(db, goal.id)
     out = [{"id": n.id, "status": states.get(n.key), "weak_subtopics": weak.get(n.key, []),
             "key": n.key, "title": n.title, "summary": n.summary, "est_hours": n.est_hours, "priority": n.priority,
-            "kind": n.kind, "subtopics": subs[n.id], "prereqs": view.prereqs(n.key),
+            "kind": n.kind, "subtopics": subs[n.id], "prereqs": view.prereqs(n.key), "paused_on": paused.get(n.key, []),
             "week_start": n.week_start, "week_end": n.week_end, "evidence": _evidence_out(n.evidence)} for n in nodes]
     last = max((n["week_end"] or 0 for n in out), default=0)
     weeks = [{"week": w, "starts": [n["key"] for n in out if n["week_start"] == w],
@@ -104,7 +109,7 @@ def curriculum_out(db: Session, goal: Goal) -> dict:
             "fits": bool((goal.parsed or {}).get("fits", True)),
             "total_hours": round(sum(n["est_hours"] for n in out), 1), "nodes": out, "weeks": weeks,
             "sources": [{"url": x["url"], "title": x["title"]} for x in (cur.sources or [])],
-            "evidence_kind": cur.evidence_kind or "none", "progress": progress}
+            "evidence_kind": cur.evidence_kind or "none", "progress": progress, "reviews": reviews}
 
 
 def _queue_build(db: Session, goal: Goal, background: BackgroundTasks, deadline: str | None) -> Job:

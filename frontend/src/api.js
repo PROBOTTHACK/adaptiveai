@@ -46,6 +46,10 @@ export const api = {
   learnNode: (nodeId) => request(`/nodes/${nodeId}/learn`, { method: "POST" }),
   completeNode: (nodeId) => request(`/nodes/${nodeId}/complete`, { method: "POST" }),
   syllabus: (nodeId) => request(`/nodes/${nodeId}/syllabus`),
+  remedial: (id) => request(`/remedial/${id}`),
+  remedialRead: (id) => request(`/remedial/${id}/lesson/complete`, { method: "POST" }),
+  remedialStart: (id) => request(`/remedial/${id}/test/start`, { method: "POST" }),
+  remedialSubmit: (id, body, { signal } = {}) => request(`/remedial/${id}/test/submit`, { method: "POST", body, signal }),
   nodeLesson: (nodeId, key) => request(`/nodes/${nodeId}/lessons/${encodeURIComponent(key)}`),
   completeLesson: (nodeId, key, minutes) =>
     request(`/nodes/${nodeId}/lessons/${encodeURIComponent(key)}/complete`, { method: "POST", body: { minutes_spent: minutes } }),

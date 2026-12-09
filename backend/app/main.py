@@ -5,6 +5,7 @@ from fastapi import FastAPI
 
 from app import jobs
 from app.db import engine, migrate
+from app.branch_routes import router as branch_router
 from app.node_routes import router as node_router
 from app.routers import router
 
@@ -19,6 +20,7 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="AdaptiveAI", lifespan=lifespan)
 app.include_router(router)
 app.include_router(node_router)
+app.include_router(branch_router)
 
 
 @app.get("/health")

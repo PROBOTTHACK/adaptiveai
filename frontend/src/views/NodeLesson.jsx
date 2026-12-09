@@ -58,6 +58,41 @@ function Sources({ sources }) {
   );
 }
 
+/** Lesson content shared with refreshers (M8a): grounding notice, sections, takeaways, sources, video link. */
+export function LessonBody({ data }) {
+  const outline = lessonOutline(data.lesson);
+  const notice = groundingCopy(data);
+  const sources = sourceList(data.sources);
+  const video = videoHref(data.video_link);
+  return (
+    <>
+      <Callout tone={notice.tone} icon={data.grounded ? I.Check : I.Alert} title={notice.title}>
+        <p className="m-0 mt-1">{notice.body}</p>
+      </Callout>
+      {outline.sections.map((s, i) => (
+        <Section key={s.id} n={i + 1} section={s} />
+      ))}
+      <Card pad="md" className="flex flex-col gap-3">
+        <Heading as="h2" size="xs">
+          Key takeaways
+        </Heading>
+        <ul className="m-0 flex list-disc flex-col gap-1.5 pl-5 text-ink-soft">
+          {outline.takeaways.map((t) => (
+            <li key={t}>{t}</li>
+          ))}
+        </ul>
+      </Card>
+      <Sources sources={sources} />
+      {video && (
+        <a href={video} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 font-semibold text-ink underline">
+          <I.Video className="size-4" />
+          Find videos on YouTube
+        </a>
+      )}
+    </>
+  );
+}
+
 export default function NodeLesson({ nodeId, lessonKey, onBack, onOpenLesson }) {
   const { data, error, reload } = useLoad(() => api.nodeLesson(nodeId, lessonKey), [nodeId, lessonKey]);
   const [jobError, setJobError] = useState(null);
@@ -107,9 +142,6 @@ export default function NodeLesson({ nodeId, lessonKey, onBack, onOpenLesson }) 
     );
 
   const meta = data.lesson_meta;
-  const notice = groundingCopy(data);
-  const sources = sourceList(data.sources);
-  const video = videoHref(data.video_link);
   const isDone = done || data.done;
   const complete = async () => {
     setBusy(true);
@@ -143,29 +175,7 @@ export default function NodeLesson({ nodeId, lessonKey, onBack, onOpenLesson }) 
           ))}
         </ul>
       </header>
-      <Callout tone={notice.tone} icon={data.grounded ? I.Check : I.Alert} title={notice.title}>
-        <p className="m-0 mt-1">{notice.body}</p>
-      </Callout>
-      {outline.sections.map((s, i) => (
-        <Section key={s.id} n={i + 1} section={s} />
-      ))}
-      <Card pad="md" className="flex flex-col gap-3">
-        <Heading as="h2" size="xs">
-          Key takeaways
-        </Heading>
-        <ul className="m-0 flex list-disc flex-col gap-1.5 pl-5 text-ink-soft">
-          {outline.takeaways.map((t) => (
-            <li key={t}>{t}</li>
-          ))}
-        </ul>
-      </Card>
-      <Sources sources={sources} />
-      {video && (
-        <a href={video} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 font-semibold text-ink underline">
-          <I.Video className="size-4" />
-          Find videos on YouTube
-        </a>
-      )}
+      <LessonBody data={data} />
       <div className="flex flex-wrap items-center gap-2.5">
         {data.prev_key && (
           <Button variant="outline" icon={I.ArrowLeft} onClick={() => onOpenLesson(data.prev_key)}>
