@@ -1,7 +1,7 @@
 """ORM models (SPEC section 5)."""
 from datetime import date, datetime, timezone
 
-from sqlalchemy import JSON, Date, DateTime, Float, ForeignKey, Integer, String, Boolean
+from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -102,3 +102,54 @@ class Certificate(Base):
     cluster_id: Mapped[str] = mapped_column(String(40))
     public_id: Mapped[str] = mapped_column(String(32), unique=True)
     issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+# --- Per-goal concept graph (FULL_SPEC section 4, M1). The engine reads it through graph_store.GraphView. ---
+
+class Curriculum(Base):
+    """One version of a goal's concept graph. Exactly one active version per goal."""
+    __tablename__ = "curricula"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    goal_id: Mapped[int] = mapped_column(ForeignKey("goals.id"), index=True)
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    role: Mapped[str] = mapped_column(String(120))
+    rationale: Mapped[str] = mapped_column(String(2000), default="")
+    source: Mapped[str] = mapped_column(String(60))  # template:<name> | heuristic | <provider>/<model>
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class Node(Base):
+    """A main node of a curriculum (Lite template: one MERN concept). `key` is unique within its curriculum."""
+    __tablename__ = "nodes"
+    __table_args__ = (UniqueConstraint("curriculum_id", "key"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    curriculum_id: Mapped[int] = mapped_column(ForeignKey("curricula.id"), index=True)
+    key: Mapped[str] = mapped_column(String(60))
+    title: Mapped[str] = mapped_column(String(120))
+    summary: Mapped[str] = mapped_column(String(300), default="")
+    est_hours: Mapped[float] = mapped_column(Float, default=0.0)
+    priority: Mapped[str] = mapped_column(String(20), default="must_have")  # must_have | nice_to_have
+    week_start: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    week_end: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    evidence: Mapped[dict] = mapped_column(JSON, default=dict)
+    position: Mapped[int] = mapped_column(Integer)
+
+
+class NodeEdge(Base):
+    """`node_id` requires `prereq_node_id` (same curriculum). `position` keeps the declared prereq order (tests draw
+    questions from the first prerequisites)."""
+    __tablename__ = "node_edges"
+    node_id: Mapped[int] = mapped_column(ForeignKey("nodes.id"), primary_key=True)
+    prereq_node_id: Mapped[int] = mapped_column(ForeignKey("nodes.id"), primary_key=True)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class Subtopic(Base):
+    __tablename__ = "subtopics"
+    __table_args__ = (UniqueConstraint("node_id", "key"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    node_id: Mapped[int] = mapped_column(ForeignKey("nodes.id"), index=True)
+    key: Mapped[str] = mapped_column(String(60))
+    title: Mapped[str] = mapped_column(String(120))
+    position: Mapped[int] = mapped_column(Integer)
