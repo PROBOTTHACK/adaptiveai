@@ -16,9 +16,12 @@ from app.models import PathItem, User
 
 
 @pytest.fixture(autouse=True)
-def no_real_provider_keys(monkeypatch):
-    """`.env` may hold real keys: no test may reach a real provider, even when it switches to live mode."""
+def no_real_provider_keys(monkeypatch, request):
+    """`.env` may hold real keys: no test may reach a real provider, even when it switches to live mode.
+    Only tests marked `live` (opt-in: `pytest -m live`) keep them."""
     from app import llm
+    if request.node.get_closest_marker("live"):
+        return
     for p in llm.load_providers():
         monkeypatch.delenv(p["key_env"], raising=False)
 

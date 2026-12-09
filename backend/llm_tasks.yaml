@@ -1,0 +1,16 @@
+# LLM task profiles for llm/router.py (FULL_SPEC section 7). Model IDs and rate limits stay in providers.yaml.
+# prefer: provider names (from providers.yaml) tried first, in this order; every other provider with a key follows in
+#   providers.yaml order (wide fallback). Each provider still walks its own model + fallback_models chain.
+# budget_s: total seconds for the task (all providers + the one repair attempt). temperature: sent to the provider.
+# exclude_generator: the caller must name the provider that generated the input; that provider is never used.
+# Mock mode (LLM_MODE=mock) serves backend/tests/fixtures/llm/<task>.json instead of calling a provider.
+max_concurrency: 4  # global cap on LLM generations running at the same time (all tasks)
+
+tasks:
+  # Lite features moved onto the router: provider order and budgets unchanged (config.py reads the budgets from here).
+  lesson:            {prefer: [groq, gemini, openrouter, mistral], temperature: 0.4, budget_s: 90}
+  path_plan:         {prefer: [groq, gemini, openrouter, mistral], temperature: 0.4, budget_s: 45}  # at diagnostic submit
+  path_review:       {prefer: [groq, gemini, openrouter, mistral], temperature: 0.4, budget_s: 12}  # inside test submit
+  question_generate: {prefer: [groq, gemini, openrouter, mistral], temperature: 0.4, budget_s: 90}  # background task
+  # New: answers a generated question blind (used by M6's generate + verify pipeline).
+  question_verify:   {prefer: [openrouter, gemini, mistral, groq], temperature: 0.0, budget_s: 30, exclude_generator: true}

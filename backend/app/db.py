@@ -25,12 +25,29 @@ def init_db(bind=engine) -> None:
 
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
 BASELINE = "0001"  # the Lite (L5) schema
+# Tables each revision creates, oldest first. Register every new revision here (a test checks the union = the models).
+REVISION_TABLES: list[tuple[str, set[str]]] = [
+    ("0001", {"users", "goals", "mastery", "branches", "path_items", "module_content", "question_pools",
+              "test_attempts", "certificates"}),
+    ("0002", {"curricula", "nodes", "node_edges", "subtopics"}),
+    ("0003", {"agent_runs"}),
+]
+
+
+def revision_for_tables(tables: set[str]) -> str:
+    """Newest revision whose tables, and every older revision's, all exist (at least the Lite baseline)."""
+    found = BASELINE
+    for rev, created in REVISION_TABLES:
+        if not created <= tables:
+            break
+        found = rev
+    return found
 
 
 def migrate(bind=engine) -> None:
-    """Upgrade the database to the newest Alembic revision. A Lite database built by `create_all` (tables but no
-    `alembic_version` row) is first stamped at the Lite baseline, so only the newer revisions run on it (or at head when
-    it already has every current table)."""
+    """Upgrade the database to the newest Alembic revision. A database built by `create_all` (tables but no
+    `alembic_version` row, e.g. Lite L5 or an M1 checkout) is first stamped at the newest revision whose tables it
+    already has, so only the newer revisions run on it."""
     from alembic import command
     from alembic.config import Config
 
@@ -40,9 +57,7 @@ def migrate(bind=engine) -> None:
         tables = set(inspect(conn).get_table_names())
         versioned = "alembic_version" in tables and conn.execute(text("SELECT count(*) FROM alembic_version")).scalar()
         if not versioned and "goals" in tables:
-            from app import models  # noqa: F401  (register models)
-            # create_all already built every current table -> nothing to migrate; else it is a Lite (L5) database.
-            command.stamp(cfg, "head" if set(Base.metadata.tables) <= tables else BASELINE)
+            command.stamp(cfg, revision_for_tables(tables))
         command.upgrade(cfg, "head")
 
 

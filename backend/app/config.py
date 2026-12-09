@@ -2,6 +2,8 @@
 import os
 from pathlib import Path
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = Path(__file__).resolve().parent / "data"
 
@@ -42,7 +44,9 @@ HOURS_PER_ITEM = 2
 
 # Personalisation (live mode only; every LLM proposal is validated, with a deterministic fallback)
 LEVELS = ("beginner", "intermediate", "advanced")
-PLAN_BUDGET_S = 45.0       # path proposal at diagnostic submit (synchronous; no client timeout there)
-REVIEW_BUDGET_S = 12.0     # review pick inside test submit: must stay well under the client's 20s submit timeout
-QUESTION_BUDGET_S = 90.0   # question pool generation (runs as a background task after the module request)
+# LLM budgets live in backend/llm_tasks.yaml (router task profiles); read here for code that needs the numbers.
+TASK_PROFILES = yaml.safe_load((Path(__file__).resolve().parents[1] / "llm_tasks.yaml").read_text(encoding="utf-8"))["tasks"]
+PLAN_BUDGET_S = float(TASK_PROFILES["path_plan"]["budget_s"])  # path proposal at diagnostic submit (synchronous)
+REVIEW_BUDGET_S = float(TASK_PROFILES["path_review"]["budget_s"])  # inside test submit: well under the client's 20s timeout
+QUESTION_BUDGET_S = float(TASK_PROFILES["question_generate"]["budget_s"])  # pool generation (background task)
 QUESTION_POOL_SIZE = 10

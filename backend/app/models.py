@@ -153,3 +153,22 @@ class Subtopic(Base):
     key: Mapped[str] = mapped_column(String(60))
     title: Mapped[str] = mapped_column(String(120))
     position: Mapped[int] = mapped_column(Integer)
+
+
+# --- LLM call log (FULL_SPEC section 4/7, M2). One row per llm.router.generate call; never exposed raw to the UI. ---
+
+class AgentRun(Base):
+    __tablename__ = "agent_runs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    goal_id: Mapped[int | None] = mapped_column(ForeignKey("goals.id"), nullable=True, index=True)
+    agent: Mapped[str] = mapped_column(String(40))
+    task: Mapped[str] = mapped_column(String(40))
+    provider: Mapped[str] = mapped_column(String(40))  # provider name | mock | none (no provider answered)
+    model: Mapped[str] = mapped_column(String(120), default="")
+    tokens_in: Mapped[int] = mapped_column(Integer, default=0)
+    tokens_out: Mapped[int] = mapped_column(Integer, default=0)
+    latency_ms: Mapped[int] = mapped_column(Integer, default=0)
+    ok: Mapped[bool] = mapped_column(Boolean, default=False)
+    fallback_used: Mapped[bool] = mapped_column(Boolean, default=False)
+    error: Mapped[str | None] = mapped_column(String(80), nullable=True)  # short code, never a provider message
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

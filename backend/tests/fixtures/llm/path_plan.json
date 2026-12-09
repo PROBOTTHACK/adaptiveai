@@ -1,0 +1,9 @@
+{
+  "concepts": [
+    "js_basics",
+    "js_functions",
+    "js_async",
+    "js_fetch"
+  ],
+  "rationale": "Start with the JavaScript basics you missed, then async code, then fetching data."
+}

@@ -8,7 +8,8 @@ import logging
 
 from pydantic import BaseModel, Field
 
-from app import config, llm
+from app import config
+from app.llm import router
 from app.engine import graph
 
 log = logging.getLogger(__name__)
@@ -35,11 +36,13 @@ def _profile(profile: dict) -> str:
             f"Wants to build: {str(profile.get('aims', ''))[:300] or 'not given'}")
 
 
-def _ask(user: str, model: type[BaseModel], mode: str | None, budget_s: float) -> tuple[dict | None, str]:
+def _ask(task: str, user: str, model: type[BaseModel], mode: str | None) -> tuple[dict | None, str]:
+    """Router task `path_plan` / `path_review` (budget from llm_tasks.yaml)."""
     if (mode or config.LLM_MODE) != "live":
         return None, "mock"
     try:
-        return llm.complete_json(SYSTEM, user, model, budget_s=budget_s)
+        res = router.generate(task, router.messages(SYSTEM, user), model, mode="live", agent="planner")
+        return res.data, res.source
     except Exception:  # never surface raw LLM errors; the engine falls back
         log.exception("planner call crashed")
         return None, "template"
@@ -56,7 +59,7 @@ def propose_path(cluster_id: str, profile: dict, confidences: dict[str, float], 
             "Order the candidates for this learner; prerequisites before concepts that require them. Omit a candidate "
             "only when the background clearly shows the learner knows it. rationale: 1-3 sentences to the learner.\n"
             'Shape: {"concepts": [concept_id, ...], "rationale": str}')
-    data, by = _ask(user, PathPlan, mode, config.PLAN_BUDGET_S)
+    data, by = _ask("path_plan", user, PathPlan, mode)
     return (data["concepts"], data["rationale"], by) if data else None
 
 
@@ -69,5 +72,5 @@ def propose_review(concept_id: str, candidates: list[str], context: dict, mode: 
             f"Prerequisites they could review:\n{_catalog(candidates)}\n"
             "Pick 1-3 of these to review before a retry, most important first; [] if a retry alone is enough.\n"
             'Shape: {"review": [concept_id, ...]}')
-    data, _ = _ask(user, ReviewPick, mode, config.REVIEW_BUDGET_S)
+    data, _ = _ask("path_review", user, ReviewPick, mode)
     return data["review"] if data else None

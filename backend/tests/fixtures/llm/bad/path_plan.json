@@ -1,0 +1,22 @@
+[
+  {
+    "why": "empty plan",
+    "output": "{\"concepts\": [], \"rationale\": \"x\"}"
+  },
+  {
+    "why": "rationale missing",
+    "output": "{\"concepts\": [\"js_basics\"]}"
+  },
+  {
+    "why": "empty rationale",
+    "output": "{\"concepts\": [\"js_basics\"], \"rationale\": \"\"}"
+  },
+  {
+    "why": "concepts is not a list",
+    "output": "{\"concepts\": \"js_basics\", \"rationale\": \"x\"}"
+  },
+  {
+    "why": "truncated JSON",
+    "output": "{\"concepts\": [\"js_basics\", \"js_f"
+  }
+]

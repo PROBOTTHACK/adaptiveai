@@ -1,0 +1,59 @@
+{
+  "questions": [
+    {
+      "question": "What does fetch(url) return?",
+      "options": [
+        "A promise of a Response",
+        "The parsed JSON body",
+        "An XMLHttpRequest",
+        "A string"
+      ],
+      "correct_index": 0,
+      "explanation": "fetch resolves to a Response; the body is read separately."
+    },
+    {
+      "question": "A request returns HTTP 404. What does the fetch promise do?",
+      "options": [
+        "It rejects",
+        "It resolves; response.ok is false",
+        "It throws synchronously",
+        "It retries"
+      ],
+      "correct_index": 1,
+      "explanation": "Only network failures reject; HTTP errors resolve."
+    },
+    {
+      "question": "Which call reads a JSON body?",
+      "options": [
+        "response.body()",
+        "JSON.parse(response)",
+        "response.json()",
+        "response.text"
+      ],
+      "correct_index": 2,
+      "explanation": "response.json() returns a promise of the parsed body."
+    },
+    {
+      "question": "What must you add to POST a JSON body?",
+      "options": [
+        "Nothing else",
+        "mode: 'cors' only",
+        "A Content-Type: application/json header and JSON.stringify(body)",
+        "A cookie"
+      ],
+      "correct_index": 2,
+      "explanation": "The server needs the content type and a string body."
+    },
+    {
+      "question": "Where do you see a request's status and payload while debugging?",
+      "options": [
+        "The Network tab of the developer tools",
+        "The Elements tab",
+        "package.json",
+        "The terminal running Vite"
+      ],
+      "correct_index": 0,
+      "explanation": "The Network tab lists every request."
+    }
+  ]
+}
