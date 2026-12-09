@@ -14,3 +14,6 @@ tasks:
   question_generate: {prefer: [groq, gemini, openrouter, mistral], temperature: 0.4, budget_s: 90}  # background task
   # New: answers a generated question blind (used by M6's generate + verify pipeline).
   question_verify:   {prefer: [openrouter, gemini, mistral, groq], temperature: 0.0, budget_s: 30, exclude_generator: true}
+  # M3: Curriculum Architect (agents/curriculum.py). No web research yet (M5).
+  goal_parse:        {prefer: [groq, mistral], temperature: 0.1, budget_s: 15}
+  skill_synthesis:   {prefer: [gemini, groq], temperature: 0.3, budget_s: 60}  # long output

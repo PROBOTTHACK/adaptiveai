@@ -16,6 +16,7 @@ import { Goals } from "./views/Goals.jsx";
 import { Onboarding } from "./views/Onboarding.jsx";
 import PathView from "./views/Path.jsx";
 import Result from "./views/Result.jsx";
+import Roadmap from "./views/Roadmap.jsx";
 import Workspace from "./views/Workspace.jsx";
 
 const verifyMatch = window.location.pathname.match(/^\/verify\/([^/]+)/);
@@ -32,6 +33,7 @@ const NAV_OF = {
   path: "path",
   goals: "goals",
   diagnostic: "goals",
+  roadmap: "goals",
   lesson: "lesson",
   assessment: "lesson",
   result: "path",
@@ -206,9 +208,15 @@ export default function App() {
           <Goals
             goals={goals}
             onOpen={(goalId) => dash(goalId)}
+            onOpenRoadmap={(roadmapId) => go("roadmap", { roadmapId })}
             onCreated={({ goal, diagnostic }) => go("diagnostic", { goal, questions: diagnostic })}
+            onRoadmapCreated={({ goal }) => go("roadmap", { roadmapId: goal.id })}
           />
         );
+        break;
+      case "roadmap":
+        // roadmapId, not goalId: a roadmap goal has no path, so it must not become the nav's active goal
+        content = <Roadmap goalId={view.roadmapId} onBack={() => go("goals")} />;
         break;
       default:
         content = (

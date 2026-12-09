@@ -1,0 +1,212 @@
+{
+  "name": "backend_developer",
+  "role": "Backend Developer",
+  "default_weeks": 12,
+  "job_ready": true,
+  "aliases": [
+    "backend developer",
+    "backend engineer",
+    "back-end developer",
+    "back end developer",
+    "api developer",
+    "python developer",
+    "backend",
+    "back-end",
+    "server-side"
+  ],
+  "nodes": [
+    {
+      "key": "programming_basics",
+      "title": "Programming fundamentals in Python",
+      "summary": "Solid programming basics in one backend language.",
+      "prereqs": [],
+      "est_hours": 12,
+      "priority": "must_have",
+      "kind": "topic",
+      "subtopics": [
+        "Types and control flow",
+        "Functions and modules",
+        "Errors and debugging"
+      ]
+    },
+    {
+      "key": "git_cli",
+      "title": "Git, the command line and Linux basics",
+      "summary": "Work comfortably in a terminal and with version control.",
+      "prereqs": [],
+      "est_hours": 6,
+      "priority": "must_have",
+      "kind": "topic",
+      "subtopics": [
+        "Shell basics",
+        "Git workflow",
+        "Processes and environment variables"
+      ]
+    },
+    {
+      "key": "http_rest",
+      "title": "HTTP and REST API design",
+      "summary": "How the web talks to servers and how to design clean APIs.",
+      "prereqs": [
+        "programming_basics"
+      ],
+      "est_hours": 8,
+      "priority": "must_have",
+      "kind": "topic",
+      "subtopics": [
+        "Requests, responses and status codes",
+        "Resource design",
+        "JSON and validation"
+      ]
+    },
+    {
+      "key": "web_framework",
+      "title": "A web framework: FastAPI",
+      "summary": "Build APIs quickly with a modern framework.",
+      "prereqs": [
+        "http_rest"
+      ],
+      "est_hours": 10,
+      "priority": "must_have",
+      "kind": "topic",
+      "subtopics": [
+        "Routing",
+        "Request validation",
+        "Dependency injection"
+      ]
+    },
+    {
+      "key": "relational_db",
+      "title": "Relational databases and SQL",
+      "summary": "Store data safely and query it efficiently.",
+      "prereqs": [
+        "programming_basics"
+      ],
+      "est_hours": 10,
+      "priority": "must_have",
+      "kind": "topic",
+      "subtopics": [
+        "Schema design",
+        "Queries and joins",
+        "Indexes and transactions"
+      ]
+    },
+    {
+      "key": "orm_migrations",
+      "title": "ORMs and migrations",
+      "summary": "Use a database from application code and change its schema safely.",
+      "prereqs": [
+        "relational_db",
+        "web_framework"
+      ],
+      "est_hours": 6,
+      "priority": "must_have",
+      "kind": "topic",
+      "subtopics": [
+        "Models and sessions",
+        "Relationships",
+        "Schema migrations"
+      ]
+    },
+    {
+      "key": "auth_security",
+      "title": "Authentication and security basics",
+      "summary": "Protect users and data with sound authentication and the OWASP basics.",
+      "prereqs": [
+        "web_framework"
+      ],
+      "est_hours": 8,
+      "priority": "must_have",
+      "kind": "topic",
+      "subtopics": [
+        "Passwords and tokens",
+        "Authorisation",
+        "Common vulnerabilities"
+      ]
+    },
+    {
+      "key": "testing",
+      "title": "Automated testing",
+      "summary": "Tests that let you change code without fear.",
+      "prereqs": [
+        "web_framework"
+      ],
+      "est_hours": 6,
+      "priority": "must_have",
+      "kind": "topic",
+      "subtopics": [
+        "Unit tests",
+        "API tests",
+        "Fixtures and test data"
+      ]
+    },
+    {
+      "key": "caching_queues",
+      "title": "Caching and background jobs",
+      "summary": "Make slow work fast or move it out of the request.",
+      "prereqs": [
+        "web_framework"
+      ],
+      "est_hours": 6,
+      "priority": "nice_to_have",
+      "kind": "topic",
+      "subtopics": [
+        "Caching strategies",
+        "Task queues",
+        "Idempotency"
+      ]
+    },
+    {
+      "key": "docker_deploy",
+      "title": "Docker and deployment",
+      "summary": "Package and ship a service.",
+      "prereqs": [
+        "web_framework",
+        "git_cli"
+      ],
+      "est_hours": 8,
+      "priority": "nice_to_have",
+      "kind": "topic",
+      "subtopics": [
+        "Images and containers",
+        "Configuration",
+        "Deploying a service"
+      ]
+    },
+    {
+      "key": "system_design",
+      "title": "System design basics",
+      "summary": "Reason about how systems grow.",
+      "prereqs": [
+        "relational_db",
+        "caching_queues"
+      ],
+      "est_hours": 6,
+      "priority": "nice_to_have",
+      "kind": "topic",
+      "subtopics": [
+        "Scaling reads and writes",
+        "Trade-offs",
+        "Diagrams"
+      ]
+    },
+    {
+      "key": "capstone_api",
+      "title": "Capstone: a production-style REST API",
+      "summary": "Design, build, test and document a complete API: your portfolio piece.",
+      "prereqs": [
+        "orm_migrations",
+        "auth_security",
+        "testing"
+      ],
+      "est_hours": 12,
+      "priority": "must_have",
+      "kind": "project",
+      "subtopics": [
+        "Design",
+        "Build and test",
+        "Document and deploy"
+      ]
+    }
+  ]
+}

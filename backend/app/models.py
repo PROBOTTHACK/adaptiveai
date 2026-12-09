@@ -1,7 +1,7 @@
 """ORM models (SPEC section 5)."""
 from datetime import date, datetime, timezone
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -30,6 +30,12 @@ class Goal(Base):
     profile: Mapped[dict] = mapped_column(JSON, default=dict)  # {level, background, aims} from the goal form
     plan_source: Mapped[str] = mapped_column(String(40), default="standard")  # standard | <provider that planned it>
     plan_rationale: Mapped[str] = mapped_column(String(1000), default="")
+    # M3: "track" = Lite MERN cluster goal (full learning flow) | "roadmap" = free-text goal (roadmap only until M6).
+    kind: Mapped[str] = mapped_column(String(20), default="track", server_default="track")
+    goal_text: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    parsed: Mapped[dict] = mapped_column(JSON, default=dict, server_default=text("'{}'"))  # parsed goal {role, template, horizon_weeks, ...}
+    curriculum_status: Mapped[str] = mapped_column(String(20), default="ready", server_default="ready")
+    horizon_weeks: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class Mastery(Base):
@@ -117,6 +123,7 @@ class Curriculum(Base):
     source: Mapped[str] = mapped_column(String(60))  # template:<name> | heuristic | <provider>/<model>
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+    warnings: Mapped[list] = mapped_column(JSON, default=list, server_default=text("'[]'"))  # honest notes from validate_curriculum (M3)
 
 
 class Node(Base):
@@ -133,6 +140,7 @@ class Node(Base):
     week_start: Mapped[int | None] = mapped_column(Integer, nullable=True)
     week_end: Mapped[int | None] = mapped_column(Integer, nullable=True)
     evidence: Mapped[dict] = mapped_column(JSON, default=dict)
+    kind: Mapped[str] = mapped_column(String(20), default="topic", server_default="topic")  # topic | project
     position: Mapped[int] = mapped_column(Integer)
 
 

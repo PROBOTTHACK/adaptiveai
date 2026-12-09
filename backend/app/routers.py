@@ -3,16 +3,19 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from datetime import date
+
 from app import llm, planner, questions
+from app.agents import curriculum as curriculum_agent
 from app.llm import router as llm_router
 from app.db import get_db
 from app.engine import graph
 from app.engine.branching import submit_attempt
-from app.engine.graph_store import view_for_goal
+from app.engine.graph_store import GraphView, active_curriculum, store_plan, view_for_goal
 from app.engine.pacing import goal_pacing
 from app.engine.path_builder import create_goal, submit_diagnostic
 from app.engine.test_builder import start_attempt, strip_answers
-from app.models import Branch, Certificate, Goal, Mastery, PathItem, TestAttempt, User
+from app.models import Branch, Certificate, Goal, Mastery, Node, PathItem, Subtopic, TestAttempt, User
 from app.schemas import DiagnosticIn, GoalIn, LoginIn, SubmitIn
 from app.services.certificate import render_pdf, verify_url
 
@@ -42,10 +45,67 @@ def _own_item(db: Session, item_id: int, user: User) -> PathItem:
 
 
 def goal_out(g: Goal) -> dict:
-    return {"id": g.id, "cluster_id": g.cluster_id, "cluster_name": graph.clusters()[g.cluster_id]["name"],
+    if g.kind == "roadmap":
+        name = (g.parsed or {}).get("role") or g.goal_text
+    else:
+        name = graph.clusters()[g.cluster_id]["name"]
+    return {"id": g.id, "kind": g.kind, "cluster_id": g.cluster_id, "cluster_name": name,
+            "goal_text": g.goal_text, "horizon_weeks": g.horizon_weeks,
             "deadline": g.deadline.isoformat(), "weekly_hours": g.weekly_hours, "status": g.status,
             "diagnostic_done": g.diagnostic_done, "level": questions.level_of(g.profile),
             "plan_source": g.plan_source, "plan_rationale": g.plan_rationale}
+
+
+def _track_goal(goal: Goal) -> Goal:
+    if goal.kind == "roadmap":
+        raise HTTPException(409, "This goal is a roadmap: lessons and tests for it are not available yet.")
+    return goal
+
+
+def curriculum_out(db: Session, goal: Goal) -> dict:
+    """The goal's active curriculum as a weekly roadmap (no answers, no internal evidence beyond counts)."""
+    cur = active_curriculum(db, goal.id) or view_for_goal(db, goal).curriculum
+    view = GraphView(db, goal.id)
+    nodes = list(db.scalars(select(Node).where(Node.curriculum_id == cur.id).order_by(Node.position)))
+    subs: dict[int, list[str]] = {n.id: [] for n in nodes}
+    for s in db.scalars(select(Subtopic).where(Subtopic.node_id.in_(subs)).order_by(Subtopic.position)):
+        subs[s.node_id].append(s.title)
+    out = [{"key": n.key, "title": n.title, "summary": n.summary, "est_hours": n.est_hours, "priority": n.priority,
+            "kind": n.kind, "subtopics": subs[n.id], "prereqs": view.prereqs(n.key),
+            "week_start": n.week_start, "week_end": n.week_end} for n in nodes]
+    last = max((n["week_end"] or 0 for n in out), default=0)
+    weeks = [{"week": w, "starts": [n["key"] for n in out if n["week_start"] == w],
+              "continues": [n["key"] for n in out if n["week_start"] and n["week_start"] < w <= n["week_end"]]}
+             for w in range(1, last + 1)]
+    return {"goal": goal_out(goal), "role": cur.role, "version": cur.version, "source": cur.source,
+            "rationale": cur.rationale, "warnings": list(cur.warnings or []),
+            "fits": bool((goal.parsed or {}).get("fits", True)),
+            "total_hours": round(sum(n["est_hours"] for n in out), 1), "nodes": out, "weeks": weeks}
+
+
+def _new_roadmap_goal(db: Session, user: User, body: GoalIn) -> dict:
+    """Curriculum Architect (synchronous until the M4 job layer): parse, propose, validate, store."""
+    profile = body.profile.model_dump()
+    goal = Goal(user_id=user.id, cluster_id="custom", deadline=body.deadline or date.today(),
+                weekly_hours=body.weekly_hours, profile=profile, kind="roadmap", goal_text=body.goal_text.strip(),
+                diagnostic=[], curriculum_status="building")
+    db.add(goal)
+    db.flush()
+    try:
+        with llm_router.log_to(db, goal.id):
+            res = curriculum_agent.run(goal.goal_text, body.weekly_hours, body.deadline, profile)
+    except ValueError as e:
+        db.rollback()
+        raise HTTPException(422, str(e))
+    parsed = {**res.data["parsed"], "fits": res.data["report"]["fits"]}
+    goal.cluster_id = (parsed.get("template") or "custom")[:40]
+    goal.parsed, goal.horizon_weeks = parsed, parsed["horizon_weeks"]
+    goal.deadline = date.fromisoformat(parsed["deadline"])
+    goal.plan_source, goal.plan_rationale = res.source[:40], res.rationale[:1000]
+    goal.curriculum_status = "ready"
+    store_plan(db, goal.id, res.data["plan"], res.source)
+    db.commit()
+    return {"goal": goal_out(goal), "curriculum": curriculum_out(db, goal)}
 
 
 def cert_out(c: Certificate) -> dict:
@@ -108,6 +168,8 @@ def list_goals(user: User = Depends(current_user), db: Session = Depends(get_db)
 
 @router.post("/goals")
 def new_goal(body: GoalIn, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    if body.goal_text is not None:
+        return _new_roadmap_goal(db, user, body)
     try:
         profile = body.profile.model_dump()
         goal = create_goal(db, user.id, body.cluster_id, body.deadline, body.weekly_hours, profile=profile,
@@ -121,7 +183,7 @@ def new_goal(body: GoalIn, user: User = Depends(current_user), db: Session = Dep
 @router.post("/goals/{goal_id}/diagnostic")
 def diagnostic(goal_id: int, body: DiagnosticIn, user: User = Depends(current_user),
                db: Session = Depends(get_db)) -> dict:
-    goal = _own_goal(db, goal_id, user)
+    goal = _track_goal(_own_goal(db, goal_id, user))
     try:
         with llm_router.log_to(db, goal.id):  # the planner's agent_runs row commits with the request
             confidences = submit_diagnostic(db, goal, body.answers, planner.propose_path)
@@ -133,7 +195,12 @@ def diagnostic(goal_id: int, body: DiagnosticIn, user: User = Depends(current_us
 
 @router.get("/goals/{goal_id}/path")
 def get_path(goal_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
-    return _path_out(db, _own_goal(db, goal_id, user))
+    return _path_out(db, _track_goal(_own_goal(db, goal_id, user)))
+
+
+@router.get("/goals/{goal_id}/curriculum")
+def get_curriculum(goal_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    return curriculum_out(db, _own_goal(db, goal_id, user))
 
 
 @router.get("/items/{item_id}/module")

@@ -25,17 +25,21 @@ def init_db(bind=engine) -> None:
 
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
 BASELINE = "0001"  # the Lite (L5) schema
-# Tables each revision creates, oldest first. Register every new revision here (a test checks the union = the models).
+# What each revision adds, oldest first: "table" for a new table, "table.column" for a column added to an older table.
+# Register every new revision here (a test checks the tables and columns against the models).
 REVISION_TABLES: list[tuple[str, set[str]]] = [
     ("0001", {"users", "goals", "mastery", "branches", "path_items", "module_content", "question_pools",
               "test_attempts", "certificates"}),
     ("0002", {"curricula", "nodes", "node_edges", "subtopics"}),
     ("0003", {"agent_runs"}),
+    ("0004", {"goals.kind", "goals.goal_text", "goals.parsed", "goals.curriculum_status", "goals.horizon_weeks",
+              "curricula.warnings", "nodes.kind"}),
 ]
 
 
 def revision_for_tables(tables: set[str]) -> str:
-    """Newest revision whose tables, and every older revision's, all exist (at least the Lite baseline)."""
+    """Newest revision whose tables/columns, and every older revision's, all exist (at least the Lite baseline).
+    `tables` holds table names and "table.column" names."""
     found = BASELINE
     for rev, created in REVISION_TABLES:
         if not created <= tables:
@@ -54,10 +58,12 @@ def migrate(bind=engine) -> None:
     cfg = Config(str(ALEMBIC_INI))
     with bind.begin() as conn:
         cfg.attributes["connection"] = conn
-        tables = set(inspect(conn).get_table_names())
+        insp = inspect(conn)
+        tables = set(insp.get_table_names())
         versioned = "alembic_version" in tables and conn.execute(text("SELECT count(*) FROM alembic_version")).scalar()
         if not versioned and "goals" in tables:
-            command.stamp(cfg, revision_for_tables(tables))
+            columns = {f"{t}.{c['name']}" for t in tables for c in insp.get_columns(t)}
+            command.stamp(cfg, revision_for_tables(tables | columns))
         command.upgrade(cfg, "head")
 
 

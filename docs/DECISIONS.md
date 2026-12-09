@@ -78,3 +78,45 @@ Appended per milestone. Newest at the bottom.
 14. **Live smoke test** (`tests/test_live.py`, FULL_SPEC §12): marker `live`, deselected by `pytest.ini`
     (`-m "not live"`), so `test_all.py` never calls a provider. Only `live` tests keep the `.env` keys. One fixed tiny
     `path_review` prompt per provider with a key (no learner data), 60s budget, asserts an `ok` `agent_runs` row.
+
+## M3: Curriculum Architect (2026-12-09)
+
+1. **Roadmap-only free-text goals (user decision).** A free-text goal is `goals.kind = "roadmap"`: it gets a validated
+   weekly roadmap but no diagnostic, lessons or tests until M6. The MERN track picker stays as a second tab ("MERN
+   tracks"), so the Lite flow and its tests are unchanged. Track-only routes (`/diagnostic`, `/path`) answer 409 for
+   roadmap goals; item routes can't be reached (no items).
+2. **Four role templates** in `data/role_templates/*.json` (AI Engineer, Data Analyst, Backend Developer, Full-stack
+   Developer (MERN)): `{name, role, aliases, default_weeks, job_ready, nodes}`. Matched by whole-word alias, longest
+   alias wins. The Full-stack template reuses the Lite concept ids as node keys (M6 can then reuse the question bank).
+   The Lite per-cluster `mern` template is unchanged. `check_data.py` validates every template (must fit its default
+   horizon at 10 h/week with nothing cut).
+3. **Mock mode = heuristics + templates, not fixtures.** The `goal_parse` / `skill_synthesis` fixtures return one fixed
+   answer, which would make every typed goal the same; they are used by router and agent tests. A role without a
+   template fails in mock mode with a 422 that lists the available roles (no "generic" roadmap is invented).
+4. **Time frame precedence:** deadline field > duration in the text (`in 3 months` = 13 weeks; months = 52/12 weeks,
+   rounded) > the LLM's `horizon_weeks` (live) > 12 weeks. The LLM never overrides the text or the form. The role from
+   the text's template wins over the LLM's role; the LLM's role can still pick a template when the text matches none.
+5. **Validator details FULL_SPEC leaves open:**
+   - Rejected (ValueError -> template fallback, or 422 when there is none): < 6 nodes, empty/duplicate slug keys,
+     unknown prerequisites, priority/kind outside the enums, est_hours not in (0, 200], no must_have node. The same
+     checks run in the pydantic schema so the router's one repair attempt can fix them.
+   - Repaired: cycles (drop the edge whose prerequisite has the least `evidence.mentioned_in`, ties -> the last declared
+     edge), self-prerequisites, titles (URLs removed, <= 80 chars), summaries (<= 300), subtopics (deduped, <= 8).
+   - Budget: scale every node's hours to max(60%, budget/must), then demote must_have *leaves of the core graph*
+     (lowest evidence, then latest in the roadmap) to nice_to_have, then drop optional leaves while total hours exceed
+     weeks x hours or the schedule ends after the deadline. Projects are never demoted or dropped. A plan "fits" when
+     nothing was scaled or demoted and no core topic was dropped; leaving optional topics out is still reported.
+   - Node cap = clamp(2 x weeks, 6, 24); over it, optional leaves go first, then core leaves.
+   - Schedule: greedy fill in topological order (projects as late as their dependents allow), <= weekly hours per
+     week; a project starts on a fresh week; a node may span weeks (`week_start`..`week_end`).
+   - Job-ready goals without a project get a generated "Capstone project" node depending on the core sinks.
+6. **Storage:** `goals` gained `kind`, `goal_text`, `parsed` (JSON, incl. `fits`), `curriculum_status`,
+   `horizon_weeks`; `nodes.kind`; `curricula.warnings` (learner-facing strings). Roadmap goals store
+   `cluster_id = <template name> | "custom"` (the column stays non-null for the Lite code). Alembic `0004` is
+   column-only; `db.REVISION_TABLES` now also lists `"table.column"` entries so unversioned databases are stamped right.
+7. **Synchronous build** inside `POST /goals` (live: up to 15 s + 60 s budgets) until M4's job layer. A failed build
+   rolls back: no half-built goal is stored (its `agent_runs` rows go with it). The frontend waits up to 110 s and says
+   so after 4 s.
+8. **Curriculum source** stored as the provider name (`gemini`) or `template:<name>`; the model is in `agent_runs`.
+9. **Frontend:** the roadmap view is opened with `roadmapId`, not `goalId`, so a roadmap goal never becomes the nav's
+   active goal (the nav loads `/path`, which a roadmap goal doesn't have). The goal form opens on "Describe your goal".

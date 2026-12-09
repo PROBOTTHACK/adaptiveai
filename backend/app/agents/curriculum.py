@@ -1,0 +1,146 @@
+"""Curriculum Architect (FULL_SPEC 2.2, M3): free-text goal -> parsed goal -> curriculum plan -> validated roadmap.
+
+Mock mode: heuristic goal parse + the matching role template. Live mode: router task `goal_parse` (heuristic fallback;
+the deadline field always wins), then `skill_synthesis` from model knowledge (web research is M5). Every proposal goes
+through `engine.curriculum.validate_curriculum`; an invalid or missing proposal falls back to the role template.
+Prompts carry the goal text and the optional profile, never the learner's name or id.
+"""
+import logging
+import re
+from datetime import date
+
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+from app import config, role_templates
+from app.agents import AgentResult
+from app.engine.curriculum import (DEFAULT_WEEKS, MAX_WEEKS, MIN_NODES, parse_goal_heuristic, slugify,
+                                   validate_curriculum)
+from app.llm import router
+
+log = logging.getLogger(__name__)
+PARSE_SYSTEM = ("You read a learner's career or learning goal and extract it as JSON. Output ONLY valid JSON matching "
+                "the given shape. No prose, no markdown fences.")
+SYNTH_SYSTEM = ("You are the curriculum architect of a tutoring app. Design a roadmap of main topics for the given goal "
+                "from what employers and established curricula expect. Output ONLY valid JSON matching the given shape. "
+                "No prose, no markdown fences.")
+
+
+class ParsedGoal(BaseModel):
+    role: str = Field(min_length=2, max_length=120)
+    domain: str = Field("", max_length=120)
+    horizon_weeks: int | None = Field(None, ge=1, le=MAX_WEEKS)
+    level: str | None = Field(None, max_length=20)
+    constraints: list[str] = Field(default_factory=list, max_length=5)
+
+
+class PlanNode(BaseModel):
+    key: str = Field(min_length=1, max_length=80)
+    title: str = Field(min_length=1, max_length=200)
+    summary: str = Field("", max_length=600)
+    prereqs: list[str] = Field(default_factory=list, max_length=10)
+    est_hours: float = Field(gt=0, le=80)
+    priority: str = Field(pattern="^(must_have|nice_to_have)$")
+    kind: str = Field("topic", pattern="^(topic|project)$")
+    subtopics: list[str] = Field(default_factory=list, max_length=8)
+
+
+class CurriculumPlan(BaseModel):
+    role: str = Field(min_length=2, max_length=120)
+    rationale: str = Field(min_length=1, max_length=1000)
+    nodes: list[PlanNode] = Field(min_length=MIN_NODES, max_length=40)
+
+    @field_validator("nodes")
+    @classmethod
+    def _graph(cls, nodes: list[PlanNode]) -> list[PlanNode]:
+        """Reject what the validator would reject anyway, so the router's repair attempt can fix it."""
+        keys = [slugify(n.key) for n in nodes]
+        if len(set(keys)) != len(keys) or not all(keys):
+            raise ValueError("node keys must be unique")
+        for n in nodes:
+            unknown = [p for p in n.prereqs if slugify(p) not in keys]
+            if unknown:
+                raise ValueError(f"{n.key}: unknown prerequisites {unknown}")
+        if not any(n.priority == "must_have" for n in nodes):
+            raise ValueError("at least one node must be must_have")
+        return nodes
+
+    @model_validator(mode="after")
+    def _no_urls_in_role(self):
+        if re.search(r"https?://|www\.", self.role):
+            raise ValueError("role must not contain a URL")
+        return self
+
+
+def _profile(profile: dict | None) -> str:
+    p = profile or {}
+    level = p.get("level") if p.get("level") in config.LEVELS else "beginner"
+    return (f"Level: {level}\nBackground: {str(p.get('background', ''))[:300] or 'not given'}\n"
+            f"Wants to build: {str(p.get('aims', ''))[:300] or 'not given'}")
+
+
+def parse_goal(goal_text: str, deadline: date | None, profile: dict | None, mode: str, today: date) -> dict:
+    """Heuristic parse, refined by `goal_parse` in live mode. Text/deadline durations beat the LLM's guess."""
+    parsed = parse_goal_heuristic(goal_text, deadline, today)
+    parsed["source"] = "heuristic"
+    if mode != "live":
+        return parsed
+    user = (f"Goal: {goal_text[:300]}\n{_profile(profile)}\n"
+            'Shape: {"role": str (job title, e.g. "AI Engineer"), "domain": str, "horizon_weeks": int or null '
+            '(only if the goal names a duration), "level": "beginner"|"intermediate"|"advanced"|null, '
+            '"constraints": [str]}')
+    try:
+        res = router.generate("goal_parse", router.messages(PARSE_SYSTEM, user), ParsedGoal, mode="live",
+                              agent="curriculum")
+    except Exception:  # never surface raw LLM errors; the heuristic parse stands
+        log.exception("goal_parse crashed")
+        return parsed
+    if res.data:
+        llm, from_text = res.data, parsed["template"]
+        parsed["source"] = res.source
+        parsed["template"] = from_text or role_templates.match_role(llm["role"])
+        parsed["role"] = role_templates.role_templates()[from_text]["role"] if from_text else llm["role"][:120]
+        if parsed["horizon_from"] == "default" and llm.get("horizon_weeks"):
+            parsed["horizon_weeks"], parsed["horizon_from"] = int(llm["horizon_weeks"]), "llm"
+    return parsed
+
+
+def synthesize(parsed: dict, goal_text: str, weekly_hours: float, profile: dict | None) -> AgentResult:
+    """`skill_synthesis` proposal (data None when no provider returned a valid plan)."""
+    user = (f"Goal: {goal_text[:300]}\nRole: {parsed['role']}\nTime: {parsed['horizon_weeks']} weeks at "
+            f"{weekly_hours:g} hours/week\n{_profile(profile)}\n"
+            f"Write {MIN_NODES}-20 main topics in learning order. Mark what every job posting for this role expects as "
+            "must_have, the rest nice_to_have; end with one capstone project (kind \"project\"). est_hours = realistic "
+            "hours for a learner at this level. prereqs use keys from your own list. rationale: 1-3 sentences to the "
+            "learner.\n"
+            'Shape: {"role": str, "rationale": str, "nodes": [{"key": snake_case str, "title": str, "summary": str '
+            '(<= 300 chars), "prereqs": [key], "est_hours": number, "priority": "must_have"|"nice_to_have", '
+            '"kind": "topic"|"project", "subtopics": [3-5 str]}]}')
+    return router.generate("skill_synthesis", router.messages(SYNTH_SYSTEM, user), CurriculumPlan, mode="live",
+                           agent="curriculum")
+
+
+def run(goal_text: str, weekly_hours: float, deadline: date | None = None, profile: dict | None = None,
+        mode: str | None = None, today: date | None = None) -> AgentResult:
+    """AgentResult(data={plan, report, parsed}, source='template:<name>' | provider, rationale).
+    Raises ValueError (shown to the learner) when no roadmap can be built."""
+    mode = mode or config.LLM_MODE
+    today = today or date.today()
+    parsed = parse_goal(goal_text, deadline, profile, mode, today)
+    weeks = int(parsed.get("horizon_weeks") or DEFAULT_WEEKS)
+    template = parsed.get("template")
+    job_ready = role_templates.role_templates()[template]["job_ready"] if template else True
+    if mode == "live":
+        try:
+            res = synthesize(parsed, goal_text, weekly_hours, profile)
+            if res.data:
+                plan, report = validate_curriculum(res.data, weeks, weekly_hours, job_ready)
+                return AgentResult({"plan": plan, "report": report, "parsed": parsed}, res.source, plan["rationale"])
+        except ValueError as e:  # the validator rejected the proposal: use the template
+            log.warning("skill_synthesis proposal rejected: %s", e)
+        except Exception:  # never surface raw LLM errors
+            log.exception("skill_synthesis crashed")
+    if not template:
+        raise ValueError(f"We couldn't build a roadmap for \"{parsed['role']}\" yet. Try one of: "
+                         f"{', '.join(role_templates.role_names())}.")
+    plan, report = validate_curriculum(role_templates.role_plan(template), weeks, weekly_hours, job_ready)
+    return AgentResult({"plan": plan, "report": report, "parsed": parsed}, f"template:{template}", plan["rationale"])

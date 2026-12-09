@@ -45,5 +45,25 @@ for cid in ids:
         if q["concept_id"] != cid or not q["explanation"]:
             errs.append(f"{q['id']}: bad concept_id/explanation")
 
-print("\n".join(errs) or f"OK: {len(ids)} concepts, {sum(map(len, bank.values()))} questions")
+# Role templates (M3): each must validate and fit its default horizon at 10 h/week without demotion.
+sys.path.insert(0, str(D.parents[1]))  # backend/, for the validator
+from app.engine.curriculum import validate_curriculum  # noqa: E402
+
+templates = sorted((D / "role_templates").glob("*.json"))
+for f in templates:
+    t = json.loads(f.read_text(encoding="utf-8"))
+    missing = {"name", "role", "aliases", "default_weeks", "job_ready", "nodes"} - set(t)
+    if missing or t.get("name") != f.stem:
+        errs.append(f"{f.name}: missing {sorted(missing)} or name != file name")
+        continue
+    try:
+        _, report = validate_curriculum({"role": t["role"], "rationale": "", "nodes": t["nodes"]},
+                                        t["default_weeks"], 10, t["job_ready"])
+        if not report["fits"] or report["dropped_edges"] or report["notes"]:
+            errs.append(f"{f.name}: does not fit {t['default_weeks']} weeks at 10 h/week cleanly: {report}")
+    except ValueError as e:
+        errs.append(f"{f.name}: {e}")
+
+print("\n".join(errs) or f"OK: {len(ids)} concepts, {sum(map(len, bank.values()))} questions, "
+      f"{len(templates)} role templates")
 sys.exit(1 if errs else 0)

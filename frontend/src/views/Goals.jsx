@@ -1,10 +1,13 @@
-// Goals: goal cards with progress and a mini map, and the new-goal form (track, deadline, weekly hours, optional profile).
-import { useEffect, useMemo, useState } from "react";
+// Goals: goal cards (tracks with progress and a mini map; roadmaps), and the new-goal form: a free-text goal that
+// builds a roadmap (M3) or a MERN track (deadline, weekly hours, optional profile).
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api.js";
 import { buildModel, targetConcepts } from "../lib/graph.js";
 import { daysLabel, daysUntil, fmtDate, hours, plural } from "../lib/format.js";
 import { useDocumentTitle, useLoad } from "../lib/hooks.js";
+import { loadWithDeadline } from "../lib/lesson.js";
 import { LEVELS, PROFILE_MAX, goalProfile } from "../lib/plan.js";
+import { GOAL_TEXT_MAX, ROADMAP_SLOW_AFTER_MS, ROADMAP_TIMEOUT_MS, goalText, roadmapBody } from "../lib/roadmap.js";
 import { HOURS_PER_ITEM } from "../lib/rules.js";
 import { progress } from "../lib/stats.js";
 import * as I from "../ui/icons.jsx";
@@ -22,7 +25,9 @@ import {
   Loading,
   SelectField,
   Skeleton,
+  TextArea,
   TextField,
+  ToggleGroup,
   cx,
 } from "../ui/kit.jsx";
 import { Page } from "../ui/Shell.jsx";
@@ -145,14 +150,171 @@ function TrackOption({ cluster, checked, onChange }) {
   );
 }
 
-function NewGoal({ onCreated, first }) {
+const EMPTY_PROFILE = { level: "beginner", background: "", aims: "" };
+
+/** Optional learner profile (level, background, aims), shared by both goal forms. */
+function ProfileFields({ profile, onChange }) {
+  const set = (key) => (e) => onChange({ ...profile, [key]: e.target.value });
+  return (
+    <fieldset className="m-0 flex flex-col gap-3 border-0 p-0">
+      <legend className="mb-3 p-0 text-sm font-bold">
+        About you <span className="font-medium text-ink-faint">(optional, used to personalise your path and questions)</span>
+      </legend>
+      <div className="grid gap-4 sm:grid-cols-[220px_1fr_1fr]">
+        <SelectField
+          label="Level"
+          value={profile.level}
+          onChange={set("level")}
+          options={LEVELS.map((l) => ({ value: l, label: l[0].toUpperCase() + l.slice(1) }))}
+        />
+        <TextField
+          label="Background"
+          maxLength={PROFILE_MAX}
+          placeholder="e.g. two years of Python, new to JavaScript"
+          value={profile.background}
+          onChange={set("background")}
+        />
+        <TextField
+          label="What you want to build"
+          maxLength={PROFILE_MAX}
+          placeholder="e.g. a full-stack todo app"
+          value={profile.aims}
+          onChange={set("aims")}
+        />
+      </div>
+    </fieldset>
+  );
+}
+
+/** Free-text goal -> server-built roadmap (M3). Live mode can take up to a minute, so say so and allow a long wait. */
+function RoadmapForm({ onCreated }) {
+  const [text, setText] = useState("");
+  const [deadline, setDeadline] = useState("");
+  const [weekly, setWeekly] = useState("10");
+  const [profile, setProfile] = useState(EMPTY_PROFILE);
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [slow, setSlow] = useState(false);
+  const pending = useRef(null);
+  useEffect(() => () => pending.current?.cancel(), []);
+  const valid = goalText(text) && Number(weekly) > 0 && Number(weekly) <= 80;
+  const today = new Date().toISOString().slice(0, 10);
+
+  async function create(e) {
+    e.preventDefault();
+    setBusy(true);
+    setSlow(false);
+    setError(null);
+    const body = roadmapBody({ text, deadline, weekly, profile: goalProfile(profile) });
+    pending.current = loadWithDeadline((signal) => api.createRoadmapGoal(body, { signal }), {
+      slowAfterMs: ROADMAP_SLOW_AFTER_MS,
+      timeoutMs: ROADMAP_TIMEOUT_MS,
+      onSlow: () => setSlow(true),
+    });
+    try {
+      onCreated(await pending.current.promise);
+    } catch (err) {
+      if (err.name === "AbortError") return;
+      setError(err);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form id="new-goal-panel" role="tabpanel" onSubmit={create} className="flex flex-col gap-6">
+      <TextArea
+        label="Your goal"
+        rows={2}
+        maxLength={GOAL_TEXT_MAX}
+        placeholder="e.g. I want to be an AI Engineer in 3 months"
+        hint="Name the role or skill. Add a time frame here or pick a deadline below."
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
+      <div className="grid gap-4 sm:grid-cols-[220px_180px_1fr] sm:items-end">
+        <TextField label="Deadline (optional)" type="date" min={today} value={deadline} onChange={(e) => setDeadline(e.target.value)} />
+        <TextField
+          label="Hours per week"
+          type="number"
+          min="0.5"
+          max="80"
+          step="0.5"
+          inputMode="decimal"
+          value={weekly}
+          onChange={(e) => setWeekly(e.target.value)}
+        />
+        <p className="m-0 text-sm text-ink-faint sm:pb-3">
+          We size the roadmap to your time and tell you honestly if the goal doesn't fit.
+        </p>
+      </div>
+      <ProfileFields profile={profile} onChange={setProfile} />
+      <InlineError error={error} />
+      <div className="flex flex-wrap items-center gap-4">
+        <Button type="submit" arrow loading={busy} disabled={!valid}>
+          {busy ? "Building your roadmap…" : "Build my roadmap"}
+        </Button>
+        {busy && slow && <p className="m-0 text-sm text-ink-faint">Still working: an AI-built roadmap can take up to a minute.</p>}
+      </div>
+    </form>
+  );
+}
+
+function NewGoal({ onCreated, onRoadmapCreated, first }) {
+  const [mode, setMode] = useState("roadmap");
+  return (
+    <Card as="section" aria-labelledby="new-goal" className="flex flex-col gap-5 p-[clamp(20px,3vw,32px)]">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <Kicker>{first ? "Get started" : "New goal"}</Kicker>
+          <Heading id="new-goal" size="md">
+            What do you want to master?
+          </Heading>
+        </div>
+        <ToggleGroup
+          base="new-goal"
+          label="Kind of goal"
+          value={mode}
+          onChange={setMode}
+          options={[
+            { value: "roadmap", label: "Describe your goal" },
+            { value: "track", label: "MERN tracks" },
+          ]}
+        />
+      </div>
+      {mode === "roadmap" ? <RoadmapForm onCreated={onRoadmapCreated} /> : <TrackForm onCreated={onCreated} />}
+    </Card>
+  );
+}
+
+/** A free-text goal's card: its roadmap is static until node learning arrives, so no path is loaded. */
+function RoadmapGoalCard({ goal, onOpen }) {
+  return (
+    <Card as="button" type="button" onClick={() => onOpen(goal.id)} className="lift flex w-full cursor-pointer flex-col gap-4 text-left">
+      <div className="min-w-0">
+        <Heading as="p" size="sm">
+          {goal.cluster_name}
+        </Heading>
+        <p className="m-0 mt-1 text-sm text-ink-faint">
+          Due {fmtDate(goal.deadline)} · {plural(goal.horizon_weeks ?? 0, "week")} at {hours(goal.weekly_hours)}/week
+        </p>
+      </div>
+      {goal.goal_text && <p className="m-0 text-sm text-ink-soft">“{goal.goal_text}”</p>}
+      <div className="flex w-full flex-wrap items-center gap-2">
+        <Chip tone="accent" icon={I.MapNodes}>
+          Roadmap
+        </Chip>
+        <I.ArrowRight className="ml-auto size-[18px] text-ink-faint" />
+      </div>
+    </Card>
+  );
+}
+
+function TrackForm({ onCreated }) {
   const clusters = useLoad(() => api.clusters(), []);
   const [clusterId, setClusterId] = useState(null);
   const [deadline, setDeadline] = useState(defaultDeadline);
   const [weekly, setWeekly] = useState("5");
-  const [level, setLevel] = useState("beginner");
-  const [background, setBackground] = useState("");
-  const [aims, setAims] = useState("");
+  const [profile, setProfile] = useState(EMPTY_PROFILE);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -168,7 +330,7 @@ function NewGoal({ onCreated, first }) {
     setBusy(true);
     setError(null);
     try {
-      onCreated(await api.createGoal(clusterId, deadline, Number(weekly), goalProfile({ level, background, aims })));
+      onCreated(await api.createGoal(clusterId, deadline, Number(weekly), goalProfile(profile)));
     } catch (err) {
       setError(err);
       setBusy(false);
@@ -176,13 +338,7 @@ function NewGoal({ onCreated, first }) {
   }
 
   return (
-    <Card as="section" aria-labelledby="new-goal" className="flex flex-col gap-5 p-[clamp(20px,3vw,32px)]">
-      <div>
-        <Kicker>{first ? "Get started" : "New goal"}</Kicker>
-        <Heading id="new-goal" size="md">
-          What do you want to master?
-        </Heading>
-      </div>
+    <div id="new-goal-panel" role="tabpanel" className="flex flex-col gap-5">
       {clusters.error ? (
         <ErrorState error={clusters.error} onRetry={clusters.reload} title="Couldn't load the catalogue" />
       ) : !clusters.data ? (
@@ -219,33 +375,7 @@ function NewGoal({ onCreated, first }) {
                 : "Choose a deadline and weekly hours to see the estimate."}
             </p>
           </div>
-          <fieldset className="m-0 flex flex-col gap-3 border-0 p-0">
-            <legend className="mb-3 p-0 text-sm font-bold">
-              About you <span className="font-medium text-ink-faint">(optional, used to personalise your path and questions)</span>
-            </legend>
-            <div className="grid gap-4 sm:grid-cols-[220px_1fr_1fr]">
-              <SelectField
-                label="Level"
-                value={level}
-                onChange={(e) => setLevel(e.target.value)}
-                options={LEVELS.map((l) => ({ value: l, label: l[0].toUpperCase() + l.slice(1) }))}
-              />
-              <TextField
-                label="Background"
-                maxLength={PROFILE_MAX}
-                placeholder="e.g. two years of Python, new to JavaScript"
-                value={background}
-                onChange={(e) => setBackground(e.target.value)}
-              />
-              <TextField
-                label="What you want to build"
-                maxLength={PROFILE_MAX}
-                placeholder="e.g. a full-stack todo app"
-                value={aims}
-                onChange={(e) => setAims(e.target.value)}
-              />
-            </div>
-          </fieldset>
+          <ProfileFields profile={profile} onChange={setProfile} />
           <InlineError error={error} />
           <div className="flex flex-wrap items-center gap-4">
             <Button type="submit" arrow loading={busy} disabled={!valid}>
@@ -255,14 +385,14 @@ function NewGoal({ onCreated, first }) {
           </div>
         </form>
       )}
-    </Card>
+    </div>
   );
 }
 
-export function Goals({ goals, onOpen, onCreated }) {
+export function Goals({ goals, onOpen, onOpenRoadmap, onCreated, onRoadmapCreated }) {
   useDocumentTitle("Goals · AdaptiveAI");
-  const started = (goals ?? []).filter((g) => g.diagnostic_done);
-  const unfinished = (goals ?? []).filter((g) => !g.diagnostic_done);
+  const started = (goals ?? []).filter((g) => g.kind === "roadmap" || g.diagnostic_done);
+  const unfinished = (goals ?? []).filter((g) => g.kind !== "roadmap" && !g.diagnostic_done);
   return (
     <Page gap="gap-6">
       <header className="flex flex-col gap-2 px-1 pt-2">
@@ -280,13 +410,17 @@ export function Goals({ goals, onOpen, onCreated }) {
         </Loading>
       ) : started.length ? (
         <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-          {started.map((g) => (
-            <GoalCard key={g.id} goal={g} onOpen={onOpen} />
-          ))}
+          {started.map((g) =>
+            g.kind === "roadmap" ? (
+              <RoadmapGoalCard key={g.id} goal={g} onOpen={onOpenRoadmap} />
+            ) : (
+              <GoalCard key={g.id} goal={g} onOpen={onOpen} />
+            )
+          )}
         </div>
       ) : (
         <EmptyState icon={I.Target} title="No goals yet">
-          Pick a track below. A short diagnostic tailors the path to what you already know.
+          Describe your goal below to get a weekly roadmap, or pick a MERN track and start learning right away.
         </EmptyState>
       )}
       {unfinished.length > 0 && (
@@ -295,7 +429,7 @@ export function Goals({ goals, onOpen, onCreated }) {
           are only available when a goal is created, so start a new goal instead.
         </Callout>
       )}
-      <NewGoal onCreated={onCreated} first={!started.length} />
+      <NewGoal onCreated={onCreated} onRoadmapCreated={onRoadmapCreated} first={!started.length} />
     </Page>
   );
 }

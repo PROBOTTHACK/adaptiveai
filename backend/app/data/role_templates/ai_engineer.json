@@ -1,0 +1,231 @@
+{
+  "name": "ai_engineer",
+  "role": "AI Engineer",
+  "default_weeks": 12,
+  "job_ready": true,
+  "aliases": [
+    "ai engineer",
+    "ai/ml engineer",
+    "ml engineer",
+    "machine learning engineer",
+    "llm engineer",
+    "genai engineer",
+    "generative ai",
+    "ai developer",
+    "applied ai",
+    "artificial intelligence",
+    "machine learning"
+  ],
+  "nodes": [
+    {
+      "key": "python_core",
+      "title": "Python for AI",
+      "summary": "The Python you need for data and AI work: core data structures, functions, classes and managing packages.",
+      "prereqs": [],
+      "est_hours": 12,
+      "priority": "must_have",
+      "kind": "topic",
+      "subtopics": [
+        "Data structures",
+        "Functions and modules",
+        "Classes and objects",
+        "Virtual environments and packages"
+      ]
+    },
+    {
+      "key": "git_tooling",
+      "title": "Git and developer tooling",
+      "summary": "Version control and the everyday tools of a software team.",
+      "prereqs": [],
+      "est_hours": 4,
+      "priority": "nice_to_have",
+      "kind": "topic",
+      "subtopics": [
+        "Commits and branches",
+        "Pull requests",
+        "The command line"
+      ]
+    },
+    {
+      "key": "numpy_pandas",
+      "title": "NumPy and pandas",
+      "summary": "Work with arrays and tables of data: the base of every ML pipeline.",
+      "prereqs": [
+        "python_core"
+      ],
+      "est_hours": 8,
+      "priority": "must_have",
+      "kind": "topic",
+      "subtopics": [
+        "Arrays and vectorisation",
+        "DataFrames",
+        "Cleaning and joining data"
+      ]
+    },
+    {
+      "key": "math_for_ml",
+      "title": "Math for ML: linear algebra and probability",
+      "summary": "The maths behind models, at the level needed to reason about them.",
+      "prereqs": [
+        "python_core"
+      ],
+      "est_hours": 8,
+      "priority": "nice_to_have",
+      "kind": "topic",
+      "subtopics": [
+        "Vectors and matrices",
+        "Probability and distributions",
+        "Gradients, intuitively"
+      ]
+    },
+    {
+      "key": "ml_foundations",
+      "title": "Machine learning foundations",
+      "summary": "How models learn from data, how to evaluate them honestly and how to avoid overfitting.",
+      "prereqs": [
+        "numpy_pandas"
+      ],
+      "est_hours": 12,
+      "priority": "must_have",
+      "kind": "topic",
+      "subtopics": [
+        "Supervised vs unsupervised learning",
+        "Train, validation and test splits",
+        "Overfitting and regularisation",
+        "The scikit-learn workflow"
+      ]
+    },
+    {
+      "key": "deep_learning",
+      "title": "Neural networks with PyTorch",
+      "summary": "Build and train small neural networks and understand what a transformer does.",
+      "prereqs": [
+        "ml_foundations"
+      ],
+      "est_hours": 12,
+      "priority": "must_have",
+      "kind": "topic",
+      "subtopics": [
+        "Tensors and autograd",
+        "Training loops",
+        "Embeddings and transformers, conceptually"
+      ]
+    },
+    {
+      "key": "llm_apis",
+      "title": "Working with LLM APIs",
+      "summary": "Call hosted language models reliably from code.",
+      "prereqs": [
+        "python_core"
+      ],
+      "est_hours": 8,
+      "priority": "must_have",
+      "kind": "topic",
+      "subtopics": [
+        "Chat completions",
+        "Structured JSON output",
+        "Rate limits, cost and retries"
+      ]
+    },
+    {
+      "key": "prompt_engineering",
+      "title": "Prompt engineering and evaluation",
+      "summary": "Write prompts that work and measure whether they keep working.",
+      "prereqs": [
+        "llm_apis"
+      ],
+      "est_hours": 6,
+      "priority": "must_have",
+      "kind": "topic",
+      "subtopics": [
+        "Prompt patterns",
+        "Few-shot examples",
+        "Evaluating outputs"
+      ]
+    },
+    {
+      "key": "embeddings_rag",
+      "title": "Embeddings and retrieval-augmented generation",
+      "summary": "Let a model answer from your own documents by retrieving the right passages first.",
+      "prereqs": [
+        "llm_apis",
+        "numpy_pandas"
+      ],
+      "est_hours": 12,
+      "priority": "must_have",
+      "kind": "topic",
+      "subtopics": [
+        "Embeddings and similarity",
+        "Chunking documents",
+        "Vector search",
+        "Grounded answers with citations"
+      ]
+    },
+    {
+      "key": "agents_tools",
+      "title": "Tool use and agents",
+      "summary": "Let models call tools safely, with code that validates every step.",
+      "prereqs": [
+        "prompt_engineering"
+      ],
+      "est_hours": 8,
+      "priority": "must_have",
+      "kind": "topic",
+      "subtopics": [
+        "Function calling",
+        "Agent loops",
+        "Guardrails and validation"
+      ]
+    },
+    {
+      "key": "fastapi_services",
+      "title": "Serving AI features with FastAPI",
+      "summary": "Wrap models and LLM calls in a small, testable web API.",
+      "prereqs": [
+        "python_core"
+      ],
+      "est_hours": 8,
+      "priority": "must_have",
+      "kind": "topic",
+      "subtopics": [
+        "Endpoints and validation",
+        "Async calls",
+        "Background work"
+      ]
+    },
+    {
+      "key": "mlops_basics",
+      "title": "Deployment and MLOps basics",
+      "summary": "Ship an AI service and keep an eye on it once it is live.",
+      "prereqs": [
+        "fastapi_services"
+      ],
+      "est_hours": 8,
+      "priority": "nice_to_have",
+      "kind": "topic",
+      "subtopics": [
+        "Docker basics",
+        "Monitoring and logging",
+        "Cost and latency"
+      ]
+    },
+    {
+      "key": "capstone_rag_app",
+      "title": "Capstone: a RAG assistant",
+      "summary": "Build, evaluate and present a document assistant end to end: your portfolio piece.",
+      "prereqs": [
+        "embeddings_rag",
+        "agents_tools",
+        "fastapi_services"
+      ],
+      "est_hours": 14,
+      "priority": "must_have",
+      "kind": "project",
+      "subtopics": [
+        "Scope and data",
+        "Build and evaluate",
+        "Deploy and present"
+      ]
+    }
+  ]
+}

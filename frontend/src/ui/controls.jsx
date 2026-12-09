@@ -66,6 +66,25 @@ export function TextField({ label, hint, mono = false, className, inputClassName
   );
 }
 
+/** Multi-line TextField (rounded box). Extra props go to the <textarea>. */
+export function TextArea({ label, hint, className, rows = 3, ...props }) {
+  const id = useId();
+  return (
+    <div className={cx("flex flex-col gap-2", className)}>
+      <label htmlFor={id} className="text-sm font-bold">
+        {label}
+      </label>
+      <textarea
+        id={id}
+        rows={rows}
+        className="w-full resize-y rounded-[24px] border-[1.5px] border-ink bg-white px-5 py-4 text-[17px] text-ink placeholder:text-ink-ghost"
+        {...props}
+      />
+      {hint && <div className="text-sm text-ink-faint">{hint}</div>}
+    </div>
+  );
+}
+
 /** TextField's look for a native <select> of {value, label} options. Extra props go to the <select>. */
 export function SelectField({ label, options, className, ...props }) {
   const id = useId();
