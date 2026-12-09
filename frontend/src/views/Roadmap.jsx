@@ -6,7 +6,7 @@ import { api } from "../api.js";
 import { fmtDate, hours, plural } from "../lib/format.js";
 import { useDocumentTitle, useLoad } from "../lib/hooks.js";
 import { JobFailedError, jobRatio, pollJob, stageList } from "../lib/jobs.js";
-import { nodeChips, roadmapSummary, sourceLabel, weekRows, weekSpan } from "../lib/roadmap.js";
+import { evidenceLabel, nodeChips, roadmapSummary, safeUrl, sourceLabel, sourcesLabel, weekRows, weekSpan } from "../lib/roadmap.js";
 import * as I from "../ui/icons.jsx";
 import {
   Button,
@@ -56,7 +56,38 @@ function TopicCard({ node, continued = false }) {
         <span className="inline-flex items-center gap-1">
           <I.Calendar className="size-3.5" /> {weekSpan(node)}
         </span>
+        {evidenceLabel(node) && (
+          <span className="inline-flex items-center gap-1" title="How many of the sources mention this topic">
+            <I.Book className="size-3.5" /> {evidenceLabel(node)}
+          </span>
+        )}
       </p>
+    </Card>
+  );
+}
+
+function Sources({ curriculum }) {
+  const label = sourcesLabel(curriculum);
+  if (!label) return null;
+  return (
+    <Card pad="md" className="flex flex-col gap-3">
+      <Heading as="h2" size="xs">
+        {label}
+      </Heading>
+      <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-sm">
+        {curriculum.sources.map((s) => (
+          <li key={s.url} className="flex items-start gap-2">
+            <I.External className="mt-0.5 size-3.5 shrink-0 text-ink-faint" />
+            {curriculum.evidence_kind === "web" && safeUrl(s.url) ? (
+              <a href={safeUrl(s.url)} target="_blank" rel="noopener noreferrer" className="font-semibold text-ink underline-offset-2 hover:underline">
+                {s.title}
+              </a>
+            ) : (
+              <span className="text-ink-soft">{s.title}</span>
+            )}
+          </li>
+        ))}
+      </ul>
     </Card>
   );
 }
@@ -241,6 +272,8 @@ export default function Roadmap({ goalId, onBack }) {
         />
         {data.rationale && <p className="m-0 text-sm text-ink-soft">{data.rationale}</p>}
       </Card>
+
+      <Sources curriculum={data} />
 
       <Callout icon={I.Info}>
         Lessons and tests for free-text roadmaps are coming next. The MERN tracks are fully playable today.

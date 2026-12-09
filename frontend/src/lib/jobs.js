@@ -5,6 +5,7 @@ export const BUILD_TIMEOUT_MS = 180000; // the backend's live budgets are 15 + 6
 
 export const BUILD_STAGES = [
   { key: "reading", label: "Reading your goal" },
+  { key: "researching", label: "Researching the role" },
   { key: "designing", label: "Choosing the topics" },
   { key: "checking", label: "Checking the plan against your time" },
   { key: "scheduling", label: "Scheduling your weeks" },

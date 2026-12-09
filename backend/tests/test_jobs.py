@@ -47,10 +47,10 @@ def test_run_job_reports_every_stage_in_order_and_stores_the_roadmap(db, monkeyp
     monkeypatch.setattr(jobs, "set_progress", lambda d, j, *args: (seen.append(args), real(d, j, *args)))
     orchestrator.run_job(db.get_bind(), job.id)
     db.expire_all()
-    assert [(s, n, of) for s, n, of, _ in seen] == [("reading", 1, 4), ("designing", 2, 4), ("checking", 3, 4),
-                                                    ("scheduling", 4, 4)]
+    assert [(s, n, of) for s, n, of, _ in seen] == [("reading", 1, 5), ("researching", 2, 5), ("designing", 3, 5),
+                                                    ("checking", 4, 5), ("scheduling", 5, 5)]
     job, goal = db.get(Job, job.id), db.get(Goal, goal.id)
-    assert (job.status, job.attempts, job.error, job.progress["done"]) == ("done", 1, None, 4)
+    assert (job.status, job.attempts, job.error, job.progress["done"]) == ("done", 1, None, 5)
     assert job.started_at and job.finished_at
     assert (goal.curriculum_status, goal.cluster_id, goal.horizon_weeks) == ("ready", "ai_engineer", 13)
     assert active_curriculum(db, goal.id).source == "template:ai_engineer"

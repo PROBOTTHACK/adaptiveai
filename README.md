@@ -61,6 +61,8 @@ the keys; they are deselected unless you pass `-m live`.
 | `LLM_MODE` | `mock` | `mock` = template lessons, standard path, hand-written questions, no network. `live` = use the providers below for lessons, path/refresher proposals and question pools. Read at API start: restart after changing. |
 | `GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `MISTRAL_API_KEY` | empty | Any subset. Providers without a key are skipped. |
 | `DATABASE_URL` | `sqlite:///./adaptiveai.db` | Relative to the API's working directory (`backend/`). |
+| `SEARCH_API_KEY` | empty | Tavily API key for web grounding of roadmaps (live mode). Empty = sample sources. |
+| `SEARCH_PROVIDER` | tavily | `sample` forces the bundled sample sources even with a key. |
 | `GOAL_DAILY_LLM_CALLS` | 60 | Real LLM calls allowed per goal per UTC day; above it the deterministic fallback is used. |
 | `PUBLIC_BASE_URL` | empty | Optional origin where the frontend is served, e.g. `https://learn.example.org`. Certificates then show an absolute `…/verify/<id>` link. Empty = relative link in the PDF; the app uses the browser's origin (fine locally). |
 
@@ -148,6 +150,13 @@ priority (`must_have` = core, `nice_to_have` = optional), `kind` (`topic` | `pro
   `agents/orchestrator.py` on FastAPI BackgroundTasks). The roadmap page polls `GET /jobs/{id}` every 2 s and shows the
   stages (reading → designing → checking → scheduling). While building or after a failure, `GET /goals/{id}/curriculum`
   returns `{goal, status, job}`; a failed build shows the reason and "Try again" (`POST /goals/{id}/curriculum/rebuild`).
+- **Web grounding (M5).** Before designing, the build researches the role (`services/web.py`): in live mode with
+  `SEARCH_API_KEY` set, a [Tavily](https://tavily.com) search for "<role> roadmap skills" and "<role> job description
+  requirements" (role name only; job boards and social sites are skipped; results cached 7 days in `web_cache`).
+  Without a key, in mock mode and in tests, each role template's hand-written **sample sources**
+  (`backend/app/data/web_samples/`) are used and labelled "Sample sources". Skill mentions are counted with the skill
+  dictionary `backend/app/data/skill_aliases.json`, so each topic shows real counts ("In 4 of 6 sources") and the
+  roadmap lists its sources. The LLM only sees those counts, never page text.
 - A restart of the API marks unfinished builds failed ("interrupted"), so they can be retried. One worker only.
 - **Daily LLM ceiling:** at most `GOAL_DAILY_LLM_CALLS` (default 60) real LLM calls per goal per UTC day; past it the
   template/fallback is used and the call is logged in `agent_runs` with error `goal_budget`.

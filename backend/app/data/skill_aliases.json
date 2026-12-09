@@ -1,0 +1,648 @@
+{
+ "_note": "Canonical skills and their aliases (lowercase, matched as whole words/phrases) for counting skill mentions in web sources (FULL_SPEC section 8). `nodes` pins role-template node keys to skills; other nodes are matched by their title and key.",
+ "skills": {
+  "python": {
+   "label": "Python",
+   "aliases": [
+    "python",
+    "python3"
+   ]
+  },
+  "git": {
+   "label": "Git",
+   "aliases": [
+    "git",
+    "github",
+    "gitlab",
+    "version control"
+   ]
+  },
+  "command_line": {
+   "label": "Command line / Linux",
+   "aliases": [
+    "command line",
+    "bash",
+    "shell scripting",
+    "linux",
+    "unix",
+    "terminal"
+   ]
+  },
+  "numpy": {
+   "label": "NumPy",
+   "aliases": [
+    "numpy"
+   ]
+  },
+  "pandas": {
+   "label": "pandas",
+   "aliases": [
+    "pandas",
+    "dataframe",
+    "dataframes"
+   ]
+  },
+  "math_ml": {
+   "label": "Math for ML",
+   "aliases": [
+    "linear algebra",
+    "probability",
+    "calculus"
+   ]
+  },
+  "machine_learning": {
+   "label": "Machine learning",
+   "aliases": [
+    "machine learning",
+    "scikit-learn",
+    "sklearn",
+    "supervised learning",
+    "unsupervised learning"
+   ]
+  },
+  "deep_learning": {
+   "label": "Deep learning",
+   "aliases": [
+    "deep learning",
+    "neural network",
+    "neural networks",
+    "pytorch",
+    "torch",
+    "tensorflow",
+    "keras"
+   ]
+  },
+  "llm_apis": {
+   "label": "LLM APIs",
+   "aliases": [
+    "llm",
+    "llms",
+    "large language model",
+    "large language models",
+    "openai api",
+    "llm api",
+    "llm apis",
+    "chat completions"
+   ]
+  },
+  "prompt_engineering": {
+   "label": "Prompt engineering",
+   "aliases": [
+    "prompt engineering",
+    "prompt design",
+    "prompting"
+   ]
+  },
+  "llm_evaluation": {
+   "label": "LLM evaluation",
+   "aliases": [
+    "llm evaluation",
+    "evals",
+    "evaluation metrics",
+    "model evaluation"
+   ]
+  },
+  "embeddings": {
+   "label": "Embeddings & vector search",
+   "aliases": [
+    "embedding",
+    "embeddings",
+    "vector search",
+    "vector database",
+    "vector databases",
+    "vector store",
+    "pinecone",
+    "faiss",
+    "pgvector"
+   ]
+  },
+  "rag": {
+   "label": "RAG",
+   "aliases": [
+    "rag",
+    "retrieval-augmented generation",
+    "retrieval augmented generation"
+   ]
+  },
+  "ai_agents": {
+   "label": "AI agents & tool use",
+   "aliases": [
+    "ai agents",
+    "llm agents",
+    "agentic",
+    "function calling",
+    "tool calling",
+    "tool use",
+    "langchain",
+    "llamaindex"
+   ]
+  },
+  "fastapi": {
+   "label": "FastAPI",
+   "aliases": [
+    "fastapi"
+   ]
+  },
+  "python_web": {
+   "label": "Django / Flask",
+   "aliases": [
+    "django",
+    "flask"
+   ]
+  },
+  "rest_api": {
+   "label": "REST APIs",
+   "aliases": [
+    "rest api",
+    "rest apis",
+    "restful",
+    "api design",
+    "http methods",
+    "status codes"
+   ]
+  },
+  "docker": {
+   "label": "Docker & containers",
+   "aliases": [
+    "docker",
+    "containers",
+    "containerization",
+    "kubernetes",
+    "k8s"
+   ]
+  },
+  "mlops": {
+   "label": "MLOps & deployment",
+   "aliases": [
+    "mlops",
+    "model deployment",
+    "ci/cd",
+    "monitoring",
+    "observability"
+   ]
+  },
+  "sql": {
+   "label": "SQL",
+   "aliases": [
+    "sql",
+    "postgresql",
+    "postgres",
+    "mysql",
+    "sqlite"
+   ]
+  },
+  "analytical_sql": {
+   "label": "Analytical SQL",
+   "aliases": [
+    "window functions",
+    "window function",
+    "cte",
+    "ctes",
+    "common table expressions"
+   ]
+  },
+  "databases": {
+   "label": "Relational databases",
+   "aliases": [
+    "relational database",
+    "relational databases",
+    "database design",
+    "schema design",
+    "indexes",
+    "transactions"
+   ]
+  },
+  "orm": {
+   "label": "ORMs & migrations",
+   "aliases": [
+    "orm",
+    "orms",
+    "sqlalchemy",
+    "database migrations",
+    "alembic",
+    "prisma"
+   ]
+  },
+  "auth_security": {
+   "label": "Auth & security",
+   "aliases": [
+    "authentication",
+    "authorization",
+    "authorisation",
+    "oauth",
+    "jwt",
+    "owasp",
+    "web security"
+   ]
+  },
+  "testing": {
+   "label": "Automated testing",
+   "aliases": [
+    "unit testing",
+    "unit tests",
+    "automated testing",
+    "integration tests",
+    "pytest",
+    "jest",
+    "test-driven development",
+    "tdd"
+   ]
+  },
+  "caching_queues": {
+   "label": "Caching & queues",
+   "aliases": [
+    "caching",
+    "redis",
+    "message queue",
+    "message queues",
+    "task queue",
+    "task queues",
+    "celery",
+    "rabbitmq",
+    "kafka",
+    "background jobs"
+   ]
+  },
+  "system_design": {
+   "label": "System design",
+   "aliases": [
+    "system design",
+    "scalability",
+    "distributed systems",
+    "load balancing"
+   ]
+  },
+  "programming_basics": {
+   "label": "Programming fundamentals",
+   "aliases": [
+    "programming fundamentals",
+    "data structures",
+    "algorithms",
+    "debugging",
+    "object-oriented programming",
+    "oop"
+   ]
+  },
+  "spreadsheets": {
+   "label": "Spreadsheets",
+   "aliases": [
+    "excel",
+    "spreadsheet",
+    "spreadsheets",
+    "google sheets",
+    "pivot table",
+    "pivot tables",
+    "vlookup",
+    "xlookup"
+   ]
+  },
+  "statistics": {
+   "label": "Statistics",
+   "aliases": [
+    "statistics",
+    "statistical analysis",
+    "hypothesis testing",
+    "confidence intervals",
+    "regression analysis",
+    "descriptive statistics"
+   ]
+  },
+  "data_viz": {
+   "label": "Data visualisation",
+   "aliases": [
+    "data visualization",
+    "data visualisation",
+    "matplotlib",
+    "seaborn",
+    "plotly",
+    "charts"
+   ]
+  },
+  "bi_tools": {
+   "label": "BI dashboards",
+   "aliases": [
+    "power bi",
+    "tableau",
+    "looker",
+    "dashboards",
+    "dashboard",
+    "business intelligence"
+   ]
+  },
+  "ab_testing": {
+   "label": "A/B testing",
+   "aliases": [
+    "a/b testing",
+    "a/b tests",
+    "ab testing",
+    "experimentation",
+    "controlled experiments"
+   ]
+  },
+  "storytelling": {
+   "label": "Data storytelling",
+   "aliases": [
+    "data storytelling",
+    "storytelling",
+    "stakeholder communication",
+    "presenting insights",
+    "reporting"
+   ]
+  },
+  "notebooks": {
+   "label": "Notebooks",
+   "aliases": [
+    "jupyter",
+    "jupyter notebooks",
+    "notebooks"
+   ]
+  },
+  "data_cleaning": {
+   "label": "Data cleaning",
+   "aliases": [
+    "data cleaning",
+    "data wrangling",
+    "data preparation",
+    "cleaning data"
+   ]
+  },
+  "html": {
+   "label": "HTML",
+   "aliases": [
+    "html",
+    "html5",
+    "semantic html"
+   ]
+  },
+  "css": {
+   "label": "CSS",
+   "aliases": [
+    "css",
+    "css3",
+    "flexbox",
+    "css grid",
+    "tailwind",
+    "responsive design",
+    "sass"
+   ]
+  },
+  "javascript": {
+   "label": "JavaScript",
+   "aliases": [
+    "javascript",
+    "es6",
+    "typescript",
+    "ecmascript"
+   ]
+  },
+  "async_js": {
+   "label": "Async JavaScript",
+   "aliases": [
+    "promises",
+    "async/await",
+    "event loop",
+    "asynchronous javascript"
+   ]
+  },
+  "fetch_api": {
+   "label": "Fetch API / HTTP requests",
+   "aliases": [
+    "fetch api",
+    "ajax",
+    "axios",
+    "http requests"
+   ]
+  },
+  "react": {
+   "label": "React",
+   "aliases": [
+    "react",
+    "react.js",
+    "reactjs",
+    "jsx"
+   ]
+  },
+  "react_hooks": {
+   "label": "React hooks & state",
+   "aliases": [
+    "react hooks",
+    "hooks",
+    "usestate",
+    "useeffect",
+    "state management",
+    "redux"
+   ]
+  },
+  "node": {
+   "label": "Node.js",
+   "aliases": [
+    "node.js",
+    "nodejs",
+    "node js"
+   ]
+  },
+  "npm": {
+   "label": "npm & packages",
+   "aliases": [
+    "npm",
+    "package.json",
+    "yarn",
+    "pnpm"
+   ]
+  },
+  "express": {
+   "label": "Express",
+   "aliases": [
+    "express",
+    "express.js",
+    "expressjs",
+    "middleware"
+   ]
+  },
+  "mongodb": {
+   "label": "MongoDB",
+   "aliases": [
+    "mongodb",
+    "mongo",
+    "nosql"
+   ]
+  },
+  "mongoose": {
+   "label": "Mongoose",
+   "aliases": [
+    "mongoose"
+   ]
+  },
+  "fullstack": {
+   "label": "Full-stack integration",
+   "aliases": [
+    "mern",
+    "full-stack",
+    "full stack",
+    "fullstack",
+    "cors"
+   ]
+  }
+ },
+ "nodes": {
+  "python_core": [
+   "python"
+  ],
+  "git_tooling": [
+   "git",
+   "command_line"
+  ],
+  "numpy_pandas": [
+   "numpy",
+   "pandas"
+  ],
+  "math_for_ml": [
+   "math_ml"
+  ],
+  "ml_foundations": [
+   "machine_learning"
+  ],
+  "deep_learning": [
+   "deep_learning"
+  ],
+  "llm_apis": [
+   "llm_apis"
+  ],
+  "prompt_engineering": [
+   "prompt_engineering",
+   "llm_evaluation"
+  ],
+  "embeddings_rag": [
+   "embeddings",
+   "rag"
+  ],
+  "agents_tools": [
+   "ai_agents"
+  ],
+  "fastapi_services": [
+   "fastapi"
+  ],
+  "mlops_basics": [
+   "mlops",
+   "docker"
+  ],
+  "programming_basics": [
+   "programming_basics",
+   "python"
+  ],
+  "git_cli": [
+   "git",
+   "command_line"
+  ],
+  "http_rest": [
+   "rest_api"
+  ],
+  "web_framework": [
+   "fastapi",
+   "python_web"
+  ],
+  "relational_db": [
+   "sql",
+   "databases"
+  ],
+  "orm_migrations": [
+   "orm"
+  ],
+  "auth_security": [
+   "auth_security"
+  ],
+  "testing": [
+   "testing"
+  ],
+  "caching_queues": [
+   "caching_queues"
+  ],
+  "docker_deploy": [
+   "docker"
+  ],
+  "system_design": [
+   "system_design"
+  ],
+  "spreadsheets": [
+   "spreadsheets"
+  ],
+  "sql_basics": [
+   "sql"
+  ],
+  "sql_analytics": [
+   "analytical_sql"
+  ],
+  "python_data": [
+   "python",
+   "pandas"
+  ],
+  "statistics": [
+   "statistics"
+  ],
+  "data_viz": [
+   "data_viz"
+  ],
+  "bi_dashboards": [
+   "bi_tools"
+  ],
+  "ab_testing": [
+   "ab_testing"
+  ],
+  "storytelling": [
+   "storytelling"
+  ],
+  "git_notebooks": [
+   "git",
+   "notebooks"
+  ],
+  "html_basics": [
+   "html"
+  ],
+  "css_basics": [
+   "css"
+  ],
+  "js_basics": [
+   "javascript"
+  ],
+  "js_functions": [
+   "javascript"
+  ],
+  "js_async": [
+   "async_js"
+  ],
+  "js_fetch": [
+   "fetch_api"
+  ],
+  "react_basics": [
+   "react"
+  ],
+  "react_hooks": [
+   "react_hooks"
+  ],
+  "react_data_fetching": [
+   "react",
+   "fetch_api"
+  ],
+  "node_basics": [
+   "node"
+  ],
+  "npm_modules": [
+   "npm"
+  ],
+  "express_routing": [
+   "express"
+  ],
+  "rest_api_design": [
+   "rest_api"
+  ],
+  "mongodb_basics": [
+   "mongodb"
+  ],
+  "mongoose_models": [
+   "mongoose"
+  ],
+  "mern_integration": [
+   "fullstack"
+  ]
+ }
+}

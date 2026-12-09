@@ -63,6 +63,13 @@ def _track_goal(goal: Goal) -> Goal:
     return goal
 
 
+def _evidence_out(e: dict | None) -> dict | None:
+    """Counts and up to 3 source urls; None when there is no evidence."""
+    if not e or not e.get("of"):
+        return None
+    return {"mentioned_in": int(e.get("mentioned_in", 0)), "of": int(e["of"]), "sources": list(e.get("sources", []))[:3]}
+
+
 def curriculum_out(db: Session, goal: Goal) -> dict:
     """The goal's active curriculum as a weekly roadmap (no answers, no internal evidence beyond counts). While a
     roadmap is still building, or its build failed: {goal, status, job} without nodes."""
@@ -77,7 +84,7 @@ def curriculum_out(db: Session, goal: Goal) -> dict:
         subs[s.node_id].append(s.title)
     out = [{"key": n.key, "title": n.title, "summary": n.summary, "est_hours": n.est_hours, "priority": n.priority,
             "kind": n.kind, "subtopics": subs[n.id], "prereqs": view.prereqs(n.key),
-            "week_start": n.week_start, "week_end": n.week_end} for n in nodes]
+            "week_start": n.week_start, "week_end": n.week_end, "evidence": _evidence_out(n.evidence)} for n in nodes]
     last = max((n["week_end"] or 0 for n in out), default=0)
     weeks = [{"week": w, "starts": [n["key"] for n in out if n["week_start"] == w],
               "continues": [n["key"] for n in out if n["week_start"] and n["week_start"] < w <= n["week_end"]]}
@@ -85,7 +92,9 @@ def curriculum_out(db: Session, goal: Goal) -> dict:
     return {"goal": goal_out(goal), "status": "ready", "role": cur.role, "version": cur.version, "source": cur.source,
             "rationale": cur.rationale, "warnings": list(cur.warnings or []),
             "fits": bool((goal.parsed or {}).get("fits", True)),
-            "total_hours": round(sum(n["est_hours"] for n in out), 1), "nodes": out, "weeks": weeks}
+            "total_hours": round(sum(n["est_hours"] for n in out), 1), "nodes": out, "weeks": weeks,
+            "sources": [{"url": x["url"], "title": x["title"]} for x in (cur.sources or [])],
+            "evidence_kind": cur.evidence_kind or "none"}
 
 
 def _queue_build(db: Session, goal: Goal, background: BackgroundTasks, deadline: str | None) -> Job:

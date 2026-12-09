@@ -61,6 +61,26 @@ export function sourceLabel(source) {
   return `Built by AI (${source.split("/")[0]})`;
 }
 
+/** "In 4 of 6 sources" for a topic with evidence (counted on the server from web or sample sources), else null. */
+export function evidenceLabel(node) {
+  const e = node?.evidence;
+  if (!e || !e.of) return null;
+  return `In ${e.mentioned_in} of ${e.of} ${e.of === 1 ? "source" : "sources"}`;
+}
+
+/** Heading for the sources list: real search results, saved samples (mock mode), or nothing. */
+export function sourcesLabel(curriculum) {
+  const n = curriculum?.sources?.length ?? 0;
+  if (!n || curriculum.evidence_kind === "none") return null;
+  if (curriculum.evidence_kind === "sample") return `Sample sources (${n}): examples bundled with the app, not live search`;
+  return `Based on ${n} job descriptions and roadmaps`;
+}
+
+/** Only http(s) links are rendered. */
+export function safeUrl(url) {
+  return /^https?:\/\//i.test(String(url ?? "")) ? url : null;
+}
+
 /** Header numbers: topics, core topics, hours and weeks. */
 export function roadmapSummary(curriculum) {
   const nodes = curriculum?.nodes ?? [];

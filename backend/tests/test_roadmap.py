@@ -138,7 +138,11 @@ def test_acceptance_ai_engineer_roadmap_and_honest_warning(api):
     again = client.get(f"/goals/{body['goal']['id']}/curriculum", headers=h).json()
     assert again["nodes"] == cur["nodes"] and again["version"] == 1
     job = client.get(f"/jobs/{body['job']['id']}", headers=h).json()
-    assert (job["status"], job["progress"]["done"], job["progress"]["of"]) == ("done", 4, 4)
+    assert (job["status"], job["progress"]["done"], job["progress"]["of"]) == ("done", 5, 5)
+    assert cur["evidence_kind"] == "sample" and len(cur["sources"]) == 6
+    topics = [n for n in cur["nodes"] if n["kind"] == "topic"]
+    assert all(n["evidence"]["of"] == 6 and n["evidence"]["mentioned_in"] >= 1 for n in topics)
+    assert all("content" not in x for x in cur["sources"])  # page text never leaves the server
 
 
 def test_roadmap_goal_errors_and_isolation(api):

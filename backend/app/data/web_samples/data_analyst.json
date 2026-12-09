@@ -1,0 +1,36 @@
+{
+ "_note": "Hand-written SAMPLE sources for mock mode and tests (no real postings). Shown to learners as 'Sample sources'. Live mode with SEARCH_API_KEY uses real search results instead.",
+ "role": "Data Analyst",
+ "sources": [
+  {
+   "url": "https://example.com/samples/data-analyst/1",
+   "title": "Sample job description: Data Analyst (retail)",
+   "content": "Daily work in SQL (PostgreSQL) and Excel: pivot tables, VLOOKUP/XLOOKUP. Build dashboards in Power BI or Tableau for store managers. Clean messy data (data cleaning, data preparation) and present insights to stakeholders. Statistics basics and A/B testing experience are a plus."
+  },
+  {
+   "url": "https://example.com/samples/data-analyst/2",
+   "title": "Sample job description: Product Data Analyst (SaaS)",
+   "content": "Strong SQL including window functions and CTEs for cohorts and funnels. Python with pandas in Jupyter notebooks. Experimentation: design and read A/B tests with hypothesis testing and confidence intervals. Data storytelling: clear reporting and recommendations. Git for version control of analysis code."
+  },
+  {
+   "url": "https://example.com/samples/data-analyst/3",
+   "title": "Sample roadmap: data analyst skills",
+   "content": "1. Excel and spreadsheets. 2. SQL: SELECT, joins, GROUP BY, then window functions. 3. Statistics: descriptive statistics, distributions, regression analysis. 4. Python and pandas. 5. Data visualization principles and a BI tool (Tableau, Power BI or Looker). 6. Storytelling with data. Build a portfolio of dashboards."
+  },
+  {
+   "url": "https://example.com/samples/data-analyst/4",
+   "title": "Sample job description: Junior Data Analyst (public sector)",
+   "content": "Required: Excel, SQL, data cleaning. Desirable: Power BI dashboards, statistics, reporting to non-technical teams. Training in Python is provided."
+  },
+  {
+   "url": "https://example.com/samples/data-analyst/5",
+   "title": "Sample job description: Marketing Analyst",
+   "content": "Analyse campaign data with SQL and Google Sheets, run controlled experiments (A/B testing), build Looker dashboards and charts, and present insights. Statistical analysis skills and Python (pandas, matplotlib) are a plus."
+  },
+  {
+   "url": "https://example.com/samples/data-analyst/6",
+   "title": "Sample curriculum: data analytics certificate",
+   "content": "Spreadsheets, SQL fundamentals, analytical SQL with common table expressions, Python for analysis with pandas and seaborn, statistics, data visualisation, business intelligence dashboards, data storytelling, capstone."
+  }
+ ]
+}
