@@ -1,0 +1,182 @@
+{
+  "role": "Data Analyst",
+  "rationale": "SQL and spreadsheets first, then statistics and dashboards, ending with a portfolio analysis.",
+  "nodes": [
+    {
+      "key": "spreadsheets",
+      "title": "Spreadsheets and data cleaning",
+      "summary": "Excel or Google Sheets fluency: the analyst's everyday tool.",
+      "prereqs": [],
+      "est_hours": 8,
+      "priority": "must_have",
+      "kind": "topic",
+      "subtopics": [
+        "Formulas and lookups",
+        "Pivot tables",
+        "Cleaning messy data"
+      ]
+    },
+    {
+      "key": "sql_basics",
+      "title": "SQL fundamentals",
+      "summary": "Query relational databases to answer business questions.",
+      "prereqs": [],
+      "est_hours": 10,
+      "priority": "must_have",
+      "kind": "topic",
+      "subtopics": [
+        "SELECT, WHERE, ORDER BY",
+        "Aggregates and GROUP BY",
+        "Joins"
+      ]
+    },
+    {
+      "key": "sql_analytics",
+      "title": "Analytical SQL: windows and CTEs",
+      "summary": "The SQL patterns analysts use for retention, funnels and trends.",
+      "prereqs": [
+        "sql_basics"
+      ],
+      "est_hours": 10,
+      "priority": "must_have",
+      "kind": "topic",
+      "subtopics": [
+        "Common table expressions",
+        "Window functions",
+        "Cohorts and funnels"
+      ]
+    },
+    {
+      "key": "python_data",
+      "title": "Python and pandas for analysis",
+      "summary": "Automate analysis that outgrows spreadsheets.",
+      "prereqs": [
+        "spreadsheets"
+      ],
+      "est_hours": 12,
+      "priority": "must_have",
+      "kind": "topic",
+      "subtopics": [
+        "Python basics",
+        "pandas DataFrames",
+        "Notebooks"
+      ]
+    },
+    {
+      "key": "statistics",
+      "title": "Descriptive and inferential statistics",
+      "summary": "Describe data honestly and know how sure you can be.",
+      "prereqs": [
+        "spreadsheets"
+      ],
+      "est_hours": 10,
+      "priority": "must_have",
+      "kind": "topic",
+      "subtopics": [
+        "Distributions and summaries",
+        "Sampling and confidence intervals",
+        "Correlation vs causation"
+      ]
+    },
+    {
+      "key": "data_viz",
+      "title": "Data visualisation principles",
+      "summary": "Charts that make the point clearly and truthfully.",
+      "prereqs": [
+        "spreadsheets"
+      ],
+      "est_hours": 6,
+      "priority": "must_have",
+      "kind": "topic",
+      "subtopics": [
+        "Choosing a chart",
+        "Colour and labelling",
+        "Avoiding misleading charts"
+      ]
+    },
+    {
+      "key": "bi_dashboards",
+      "title": "BI dashboards",
+      "summary": "Build dashboards in a BI tool such as Power BI, Tableau or Looker Studio.",
+      "prereqs": [
+        "data_viz",
+        "sql_analytics"
+      ],
+      "est_hours": 10,
+      "priority": "must_have",
+      "kind": "topic",
+      "subtopics": [
+        "Data models",
+        "Measures and filters",
+        "Publishing and sharing"
+      ]
+    },
+    {
+      "key": "ab_testing",
+      "title": "A/B testing and experiments",
+      "summary": "Design and read experiments without fooling yourself.",
+      "prereqs": [
+        "statistics"
+      ],
+      "est_hours": 6,
+      "priority": "nice_to_have",
+      "kind": "topic",
+      "subtopics": [
+        "Hypotheses and metrics",
+        "Sample size",
+        "Reading results"
+      ]
+    },
+    {
+      "key": "storytelling",
+      "title": "Data storytelling and reporting",
+      "summary": "Turn analysis into a decision someone can act on.",
+      "prereqs": [
+        "data_viz"
+      ],
+      "est_hours": 4,
+      "priority": "nice_to_have",
+      "kind": "topic",
+      "subtopics": [
+        "Know your audience",
+        "Structure of a report",
+        "Recommendations"
+      ]
+    },
+    {
+      "key": "git_notebooks",
+      "title": "Reproducible analysis with Git",
+      "summary": "Keep analyses reproducible and shareable.",
+      "prereqs": [
+        "python_data"
+      ],
+      "est_hours": 4,
+      "priority": "nice_to_have",
+      "kind": "topic",
+      "subtopics": [
+        "Version control basics",
+        "Clean notebooks",
+        "Sharing work"
+      ]
+    },
+    {
+      "key": "capstone_analysis",
+      "title": "Capstone: end-to-end business analysis",
+      "summary": "Answer a real business question from raw data to a dashboard and a short report.",
+      "prereqs": [
+        "sql_analytics",
+        "python_data",
+        "bi_dashboards",
+        "statistics"
+      ],
+      "est_hours": 12,
+      "priority": "must_have",
+      "kind": "project",
+      "subtopics": [
+        "Question and data",
+        "Analysis",
+        "Dashboard and write-up"
+      ]
+    }
+  ]
+}

@@ -8,6 +8,11 @@ certificate with a public verification page.
 Tracks cover web development on the MERN stack: Frontend, JavaScript, React, Node & Express, MongoDB & Mongoose, and
 MERN Full Stack.
 
+**Roadmap goals (new).** A learner can also describe a goal in their own words ("I want to be an AI Engineer in 3
+months"). The Curriculum Architect turns it into a weekly roadmap of topics sized to their weekly hours, and says
+honestly when the goal doesn't fit the time. For now a roadmap is a plan to read: lessons and tests on its topics
+arrive in a later milestone (FULL_SPEC M6), while the MERN tracks keep the full learn/test/branch/certificate flow.
+
 Grading, branching, merging, pacing and certificates are deterministic Python (`backend/app/engine/`). In live mode an LLM
 writes lesson text, **proposes** a personalised path order (from the learner's profile and diagnostic), **proposes** which
 prerequisites a refresher reviews, and writes question pools per concept and level. Python validates every proposal and
@@ -123,6 +128,21 @@ is not supported: delete it (by default `backend\adaptiveai.db`). Manual command
 Every goal stores its own concept graph (`curricula`, `nodes`, `node_edges`, `subtopics`); the engine reads it through
 `engine/graph_store.GraphView`. MERN goals get it from the `mern` role template (`app/role_templates.py`). Plan:
 `docs/FULL_SPEC.md`; decisions it does not cover: `docs/DECISIONS.md`.
+
+### Roadmap goals (Curriculum Architect)
+`POST /goals` takes either `cluster_id` (a MERN track, as before) or `goal_text` (+ `weekly_hours`, optional
+`deadline` and `profile`). `GET /goals/{id}/curriculum` returns the roadmap: role, source, warnings, topics with hours,
+priority (`must_have` = core, `nice_to_have` = optional), `kind` (`topic` | `project`), subtopics and weeks.
+- **Mock mode** (default): the goal text is matched to one of four role templates in `backend/app/data/role_templates/`
+  (AI Engineer, Data Analyst, Backend Developer, Full-stack Developer (MERN)). Any other role gets a clear message
+  listing these.
+- **Live mode**: the `goal_parse` and `skill_synthesis` router tasks propose the role and the topics (from model
+  knowledge; web research comes later). If the proposal is invalid or no provider answers, the template is used.
+- **Validation** (`engine/curriculum.py`, always): unique keys, known prerequisites, cycles repaired, at most
+  0.85 x weeks x hours of core topics (hours scaled down to 60%, then core topics made optional, then optional topics
+  left out), week-by-week schedule, a capstone project at the end, and an honest warning whenever something was cut.
+- Time frame: the deadline field wins; otherwise a duration in the text ("in 3 months" = 13 weeks); otherwise 12 weeks.
+- Live roadmap building is synchronous (up to ~75s) until the background job layer (M4).
 
 ## Demo script (acceptance A-E, mock mode)
 To keep your normal database untouched, use a separate demo database in **both** terminals before starting:

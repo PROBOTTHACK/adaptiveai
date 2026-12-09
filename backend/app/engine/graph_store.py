@@ -53,7 +53,8 @@ def store_plan(db: Session, goal_id: int, plan: dict, source: str) -> Curriculum
     version = (db.scalar(select(func.max(Curriculum.version)).where(Curriculum.goal_id == goal_id)) or 0) + 1
     db.execute(update(Curriculum).where(Curriculum.goal_id == goal_id).values(active=False))
     cur = Curriculum(goal_id=goal_id, version=version, role=plan.get("role", "")[:120],
-                     rationale=plan.get("rationale", "")[:2000], source=source[:60], active=True)
+                     rationale=plan.get("rationale", "")[:2000], source=source[:60], active=True,
+                     warnings=list(plan.get("warnings") or []))
     db.add(cur)
     db.flush()
     ids: dict[str, int] = {}
@@ -61,7 +62,8 @@ def store_plan(db: Session, goal_id: int, plan: dict, source: str) -> Curriculum
         node = Node(curriculum_id=cur.id, key=n["key"], title=n.get("title", n["key"])[:120],
                     summary=n.get("summary", "")[:300], est_hours=float(n.get("est_hours", 0)),
                     priority=n.get("priority", "must_have"), week_start=n.get("week_start"),
-                    week_end=n.get("week_end"), evidence=n.get("evidence") or {}, position=pos)
+                    week_end=n.get("week_end"), evidence=n.get("evidence") or {}, position=pos,
+                    kind=n.get("kind", "topic"))
         db.add(node)
         db.flush()
         ids[n["key"]] = node.id
@@ -123,8 +125,9 @@ def store_template(db: Session, goal: Goal) -> Curriculum:
 
 
 def view_for_goal(db: Session, goal: Goal | int) -> GraphView:
-    """The goal's graph. A goal without a curriculum (created before M1) gets the MERN template stored first."""
+    """The goal's graph. A track goal without a curriculum (created before M1) gets the MERN template stored first;
+    a roadmap goal always has one (LookupError otherwise)."""
     goal = db.get(Goal, goal) if isinstance(goal, int) else goal
-    if active_curriculum(db, goal.id) is None:
+    if active_curriculum(db, goal.id) is None and goal.kind != "roadmap":
         store_template(db, goal)
     return GraphView(db, goal.id)

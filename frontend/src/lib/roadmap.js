@@ -1,0 +1,65 @@
+// Roadmap view model (M3): weekly rows, chips and summary for GET /goals/{id}/curriculum. Pure functions, no imports.
+
+export const GOAL_TEXT_MIN = 3;
+export const GOAL_TEXT_MAX = 300;
+export const ROADMAP_SLOW_AFTER_MS = 4000;
+export const ROADMAP_TIMEOUT_MS = 110000; // the backend's goal_parse + skill_synthesis budgets are 15 + 60 s
+
+/** Trimmed goal text, or null when it can't be sent. */
+export function goalText(text) {
+  const t = String(text ?? "").trim();
+  return t.length >= GOAL_TEXT_MIN && t.length <= GOAL_TEXT_MAX ? t : null;
+}
+
+/** Body for POST /goals (free-text roadmap goal). An empty deadline is left out: the text or 12 weeks decide. */
+export function roadmapBody({ text, deadline, weekly, profile }) {
+  const body = { goal_text: goalText(text), weekly_hours: Number(weekly), profile };
+  if (deadline) body.deadline = deadline;
+  return body;
+}
+
+/** Hours a node spends in each week it spans (spread evenly). */
+export function hoursPerWeek(node) {
+  const span = node.week_end - node.week_start + 1;
+  return span > 0 ? node.est_hours / span : 0;
+}
+
+/** One row per week: nodes starting that week, nodes continuing from earlier, and the week's planned hours. */
+export function weekRows(curriculum) {
+  const byKey = Object.fromEntries((curriculum?.nodes ?? []).map((n) => [n.key, n]));
+  return (curriculum?.weeks ?? []).map((w) => {
+    const starts = w.starts.map((k) => byKey[k]).filter(Boolean);
+    const continues = w.continues.map((k) => byKey[k]).filter(Boolean);
+    const hours = [...starts, ...continues].reduce((sum, n) => sum + hoursPerWeek(n), 0);
+    return { week: w.week, starts, continues, hours: Math.round(hours * 10) / 10 };
+  });
+}
+
+/** Chips for a node card: kind and priority. */
+export function nodeChips(node) {
+  const chips = [];
+  if (node.kind === "project") chips.push({ label: "Project", tone: "accent" });
+  chips.push(node.priority === "must_have" ? { label: "Core", tone: "mastery" } : { label: "Optional", tone: "outline" });
+  return chips;
+}
+
+/** "Weeks 4–6" / "Week 3". */
+export function weekSpan(node) {
+  if (!node.week_start) return "";
+  return node.week_end > node.week_start ? `Weeks ${node.week_start}–${node.week_end}` : `Week ${node.week_start}`;
+}
+
+/** Where the roadmap came from, for the header chip. */
+export function sourceLabel(source) {
+  if (!source) return "Roadmap";
+  if (source.startsWith("template:")) return "Standard roadmap";
+  return `Built by AI (${source.split("/")[0]})`;
+}
+
+/** Header numbers: topics, core topics, hours and weeks. */
+export function roadmapSummary(curriculum) {
+  const nodes = curriculum?.nodes ?? [];
+  const core = nodes.filter((n) => n.priority === "must_have").length;
+  const hours = Math.round(nodes.reduce((s, n) => s + n.est_hours, 0));
+  return { topics: nodes.length, core, hours, weeks: (curriculum?.weeks ?? []).length };
+}

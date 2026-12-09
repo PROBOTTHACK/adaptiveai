@@ -1,0 +1,26 @@
+[
+  {
+    "why": "not JSON",
+    "output": "The learner wants to be an AI engineer."
+  },
+  {
+    "why": "role missing",
+    "output": "{\"domain\": \"ai\", \"horizon_weeks\": 12}"
+  },
+  {
+    "why": "horizon zero",
+    "output": "{\"role\": \"AI Engineer\", \"horizon_weeks\": 0}"
+  },
+  {
+    "why": "horizon of ten years",
+    "output": "{\"role\": \"AI Engineer\", \"horizon_weeks\": 520}"
+  },
+  {
+    "why": "horizon as text",
+    "output": "{\"role\": \"AI Engineer\", \"horizon_weeks\": \"three months\"}"
+  },
+  {
+    "why": "one-letter role",
+    "output": "{\"role\": \"A\"}"
+  }
+]

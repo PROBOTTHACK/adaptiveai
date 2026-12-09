@@ -54,12 +54,18 @@ Windows without Make: `.venv\Scripts\python scripts\test_all.py` (see README for
 - Full (`docs/FULL_SPEC.md`, one milestone per session, decisions in `docs/DECISIONS.md`):
   - [x] M1 (merged, PR #4): per-goal graph tables + `GraphView` (`engine/graph_store.py`),
     `mern` role template (`role_templates.py`), Alembic `0001` Lite baseline + `0002` graph; API migrates on start.
-  - [x] M2 (branch `feature/full-m2-llm-router`, not committed): `app/llm/` package (`complete_json` low-level,
+  - [x] M2 (merged, PR #5): `app/llm/` package (`complete_json` low-level,
     `router.generate(task, messages, schema) -> AgentResult` in `app/agents/`), task profiles `backend/llm_tasks.yaml`,
     `agent_runs` (Alembic `0003`, rows via `router.log_to(db)`), fixtures `tests/fixtures/llm/<task>.json` + `bad/`.
     `migrate()` stamps unversioned DBs by the tables present (`db.REVISION_TABLES`: register each new revision).
     Automated: 171 backend + 87 frontend tests, data check, build green; dev DB copy upgraded to `0003`.
-    Live smoke test is opt-in (`pytest -m live`), not run by Claude. Next: M3 (Curriculum Architect).
+    Live smoke test is opt-in (`pytest -m live`), not run by Claude.
+  - [x] M3 (branch `feature/full-m3-curriculum`, not committed): free-text roadmap goals (`goals.kind` track|roadmap,
+    Alembic `0004`), `engine/curriculum.py` (`validate_curriculum`, heuristic goal parse), `agents/curriculum.py`
+    (router tasks `goal_parse`, `skill_synthesis`), 4 role templates `data/role_templates/*.json`,
+    `GET /goals/{id}/curriculum`, frontend `views/Roadmap.jsx` + "Describe your goal" tab, `lib/roadmap.js`.
+    Roadmap goals are read-only until M6 (409 on diagnostic/path). Automated: 287 backend + 92 frontend tests, data
+    check (incl. templates), build green. Not browser-verified; no live call. Next: M4 (job layer + progress UI).
 - Gotchas: `make` not installed on Windows -> `.venv\Scripts\python scripts\test_all.py`. Only the newest attempt
   is submittable (409 otherwise). SPEC §7 notes: 100-350-word summary tolerance, only LLM lessons cached, live calls are synchronous
   (90s budget). `.env` lives at the repo root, values unquoted, read at API start. `DATABASE_URL` is relative to the API's cwd

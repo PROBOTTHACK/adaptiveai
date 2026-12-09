@@ -1,0 +1,294 @@
+{
+  "name": "fullstack_mern",
+  "role": "Full-stack Developer (MERN)",
+  "default_weeks": 12,
+  "job_ready": true,
+  "aliases": [
+    "full-stack",
+    "full stack",
+    "fullstack",
+    "mern",
+    "web developer",
+    "frontend developer",
+    "front-end developer",
+    "react developer",
+    "javascript developer",
+    "node developer",
+    "software engineer"
+  ],
+  "nodes": [
+    {
+      "key": "html_basics",
+      "title": "HTML Basics",
+      "summary": "HTML Basics for building MERN web apps.",
+      "prereqs": [],
+      "est_hours": 4,
+      "priority": "must_have",
+      "kind": "topic",
+      "subtopics": [
+        "Document structure",
+        "Semantic elements",
+        "Forms"
+      ]
+    },
+    {
+      "key": "css_basics",
+      "title": "CSS Basics",
+      "summary": "CSS Basics for building MERN web apps.",
+      "prereqs": [
+        "html_basics"
+      ],
+      "est_hours": 6,
+      "priority": "nice_to_have",
+      "kind": "topic",
+      "subtopics": [
+        "Selectors and the cascade",
+        "Box model",
+        "Flexbox and grid"
+      ]
+    },
+    {
+      "key": "js_basics",
+      "title": "JavaScript Basics",
+      "summary": "JavaScript Basics for building MERN web apps.",
+      "prereqs": [],
+      "est_hours": 8,
+      "priority": "must_have",
+      "kind": "topic",
+      "subtopics": [
+        "Values and types",
+        "Control flow",
+        "Arrays and objects"
+      ]
+    },
+    {
+      "key": "js_functions",
+      "title": "Functions, Scope & Closures",
+      "summary": "Functions, Scope & Closures for building MERN web apps.",
+      "prereqs": [
+        "js_basics"
+      ],
+      "est_hours": 6,
+      "priority": "must_have",
+      "kind": "topic",
+      "subtopics": [
+        "Function forms",
+        "Scope",
+        "Closures"
+      ]
+    },
+    {
+      "key": "js_async",
+      "title": "Promises & async/await",
+      "summary": "Promises & async/await for building MERN web apps.",
+      "prereqs": [
+        "js_functions"
+      ],
+      "est_hours": 6,
+      "priority": "must_have",
+      "kind": "topic",
+      "subtopics": [
+        "The event loop",
+        "Promises",
+        "async/await"
+      ]
+    },
+    {
+      "key": "js_fetch",
+      "title": "Fetch API",
+      "summary": "Fetch API for building MERN web apps.",
+      "prereqs": [
+        "js_async"
+      ],
+      "est_hours": 3,
+      "priority": "must_have",
+      "kind": "topic",
+      "subtopics": [
+        "Requests",
+        "Handling errors",
+        "JSON bodies"
+      ]
+    },
+    {
+      "key": "react_basics",
+      "title": "React Components & Props",
+      "summary": "React Components & Props for building MERN web apps.",
+      "prereqs": [
+        "js_functions",
+        "html_basics"
+      ],
+      "est_hours": 8,
+      "priority": "must_have",
+      "kind": "topic",
+      "subtopics": [
+        "JSX",
+        "Components",
+        "Props"
+      ]
+    },
+    {
+      "key": "react_hooks",
+      "title": "State & Effects (Hooks)",
+      "summary": "State & Effects (Hooks) for building MERN web apps.",
+      "prereqs": [
+        "react_basics"
+      ],
+      "est_hours": 8,
+      "priority": "must_have",
+      "kind": "topic",
+      "subtopics": [
+        "useState",
+        "useEffect",
+        "Lifting state"
+      ]
+    },
+    {
+      "key": "react_data_fetching",
+      "title": "Data Fetching in React",
+      "summary": "Data Fetching in React for building MERN web apps.",
+      "prereqs": [
+        "react_hooks",
+        "js_fetch"
+      ],
+      "est_hours": 5,
+      "priority": "must_have",
+      "kind": "topic",
+      "subtopics": [
+        "Loading states",
+        "Errors",
+        "Effects and cleanup"
+      ]
+    },
+    {
+      "key": "node_basics",
+      "title": "Node.js Fundamentals",
+      "summary": "Node.js Fundamentals for building MERN web apps.",
+      "prereqs": [
+        "js_async"
+      ],
+      "est_hours": 6,
+      "priority": "must_have",
+      "kind": "topic",
+      "subtopics": [
+        "The runtime",
+        "Modules",
+        "File system and streams"
+      ]
+    },
+    {
+      "key": "npm_modules",
+      "title": "npm & Modules",
+      "summary": "npm & Modules for building MERN web apps.",
+      "prereqs": [
+        "node_basics"
+      ],
+      "est_hours": 3,
+      "priority": "nice_to_have",
+      "kind": "topic",
+      "subtopics": [
+        "package.json",
+        "Dependencies",
+        "Scripts"
+      ]
+    },
+    {
+      "key": "express_routing",
+      "title": "Express Routing & Middleware",
+      "summary": "Express Routing & Middleware for building MERN web apps.",
+      "prereqs": [
+        "npm_modules"
+      ],
+      "est_hours": 6,
+      "priority": "must_have",
+      "kind": "topic",
+      "subtopics": [
+        "Routes",
+        "Middleware",
+        "Error handling"
+      ]
+    },
+    {
+      "key": "rest_api_design",
+      "title": "REST API Design",
+      "summary": "REST API Design for building MERN web apps.",
+      "prereqs": [
+        "express_routing"
+      ],
+      "est_hours": 5,
+      "priority": "must_have",
+      "kind": "topic",
+      "subtopics": [
+        "Resources",
+        "Status codes",
+        "Validation"
+      ]
+    },
+    {
+      "key": "mongodb_basics",
+      "title": "MongoDB Basics",
+      "summary": "MongoDB Basics for building MERN web apps.",
+      "prereqs": [
+        "js_basics"
+      ],
+      "est_hours": 5,
+      "priority": "must_have",
+      "kind": "topic",
+      "subtopics": [
+        "Documents and collections",
+        "CRUD",
+        "Queries"
+      ]
+    },
+    {
+      "key": "mongoose_models",
+      "title": "Mongoose Models",
+      "summary": "Mongoose Models for building MERN web apps.",
+      "prereqs": [
+        "mongodb_basics",
+        "node_basics"
+      ],
+      "est_hours": 5,
+      "priority": "must_have",
+      "kind": "topic",
+      "subtopics": [
+        "Schemas",
+        "Validation",
+        "Relations"
+      ]
+    },
+    {
+      "key": "mern_integration",
+      "title": "MERN Integration",
+      "summary": "MERN Integration for building MERN web apps.",
+      "prereqs": [
+        "react_data_fetching",
+        "rest_api_design",
+        "mongoose_models"
+      ],
+      "est_hours": 8,
+      "priority": "must_have",
+      "kind": "topic",
+      "subtopics": [
+        "Connecting front and back",
+        "CORS and env config",
+        "Deploying"
+      ]
+    },
+    {
+      "key": "capstone_mern",
+      "title": "Capstone: a full-stack MERN app",
+      "summary": "Build and deploy a complete MERN application: your portfolio piece.",
+      "prereqs": [
+        "mern_integration"
+      ],
+      "est_hours": 12,
+      "priority": "must_have",
+      "kind": "project",
+      "subtopics": [
+        "Plan the features",
+        "Build front and back end",
+        "Deploy and present"
+      ]
+    }
+  ]
+}
