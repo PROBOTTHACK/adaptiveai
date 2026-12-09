@@ -14,7 +14,7 @@ sys.path.insert(0, str(BACKEND))
 
 from sqlalchemy import select  # noqa: E402
 
-from app.db import SessionLocal, init_db  # noqa: E402
+from app.db import SessionLocal, migrate  # noqa: E402
 from app.engine.path_builder import create_goal, submit_diagnostic  # noqa: E402
 from app.models import Goal, User  # noqa: E402
 
@@ -23,7 +23,7 @@ KNOWN = {"js_basics", "js_functions", "js_async", "js_fetch", "html_basics"}
 
 
 def main() -> None:
-    init_db()
+    migrate()
     with SessionLocal() as db:
         user = db.scalar(select(User).where(User.name == NAME))
         if user is None:

@@ -7,6 +7,7 @@ from app import llm, planner, questions
 from app.db import get_db
 from app.engine import graph
 from app.engine.branching import submit_attempt
+from app.engine.graph_store import view_for_goal
 from app.engine.pacing import goal_pacing
 from app.engine.path_builder import create_goal, submit_diagnostic
 from app.engine.test_builder import start_attempt, strip_answers
@@ -66,12 +67,12 @@ def _item_out(db: Session, item: PathItem) -> dict:
 def _path_out(db: Session, goal: Goal) -> dict:
     main = db.scalars(select(PathItem).where(PathItem.goal_id == goal.id, PathItem.kind == "main")
                       .order_by(PathItem.position))
-    gaps = []
+    gaps, view = [], view_for_goal(db, goal)
     for b in db.scalars(select(Branch).where(Branch.goal_id == goal.id, Branch.status == "active")):
         parent = db.get(PathItem, b.parent_item_id)
         concepts = db.scalars(select(PathItem.concept_id).where(PathItem.branch_id == b.id))
         gaps.append({"branch_id": b.id, "parent_item_id": parent.id, "parent_title": parent.title,
-                     "gap_concepts": [graph.concept_name(c) for c in concepts]})
+                     "gap_concepts": [view.concept_name(c) for c in concepts]})
     certs = db.scalars(select(Certificate).where(Certificate.user_id == goal.user_id))
     mastery = db.scalars(select(Mastery).where(Mastery.goal_id == goal.id))
     return {"goal": goal_out(goal), "pacing": goal_pacing(db, goal), "items": [_item_out(db, i) for i in main],
@@ -141,7 +142,7 @@ def module(item_id: int, background: BackgroundTasks, user: User = Depends(curre
     # Prepare this concept's question pool while the learner reads (live only; never delays this response).
     background.add_task(questions.warm_pool_task, db.get_bind(), item.concept_id,
                         questions.level_of(db.get(Goal, item.goal_id).profile))
-    name = graph.concept_name(item.concept_id)
+    name = view_for_goal(db, item.goal_id).concept_name(item.concept_id)
     return {"item": _item_out(db, item), "lesson": lesson, "served_by": served_by,
             "video_url": "https://www.youtube.com/results?search_query=" + name.replace(" ", "+") + "+tutorial"}
 
@@ -171,7 +172,8 @@ def test_submit(item_id: int, body: SubmitIn, user: User = Depends(current_user)
         raise HTTPException(409, str(e))
     db.commit()
     result["new_certificates"] = [cert_out(c) for c in result["new_certificates"]]
-    result["concept_names"] = {c: graph.concept_name(c) for c in result["concept_scores"]}
+    view = view_for_goal(db, item.goal_id)
+    result["concept_names"] = {c: view.concept_name(c) for c in result["concept_scores"]}
     return result
 
 

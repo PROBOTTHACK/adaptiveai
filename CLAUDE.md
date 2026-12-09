@@ -9,11 +9,11 @@ Full spec: `docs/SPEC.md` (read once per session, only the parts you need). Mile
 
 ## Scope (do not exceed; if something seems to need more, ask)
 IN: name-only login, goal+deadline, diagnostic, path, modules, tests, branch/merge, pacing, certificate (PDF + verify), simple UI.
-OUT: JWT/passwords, Alembic, Docker, Postgres, Redis, vector DB, rate-limit engine, provider key rotation, YouTube API,
+OUT: JWT/passwords, Docker, Postgres, Redis, vector DB, rate-limit engine, provider key rotation, YouTube API,
 clarifying questions, gamification, proctoring, more subjects.
 
 ## Stack
-FastAPI + SQLAlchemy (SQLite, `create_all`) in `backend/`; React + Vite + Tailwind in `frontend/`; reportlab for PDF; httpx for LLM.
+FastAPI + SQLAlchemy (SQLite; Alembic migrations in `backend/migrations/`, tests use `create_all`) in `backend/`; React + Vite + Tailwind in `frontend/`; reportlab for PDF; httpx for LLM.
 
 ## Rules
 1. Grading and state transitions (pass/fail/branch/merge) are plain deterministic Python in `backend/app/engine/`; the
@@ -51,6 +51,10 @@ Windows without Make: `.venv\Scripts\python scripts\test_all.py` (see README for
 - [ ] L5 (branch `feature/l5-personalized-learning`, not committed yet): MERN catalog (16 concepts, 6 clusters), LLM path +
   refresher proposals, question pools, profile on goals. Automated: 96 backend + 60 frontend tests, build, data check green.
   Not browser-verified; no live call made. Old SQLite DBs must be recreated (new columns).
+- Full (`docs/FULL_SPEC.md`, one milestone per session, decisions in `docs/DECISIONS.md`):
+  - [x] M1 (branch `feature/full-m1-graph-db`, not committed): per-goal graph tables + `GraphView` (`engine/graph_store.py`),
+    `mern` role template (`role_templates.py`), Alembic `0001` Lite baseline + `0002` graph; API migrates on start.
+    Automated: 124 backend + 87 frontend tests, data check, build green. Next: M2 (LLM router + `agent_runs`).
 - Gotchas: `make` not installed on Windows -> `.venv\Scripts\python scripts\test_all.py`. Only the newest attempt
   is submittable (409 otherwise). SPEC §7 notes: 100-350-word summary tolerance, only LLM lessons cached, live calls are synchronous
   (90s budget). `.env` lives at the repo root, values unquoted, read at API start. `DATABASE_URL` is relative to the API's cwd

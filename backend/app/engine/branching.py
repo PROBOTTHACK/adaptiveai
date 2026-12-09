@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import config
-from app.engine import graph
+from app.engine.graph_store import view_for_goal
 from app.engine.grader import GradeResult, grade
 from app.models import Branch, Certificate, Goal, Mastery, PathItem, TestAttempt
 
@@ -34,7 +34,7 @@ def has_passed_item(db: Session, goal_id: int, concept_id: str) -> bool:
 
 def find_gaps(db: Session, item: PathItem, concept_scores: dict[str, float]) -> list[str]:
     """Prereqs of the item scoring < 0.5 that have no passed PathItem in this goal (prereq order)."""
-    return [p for p in graph.prereqs(item.concept_id)
+    return [p for p in view_for_goal(db, item.goal_id).prereqs(item.concept_id)
             if p in concept_scores and concept_scores[p] < config.MIN_CONCEPT_SCORE
             and not has_passed_item(db, item.goal_id, p)]
 
@@ -47,7 +47,8 @@ def review_concepts(db: Session, item: PathItem, concept_scores: dict[str, float
     gaps = find_gaps(db, item, concept_scores)
     if reviewer is None:
         return gaps
-    candidates = [c for c in graph.topo_order(graph.ancestors(item.concept_id))
+    view = view_for_goal(db, item.goal_id)
+    candidates = [c for c in view.topo_order(view.ancestors(item.concept_id))
                   if not has_passed_item(db, item.goal_id, c)]
     if not candidates:
         return gaps
@@ -62,8 +63,9 @@ def create_branch(db: Session, item: PathItem, gaps: list[str]) -> Branch:
     branch = Branch(goal_id=item.goal_id, parent_item_id=item.id, depth=item.depth + 1, status="active")
     db.add(branch)
     db.flush()
+    view = view_for_goal(db, item.goal_id)
     for i, cid in enumerate(gaps[: config.MAX_BRANCH_ITEMS]):
-        db.add(PathItem(goal_id=item.goal_id, concept_id=cid, title=f"Review: {graph.concept_name(cid)}",
+        db.add(PathItem(goal_id=item.goal_id, concept_id=cid, title=f"Review: {view.concept_name(cid)}",
                         position=i, kind="branch", status="available" if i == 0 else "locked",
                         branch_id=branch.id, depth=branch.depth))
         _mastery(db, item.goal_id, cid).mastered = False
@@ -88,8 +90,9 @@ def issue_certificates(db: Session, goal: Goal) -> list[Certificate]:
     mastered = set(db.scalars(select(Mastery.concept_id).where(Mastery.goal_id == goal.id, Mastery.mastered)))
     have = set(db.scalars(select(Certificate.cluster_id).where(Certificate.user_id == goal.user_id)))
     new = []
+    core = view_for_goal(db, goal).core_concepts()  # the cluster's concepts = the goal's must_have nodes
     for cl in sorted({goal.cluster_id} - have):
-        if all(c in mastered for c in graph.cluster_concepts(cl)):
+        if all(c in mastered for c in core):
             cert = Certificate(user_id=goal.user_id, goal_id=goal.id, cluster_id=cl, public_id=uuid.uuid4().hex[:16])
             db.add(cert)
             new.append(cert)

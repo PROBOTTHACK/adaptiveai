@@ -93,10 +93,18 @@ Personalisation in live mode (all optional, all with a fallback):
 Sent to providers: concept names, scores, the text of wrongly answered questions, and the optional profile (level,
 background, what you want to build). Never your name or user id.
 
-### Upgrading a database from before L5
-L5 added columns (`goals.profile`, `plan_source`, `plan_rationale`) and a `question_pools` table. There are no migrations
-(`create_all` only adds missing tables), so delete the old SQLite file (by default `backend\adaptiveai.db`) or point
-`DATABASE_URL` at a new one, then run `scripts/seed_demo.py` again if you want the demo user.
+### Database migrations
+The schema is managed by Alembic (`backend/migrations/`). The API upgrades the database to the newest revision when it
+starts, and so does `scripts/seed_demo.py`. A database from L5 (built before migrations existed) is upgraded in place: its
+data is kept, and each existing goal gets its concept graph from the MERN template on first use. A database from before L5
+is not supported: delete it (by default `backend\adaptiveai.db`). Manual commands, from `backend/`:
+```powershell
+..\.venv\Scripts\python -m alembic upgrade head        # uses DATABASE_URL from .env
+..\.venv\Scripts\python -m alembic current
+```
+Every goal stores its own concept graph (`curricula`, `nodes`, `node_edges`, `subtopics`); the engine reads it through
+`engine/graph_store.GraphView`. MERN goals get it from the `mern` role template (`app/role_templates.py`). Plan:
+`docs/FULL_SPEC.md`; decisions it does not cover: `docs/DECISIONS.md`.
 
 ## Demo script (acceptance A-E, mock mode)
 To keep your normal database untouched, use a separate demo database in **both** terminals before starting:
