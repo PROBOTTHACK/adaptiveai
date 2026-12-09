@@ -1,13 +1,12 @@
 // Goals: goal cards (tracks with progress and a mini map; roadmaps), and the new-goal form: a free-text goal that
 // builds a roadmap (M3) or a MERN track (deadline, weekly hours, optional profile).
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api } from "../api.js";
 import { buildModel, targetConcepts } from "../lib/graph.js";
 import { daysLabel, daysUntil, fmtDate, hours, plural } from "../lib/format.js";
 import { useDocumentTitle, useLoad } from "../lib/hooks.js";
-import { loadWithDeadline } from "../lib/lesson.js";
 import { LEVELS, PROFILE_MAX, goalProfile } from "../lib/plan.js";
-import { GOAL_TEXT_MAX, ROADMAP_SLOW_AFTER_MS, ROADMAP_TIMEOUT_MS, goalText, roadmapBody } from "../lib/roadmap.js";
+import { GOAL_TEXT_MAX, buildChip, goalText, roadmapBody } from "../lib/roadmap.js";
 import { HOURS_PER_ITEM } from "../lib/rules.js";
 import { progress } from "../lib/stats.js";
 import * as I from "../ui/icons.jsx";
@@ -186,7 +185,7 @@ function ProfileFields({ profile, onChange }) {
   );
 }
 
-/** Free-text goal -> server-built roadmap (M3). Live mode can take up to a minute, so say so and allow a long wait. */
+/** Free-text goal -> roadmap. The server queues the build and answers at once; the roadmap page shows its progress. */
 function RoadmapForm({ onCreated }) {
   const [text, setText] = useState("");
   const [deadline, setDeadline] = useState("");
@@ -194,27 +193,16 @@ function RoadmapForm({ onCreated }) {
   const [profile, setProfile] = useState(EMPTY_PROFILE);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [slow, setSlow] = useState(false);
-  const pending = useRef(null);
-  useEffect(() => () => pending.current?.cancel(), []);
   const valid = goalText(text) && Number(weekly) > 0 && Number(weekly) <= 80;
   const today = new Date().toISOString().slice(0, 10);
 
   async function create(e) {
     e.preventDefault();
     setBusy(true);
-    setSlow(false);
     setError(null);
-    const body = roadmapBody({ text, deadline, weekly, profile: goalProfile(profile) });
-    pending.current = loadWithDeadline((signal) => api.createRoadmapGoal(body, { signal }), {
-      slowAfterMs: ROADMAP_SLOW_AFTER_MS,
-      timeoutMs: ROADMAP_TIMEOUT_MS,
-      onSlow: () => setSlow(true),
-    });
     try {
-      onCreated(await pending.current.promise);
+      onCreated(await api.createRoadmapGoal(roadmapBody({ text, deadline, weekly, profile: goalProfile(profile) })));
     } catch (err) {
-      if (err.name === "AbortError") return;
       setError(err);
       setBusy(false);
     }
@@ -251,9 +239,8 @@ function RoadmapForm({ onCreated }) {
       <InlineError error={error} />
       <div className="flex flex-wrap items-center gap-4">
         <Button type="submit" arrow loading={busy} disabled={!valid}>
-          {busy ? "Building your roadmap…" : "Build my roadmap"}
+          {busy ? "Starting…" : "Build my roadmap"}
         </Button>
-        {busy && slow && <p className="m-0 text-sm text-ink-faint">Still working: an AI-built roadmap can take up to a minute.</p>}
       </div>
     </form>
   );
@@ -300,8 +287,8 @@ function RoadmapGoalCard({ goal, onOpen }) {
       </div>
       {goal.goal_text && <p className="m-0 text-sm text-ink-soft">“{goal.goal_text}”</p>}
       <div className="flex w-full flex-wrap items-center gap-2">
-        <Chip tone="accent" icon={I.MapNodes}>
-          Roadmap
+        <Chip tone={buildChip(goal.curriculum_status).tone} icon={goal.curriculum_status === "failed" ? I.Alert : I.MapNodes}>
+          {buildChip(goal.curriculum_status).label}
         </Chip>
         <I.ArrowRight className="ml-auto size-[18px] text-ink-faint" />
       </div>

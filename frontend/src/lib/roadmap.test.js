@@ -1,7 +1,7 @@
 // Roadmap view model (M3).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { goalText, hoursPerWeek, nodeChips, roadmapBody, roadmapSummary, sourceLabel, weekRows, weekSpan } from "./roadmap.js";
+import { buildChip, goalText, hoursPerWeek, nodeChips, roadmapBody, roadmapSummary, sourceLabel, weekRows, weekSpan } from "./roadmap.js";
 
 const node = (key, est_hours, week_start, week_end, extra = {}) => ({ key, title: key, est_hours, week_start, week_end,
   priority: "must_have", kind: "topic", ...extra });
@@ -42,6 +42,12 @@ test("chips, spans and labels", () => {
   assert.equal(weekSpan({ week_start: null }), "");
   assert.equal(sourceLabel("template:mern"), "Standard roadmap");
   assert.equal(sourceLabel("gemini"), "Built by AI (gemini)");
+});
+
+test("buildChip follows the build status", () => {
+  assert.equal(buildChip("building").label, "Building…");
+  assert.equal(buildChip("failed").label, "Build failed");
+  assert.equal(buildChip("ready").label, "Roadmap");
 });
 
 test("roadmapSummary counts topics, core topics, hours and weeks", () => {

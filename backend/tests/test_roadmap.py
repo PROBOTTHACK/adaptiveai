@@ -120,7 +120,10 @@ def test_acceptance_ai_engineer_roadmap_and_honest_warning(api):
     client, _ = api
     h = login(client)
     body = roadmap(client, h).json()
-    goal, cur = body["goal"], body["curriculum"]
+    assert body["job"]["type"] == "build_curriculum" and body["goal"]["curriculum_status"] == "building"
+    cur = client.get(f"/goals/{body['goal']['id']}/curriculum", headers=h).json()  # the job ran after the response
+    goal = cur["goal"]
+    assert cur["status"] == "ready" and goal["curriculum_status"] == "ready"
     assert (goal["kind"], goal["cluster_name"], goal["horizon_weeks"], goal["cluster_id"]) == \
         ("roadmap", "AI Engineer", 13, "ai_engineer")
     assert goal["deadline"] == (date.today() + timedelta(weeks=13)).isoformat()
@@ -129,10 +132,13 @@ def test_acceptance_ai_engineer_roadmap_and_honest_warning(api):
     assert {k for w in cur["weeks"] for k in w["starts"]} == {n["key"] for n in cur["nodes"]}
     assert "correct_index" not in json.dumps(body)
 
-    slow = roadmap(client, h, weekly_hours=5).json()["curriculum"]
+    slow_id = roadmap(client, h, weekly_hours=5).json()["goal"]["id"]
+    slow = client.get(f"/goals/{slow_id}/curriculum", headers=h).json()
     assert not slow["fits"] and "isn't realistic" in slow["warnings"][0]
     again = client.get(f"/goals/{body['goal']['id']}/curriculum", headers=h).json()
     assert again["nodes"] == cur["nodes"] and again["version"] == 1
+    job = client.get(f"/jobs/{body['job']['id']}", headers=h).json()
+    assert (job["status"], job["progress"]["done"], job["progress"]["of"]) == ("done", 4, 4)
 
 
 def test_roadmap_goal_errors_and_isolation(api):
@@ -170,8 +176,9 @@ def test_live_roadmap_logs_agent_runs_and_sends_no_name(api, monkeypatch):
     fake_llm(monkeypatch, parse={"role": "Pastry Chef", "horizon_weeks": None}, sent=sent)
     h = login(client, "Zelda Quintana-Unique")
     body = roadmap(client, h, text="become a pastry chef").json()
-    assert body["curriculum"]["source"] == "gemini" and body["goal"]["cluster_id"] == "custom"
-    assert body["goal"]["cluster_name"] == "Pastry Chef"
+    cur = client.get(f"/goals/{body['goal']['id']}/curriculum", headers=h).json()
+    assert cur["source"] == "gemini" and cur["goal"]["cluster_id"] == "custom"
+    assert cur["goal"]["cluster_name"] == "Pastry Chef"
     with make() as s:
         runs = list(s.scalars(select(AgentRun).order_by(AgentRun.id)))
     assert [(r.task, r.agent, r.goal_id, r.ok) for r in runs] == [

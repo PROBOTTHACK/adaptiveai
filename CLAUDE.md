@@ -60,12 +60,16 @@ Windows without Make: `.venv\Scripts\python scripts\test_all.py` (see README for
     `migrate()` stamps unversioned DBs by the tables present (`db.REVISION_TABLES`: register each new revision).
     Automated: 171 backend + 87 frontend tests, data check, build green; dev DB copy upgraded to `0003`.
     Live smoke test is opt-in (`pytest -m live`), not run by Claude.
-  - [x] M3 (branch `feature/full-m3-curriculum`, not committed): free-text roadmap goals (`goals.kind` track|roadmap,
+  - [x] M3 (branch `feature/full-m3-curriculum`): free-text roadmap goals (`goals.kind` track|roadmap,
     Alembic `0004`), `engine/curriculum.py` (`validate_curriculum`, heuristic goal parse), `agents/curriculum.py`
     (router tasks `goal_parse`, `skill_synthesis`), 4 role templates `data/role_templates/*.json`,
     `GET /goals/{id}/curriculum`, frontend `views/Roadmap.jsx` + "Describe your goal" tab, `lib/roadmap.js`.
     Roadmap goals are read-only until M6 (409 on diagnostic/path). Automated: 287 backend + 92 frontend tests, data
-    check (incl. templates), build green. Not browser-verified; no live call. Next: M4 (job layer + progress UI).
+    check (incl. templates), build green. Not browser-verified; no live call. Committed 224f90f, PR pending.
+  - [ ] M4 (branch `feature/full-m4-jobs`, from M3, not committed): `jobs` table (Alembic `0005`), `app/jobs.py`,
+    `agents/orchestrator.py` (`run_job`, `build_curriculum`), roadmap builds in the background (`POST /goals` -> `{goal, job}`,
+    `GET /jobs/{id}`, `POST /goals/{id}/curriculum/rebuild`), restart recovery, `GOAL_DAILY_LLM_CALLS` ceiling in
+    the router, frontend build screen (`lib/jobs.js` polling). Not browser-verified; no live call. Next: M5.
 - Gotchas: `make` not installed on Windows -> `.venv\Scripts\python scripts\test_all.py`. Only the newest attempt
   is submittable (409 otherwise). SPEC §7 notes: 100-350-word summary tolerance, only LLM lessons cached, live calls are synchronous
   (90s budget). `.env` lives at the repo root, values unquoted, read at API start. `DATABASE_URL` is relative to the API's cwd

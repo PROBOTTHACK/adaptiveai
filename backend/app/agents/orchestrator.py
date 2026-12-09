@@ -1,0 +1,75 @@
+"""Orchestrator (FULL_SPEC 2.1): deterministic Python that runs background jobs. Not an LLM.
+
+`run_job(bind, job_id)` is what FastAPI BackgroundTasks calls: it opens its own session on the request's engine, runs the
+job type's handler, and records progress, success or a learner-safe failure. Handlers call agents; agents propose,
+the engine validates. Job types: `build_curriculum` (M4). More arrive with M6/M7 (questions, syllabus, lessons).
+"""
+import logging
+from datetime import date
+
+from sqlalchemy.orm import Session
+
+from app import jobs
+from app.agents import curriculum as curriculum_agent
+from app.engine.graph_store import store_plan
+from app.llm import router as llm_router
+from app.models import Goal, Job
+
+log = logging.getLogger(__name__)
+CURRICULUM_STAGES = ("reading", "designing", "checking", "scheduling")
+GENERIC_FAILURE = "Something went wrong while building your roadmap. Try again."
+
+
+def build_curriculum(db: Session, job: Job) -> None:
+    """Curriculum Architect for a roadmap goal, then validate (inside the agent), store and mark the goal ready."""
+    goal = db.get(Goal, job.goal_id)
+    if goal is None:
+        raise ValueError("This goal no longer exists.")
+
+    def progress(stage: str, message: str) -> None:
+        jobs.set_progress(db, job, stage, CURRICULUM_STAGES.index(stage) + 1, len(CURRICULUM_STAGES), message)
+
+    deadline = job.payload.get("deadline")
+    with llm_router.log_to(db, goal.id):
+        res = curriculum_agent.run(goal.goal_text, goal.weekly_hours, date.fromisoformat(deadline) if deadline else None,
+                                   goal.profile, progress=progress)
+    progress("scheduling", "Scheduling your weeks")
+    parsed = {**res.data["parsed"], "fits": res.data["report"]["fits"]}
+    goal.cluster_id = (parsed.get("template") or "custom")[:40]
+    goal.parsed, goal.horizon_weeks = parsed, parsed["horizon_weeks"]
+    goal.deadline = date.fromisoformat(parsed["deadline"])
+    goal.plan_source, goal.plan_rationale = res.source[:40], res.rationale[:1000]
+    store_plan(db, goal.id, res.data["plan"], res.source)
+    goal.curriculum_status = "ready"
+    db.commit()
+
+
+HANDLERS = {"build_curriculum": build_curriculum}
+
+
+def _failed(db: Session, job_id: int, message: str) -> None:
+    db.rollback()  # drop a half-stored curriculum; committed progress and agent_runs rows stay
+    job = db.get(Job, job_id)
+    jobs.fail(db, job, message)
+    if job.type == "build_curriculum" and job.goal_id is not None:
+        goal = db.get(Goal, job.goal_id)
+        if goal is not None and goal.curriculum_status == "building":
+            goal.curriculum_status = "failed"
+            db.commit()
+
+
+def run_job(bind, job_id: int) -> None:
+    """Run one queued job to the end. A job that is not queued (already running, done or failed) is left alone."""
+    with Session(bind) as db:
+        job = db.get(Job, job_id)
+        if job is None or job.status != "queued":
+            return
+        jobs.start(db, job)
+        try:
+            HANDLERS[job.type](db, job)
+            jobs.finish(db, job)
+        except ValueError as e:  # a reason the learner can act on (e.g. no roadmap possible for this role)
+            _failed(db, job_id, str(e))
+        except Exception:  # anything else: log it, never show it
+            log.exception("job %s (%s) crashed", job_id, job.type)
+            _failed(db, job_id, GENERIC_FAILURE)

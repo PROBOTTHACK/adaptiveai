@@ -120,3 +120,25 @@ Appended per milestone. Newest at the bottom.
 8. **Curriculum source** stored as the provider name (`gemini`) or `template:<name>`; the model is in `agent_runs`.
 9. **Frontend:** the roadmap view is opened with `roadmapId`, not `goalId`, so a roadmap goal never becomes the nav's
    active goal (the nav loads `/path`, which a roadmap goal doesn't have). The goal form opens on "Describe your goal".
+
+## M4: job layer + progress UI (2026-12-09)
+
+1. **Jobs run on FastAPI BackgroundTasks** with one API worker and SQLite (FULL_SPEC §9), no queue service. The job row
+   (`jobs`, Alembic `0005`) is the source of truth; `orchestrator.run_job(bind, id)` opens its own session and only
+   runs a job that is still `queued`, so a double call does nothing.
+2. **Idempotency key** `"<type>:<goal>:<attempt>"`: enqueueing the same key returns the existing job; a rebuild after a
+   failure uses the next attempt number. A rebuild while a build is running returns the running job.
+3. **Fast checks stay synchronous.** A past deadline, or (mock mode) a role without a template, is still a 422 from
+   `POST /goals`, so those mistakes never create a goal. Everything slow runs in the job.
+4. **Four fixed stages** (reading, designing, checking, scheduling) with `done/of`; each progress update is committed so
+   polls see it. The agent reports stages through an optional `progress` callback; its result is unchanged.
+5. **Learner-safe errors only.** A `ValueError` from the agent (e.g. no roadmap for this role) is shown as is; any other
+   exception is logged and the job shows a generic "Something went wrong… Try again." A failed build rolls back a
+   half-stored curriculum; `agent_runs` rows and progress already committed stay.
+6. **Restart recovery:** at API start, queued/running jobs are marked failed ("interrupted by a server restart") and
+   their building goals `failed`. Safe because there is exactly one worker.
+7. **Daily LLM ceiling per goal** (`GOAL_DAILY_LLM_CALLS`, default 60, UTC day) is checked in `router.generate`: it
+   counts the goal's non-mock `agent_runs` rows today (blocked calls excluded) and, when reached, skips providers and
+   uses the fallback with error `goal_budget`. Calls without a goal are not capped.
+8. **Polling, no SSE.** The frontend polls every 2 s (`lib/jobs.js`), stops after 3 minutes with a "you can leave this
+   page" message; the job keeps running. Question-pool warming stays on plain BackgroundTasks until M6.

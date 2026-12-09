@@ -1,12 +1,13 @@
 """All HTTP endpoints (SPEC section 6). Thin layer: validation + ownership, then engine calls."""
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Response
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from datetime import date
 
-from app import llm, planner, questions
+from app import jobs, llm, planner, questions
 from app.agents import curriculum as curriculum_agent
+from app.agents import orchestrator
 from app.llm import router as llm_router
 from app.db import get_db
 from app.engine import graph
@@ -15,7 +16,7 @@ from app.engine.graph_store import GraphView, active_curriculum, store_plan, vie
 from app.engine.pacing import goal_pacing
 from app.engine.path_builder import create_goal, submit_diagnostic
 from app.engine.test_builder import start_attempt, strip_answers
-from app.models import Branch, Certificate, Goal, Mastery, Node, PathItem, Subtopic, TestAttempt, User
+from app.models import Branch, Certificate, Goal, Job, Mastery, Node, PathItem, Subtopic, TestAttempt, User
 from app.schemas import DiagnosticIn, GoalIn, LoginIn, SubmitIn
 from app.services.certificate import render_pdf, verify_url
 
@@ -50,7 +51,7 @@ def goal_out(g: Goal) -> dict:
     else:
         name = graph.clusters()[g.cluster_id]["name"]
     return {"id": g.id, "kind": g.kind, "cluster_id": g.cluster_id, "cluster_name": name,
-            "goal_text": g.goal_text, "horizon_weeks": g.horizon_weeks,
+            "goal_text": g.goal_text, "horizon_weeks": g.horizon_weeks, "curriculum_status": g.curriculum_status,
             "deadline": g.deadline.isoformat(), "weekly_hours": g.weekly_hours, "status": g.status,
             "diagnostic_done": g.diagnostic_done, "level": questions.level_of(g.profile),
             "plan_source": g.plan_source, "plan_rationale": g.plan_rationale}
@@ -63,7 +64,11 @@ def _track_goal(goal: Goal) -> Goal:
 
 
 def curriculum_out(db: Session, goal: Goal) -> dict:
-    """The goal's active curriculum as a weekly roadmap (no answers, no internal evidence beyond counts)."""
+    """The goal's active curriculum as a weekly roadmap (no answers, no internal evidence beyond counts). While a
+    roadmap is still building, or its build failed: {goal, status, job} without nodes."""
+    if goal.kind == "roadmap" and goal.curriculum_status != "ready":
+        job = jobs.latest_for_goal(db, goal.id, "build_curriculum")
+        return {"goal": goal_out(goal), "status": goal.curriculum_status, "job": jobs.job_out(job) if job else None}
     cur = active_curriculum(db, goal.id) or view_for_goal(db, goal).curriculum
     view = GraphView(db, goal.id)
     nodes = list(db.scalars(select(Node).where(Node.curriculum_id == cur.id).order_by(Node.position)))
@@ -77,35 +82,38 @@ def curriculum_out(db: Session, goal: Goal) -> dict:
     weeks = [{"week": w, "starts": [n["key"] for n in out if n["week_start"] == w],
               "continues": [n["key"] for n in out if n["week_start"] and n["week_start"] < w <= n["week_end"]]}
              for w in range(1, last + 1)]
-    return {"goal": goal_out(goal), "role": cur.role, "version": cur.version, "source": cur.source,
+    return {"goal": goal_out(goal), "status": "ready", "role": cur.role, "version": cur.version, "source": cur.source,
             "rationale": cur.rationale, "warnings": list(cur.warnings or []),
             "fits": bool((goal.parsed or {}).get("fits", True)),
             "total_hours": round(sum(n["est_hours"] for n in out), 1), "nodes": out, "weeks": weeks}
 
 
-def _new_roadmap_goal(db: Session, user: User, body: GoalIn) -> dict:
-    """Curriculum Architect (synchronous until the M4 job layer): parse, propose, validate, store."""
-    profile = body.profile.model_dump()
-    goal = Goal(user_id=user.id, cluster_id="custom", deadline=body.deadline or date.today(),
-                weekly_hours=body.weekly_hours, profile=profile, kind="roadmap", goal_text=body.goal_text.strip(),
-                diagnostic=[], curriculum_status="building")
+def _queue_build(db: Session, goal: Goal, background: BackgroundTasks, deadline: str | None) -> Job:
+    """Queue the goal's next curriculum build (one key per attempt) and run it after the response is sent."""
+    attempt = db.scalar(select(func.count()).select_from(Job).where(Job.goal_id == goal.id,
+                                                                    Job.type == "build_curriculum")) + 1
+    job = jobs.enqueue(db, "build_curriculum", f"build_curriculum:{goal.id}:{attempt}", goal.id,
+                       {"deadline": deadline})
+    background.add_task(orchestrator.run_job, db.get_bind(), job.id)
+    return job
+
+
+def _new_roadmap_goal(db: Session, user: User, body: GoalIn, background: BackgroundTasks) -> dict:
+    """Fast checks now; the Curriculum Architect runs as a background job (`GET /jobs/{id}` shows its progress)."""
+    try:
+        parsed = curriculum_agent.precheck(body.goal_text, body.deadline)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    goal = Goal(user_id=user.id, cluster_id=(parsed["template"] or "custom")[:40],
+                deadline=date.fromisoformat(parsed["deadline"]), weekly_hours=body.weekly_hours,
+                profile=body.profile.model_dump(), kind="roadmap", goal_text=body.goal_text.strip(),
+                parsed={"role": parsed["role"]}, horizon_weeks=parsed["horizon_weeks"], diagnostic=[],
+                curriculum_status="building")
     db.add(goal)
     db.flush()
-    try:
-        with llm_router.log_to(db, goal.id):
-            res = curriculum_agent.run(goal.goal_text, body.weekly_hours, body.deadline, profile)
-    except ValueError as e:
-        db.rollback()
-        raise HTTPException(422, str(e))
-    parsed = {**res.data["parsed"], "fits": res.data["report"]["fits"]}
-    goal.cluster_id = (parsed.get("template") or "custom")[:40]
-    goal.parsed, goal.horizon_weeks = parsed, parsed["horizon_weeks"]
-    goal.deadline = date.fromisoformat(parsed["deadline"])
-    goal.plan_source, goal.plan_rationale = res.source[:40], res.rationale[:1000]
-    goal.curriculum_status = "ready"
-    store_plan(db, goal.id, res.data["plan"], res.source)
+    job = _queue_build(db, goal, background, body.deadline.isoformat() if body.deadline else None)
     db.commit()
-    return {"goal": goal_out(goal), "curriculum": curriculum_out(db, goal)}
+    return {"goal": goal_out(goal), "job": jobs.job_out(job)}
 
 
 def cert_out(c: Certificate) -> dict:
@@ -167,9 +175,10 @@ def list_goals(user: User = Depends(current_user), db: Session = Depends(get_db)
 
 
 @router.post("/goals")
-def new_goal(body: GoalIn, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+def new_goal(body: GoalIn, background: BackgroundTasks, user: User = Depends(current_user),
+             db: Session = Depends(get_db)) -> dict:
     if body.goal_text is not None:
-        return _new_roadmap_goal(db, user, body)
+        return _new_roadmap_goal(db, user, body, background)
     try:
         profile = body.profile.model_dump()
         goal = create_goal(db, user.id, body.cluster_id, body.deadline, body.weekly_hours, profile=profile,
@@ -201,6 +210,31 @@ def get_path(goal_id: int, user: User = Depends(current_user), db: Session = Dep
 @router.get("/goals/{goal_id}/curriculum")
 def get_curriculum(goal_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
     return curriculum_out(db, _own_goal(db, goal_id, user))
+
+
+@router.post("/goals/{goal_id}/curriculum/rebuild")
+def rebuild_curriculum(goal_id: int, background: BackgroundTasks, user: User = Depends(current_user),
+                       db: Session = Depends(get_db)) -> dict:
+    """Try a failed roadmap build again. A build in progress is returned as is; a built roadmap is not rebuilt (M8's
+    re-plan does that)."""
+    goal = _own_goal(db, goal_id, user)
+    if goal.kind != "roadmap" or goal.curriculum_status == "ready":
+        raise HTTPException(409, "This roadmap is already built.")
+    job = jobs.latest_for_goal(db, goal.id, "build_curriculum")
+    if goal.curriculum_status != "building" or job is None or job.status not in jobs.ACTIVE:
+        goal.curriculum_status = "building"
+        job = _queue_build(db, goal, background, (job.payload if job else {}).get("deadline"))
+        db.commit()
+    return {"goal": goal_out(goal), "job": jobs.job_out(job)}
+
+
+@router.get("/jobs/{job_id}")
+def get_job(job_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    job = db.get(Job, job_id)
+    if job is None or job.goal_id is None:
+        raise HTTPException(404, "job not found")
+    _own_goal(db, job.goal_id, user)
+    return jobs.job_out(job)
 
 
 @router.get("/items/{item_id}/module")

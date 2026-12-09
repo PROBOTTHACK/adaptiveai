@@ -1,11 +1,27 @@
-// Roadmap (M3): a free-text goal's weekly plan, built by the Curriculum Architect and validated on the server.
+// Roadmap: a free-text goal's weekly plan, built by the Curriculum Architect in a background job (M4) and validated
+// on the server. While it builds: a live checklist (polls GET /jobs/{id}); if it failed: the reason and "Try again".
 // Weeks are rows; each topic shows its hours, core/optional/project chips and subtopics. Learning on it arrives later.
+import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { fmtDate, hours, plural } from "../lib/format.js";
 import { useDocumentTitle, useLoad } from "../lib/hooks.js";
+import { JobFailedError, jobRatio, pollJob, stageList } from "../lib/jobs.js";
 import { nodeChips, roadmapSummary, sourceLabel, weekRows, weekSpan } from "../lib/roadmap.js";
 import * as I from "../ui/icons.jsx";
-import { Button, Callout, Card, Chip, ErrorState, Heading, Kicker, Loading, Skeleton, StatRows } from "../ui/kit.jsx";
+import {
+  Button,
+  Callout,
+  Card,
+  Chip,
+  ErrorState,
+  Heading,
+  InlineError,
+  Kicker,
+  Loading,
+  Meter,
+  Skeleton,
+  StatRows,
+} from "../ui/kit.jsx";
 import { Page } from "../ui/Shell.jsx";
 
 function TopicCard({ node, continued = false }) {
@@ -68,6 +84,110 @@ function WeekRow({ row, weekly }) {
   );
 }
 
+function Header({ goal, title, onBack, children }) {
+  return (
+    <header className="flex flex-col gap-3 px-1 pt-2">
+      <div>
+        <Button variant="ghost" size="sm" icon={I.ArrowLeft} onClick={onBack}>
+          Goals
+        </Button>
+      </div>
+      <Kicker>Roadmap</Kicker>
+      <Heading as="h1" size="xl">
+        {title}
+      </Heading>
+      {goal.goal_text && <p className="m-0 text-[15px] font-medium text-ink-muted">“{goal.goal_text}”</p>}
+      {children}
+    </header>
+  );
+}
+
+const STAGE_ICON = { done: I.Check, active: I.Hourglass, pending: I.Clock };
+
+/** Live checklist while the build job runs; calls onFinished when it is done or failed (the page then reloads). */
+function BuildScreen({ goal, job: initial, onFinished, onBack }) {
+  const [job, setJob] = useState(initial);
+  const [error, setError] = useState(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!initial) return undefined;
+    setError(null);
+    const { promise, cancel } = pollJob(() => api.job(initial.id), { onProgress: setJob });
+    promise.then(onFinished, (e) => (e instanceof JobFailedError ? onFinished() : setError(e)));
+    return cancel;
+  }, [initial, onFinished, attempt]);
+  return (
+    <Page width="medium" gap="gap-6">
+      <Header goal={goal} title={goal.cluster_name} onBack={onBack} />
+      <Card pad="lg" className="flex flex-col gap-5" aria-live="polite">
+        <div className="flex flex-col gap-2">
+          <Heading as="h2" size="sm">
+            Building your roadmap
+          </Heading>
+          <p className="m-0 text-sm text-ink-faint">{job?.progress?.message || "Waiting to start"}…</p>
+          <Meter value={jobRatio(job)} label="Roadmap build progress" />
+        </div>
+        <ol className="m-0 flex list-none flex-col gap-3 p-0">
+          {stageList(job).map((st) => {
+            const Icon = STAGE_ICON[st.state];
+            return (
+              <li key={st.key} className="flex items-center gap-3">
+                <Icon className={st.state === "done" ? "size-5 text-mastery-deep" : st.state === "active" ? "size-5 text-accent" : "size-5 text-ink-ghost"} />
+                <span className={st.state === "pending" ? "text-ink-faint" : "font-semibold text-ink"}>{st.label}</span>
+              </li>
+            );
+          })}
+        </ol>
+        <p className="m-0 text-sm text-ink-faint">You can leave this page: the build keeps running and your roadmap will be here.</p>
+        {error && (
+          <div className="flex flex-col gap-3">
+            <InlineError error={error} />
+            <div>
+              <Button variant="outline" size="sm" icon={I.Refresh} onClick={() => setAttempt((n) => n + 1)}>
+                Check again
+              </Button>
+            </div>
+          </div>
+        )}
+      </Card>
+    </Page>
+  );
+}
+
+function FailedBuild({ goal, job, onRetried, onBack }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  async function retry() {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.rebuildCurriculum(goal.id);
+      onRetried();
+    } catch (e) {
+      setError(e);
+      setBusy(false);
+    }
+  }
+  return (
+    <Page width="medium" gap="gap-6">
+      <Header goal={goal} title={goal.cluster_name} onBack={onBack} />
+      <Callout
+        tone="detour"
+        icon={I.Alert}
+        title="We couldn't build this roadmap"
+        action={
+          <Button variant="detour" size="sm" icon={I.Refresh} loading={busy} onClick={retry}>
+            Try again
+          </Button>
+        }
+      >
+        <p className="m-0 mt-1">{job?.error || "The build stopped before it finished."}</p>
+      </Callout>
+      <InlineError error={error} />
+    </Page>
+  );
+}
+
 export default function Roadmap({ goalId, onBack }) {
   const { data, error, reload } = useLoad(() => api.curriculum(goalId), [goalId]);
   useDocumentTitle(`${data?.role ?? "Roadmap"} · AdaptiveAI`);
@@ -85,28 +205,20 @@ export default function Roadmap({ goalId, onBack }) {
         </Page>
       </Loading>
     );
+  if (data.status === "building") return <BuildScreen goal={data.goal} job={data.job} onFinished={reload} onBack={onBack} />;
+  if (data.status === "failed") return <FailedBuild goal={data.goal} job={data.job} onRetried={reload} onBack={onBack} />;
   const s = roadmapSummary(data);
   const goal = data.goal;
   return (
     <Page width="medium" gap="gap-6">
-      <header className="flex flex-col gap-3 px-1 pt-2">
-        <div>
-          <Button variant="ghost" size="sm" icon={I.ArrowLeft} onClick={onBack}>
-            Goals
-          </Button>
-        </div>
-        <Kicker>Roadmap</Kicker>
-        <Heading as="h1" size="xl">
-          {data.role}
-        </Heading>
-        {goal.goal_text && <p className="m-0 text-[15px] font-medium text-ink-muted">“{goal.goal_text}”</p>}
+      <Header goal={goal} title={data.role} onBack={onBack}>
         <div className="flex flex-wrap gap-2">
           <Chip tone={data.source.startsWith("template:") ? "outline" : "accent"}>{sourceLabel(data.source)}</Chip>
           <Chip tone={data.fits ? "mastery" : "detourSoft"} icon={data.fits ? I.Check : I.Alert}>
             {data.fits ? "Fits your time" : "Doesn't fully fit"}
           </Chip>
         </div>
-      </header>
+      </Header>
 
       {data.warnings.length > 0 && (
         <Callout tone="detour" icon={I.Alert} title={data.fits ? "Heads up" : "Honest estimate"}>

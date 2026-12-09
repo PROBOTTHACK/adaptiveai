@@ -2,8 +2,6 @@
 
 export const GOAL_TEXT_MIN = 3;
 export const GOAL_TEXT_MAX = 300;
-export const ROADMAP_SLOW_AFTER_MS = 4000;
-export const ROADMAP_TIMEOUT_MS = 110000; // the backend's goal_parse + skill_synthesis budgets are 15 + 60 s
 
 /** Trimmed goal text, or null when it can't be sent. */
 export function goalText(text) {
@@ -33,6 +31,13 @@ export function weekRows(curriculum) {
     const hours = [...starts, ...continues].reduce((sum, n) => sum + hoursPerWeek(n), 0);
     return { week: w.week, starts, continues, hours: Math.round(hours * 10) / 10 };
   });
+}
+
+/** Status chip for a roadmap goal card, from goal.curriculum_status. */
+export function buildChip(status) {
+  if (status === "building") return { label: "Building…", tone: "accent" };
+  if (status === "failed") return { label: "Build failed", tone: "detourSoft" };
+  return { label: "Roadmap", tone: "accent" };
 }
 
 /** Chips for a node card: kind and priority. */

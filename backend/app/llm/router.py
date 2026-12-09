@@ -13,11 +13,13 @@ import logging
 import threading
 import time
 from collections.abc import Callable
+from datetime import datetime, time as dtime, timezone
 from pathlib import Path
 from typing import Any
 
 import yaml
 from pydantic import BaseModel, ValidationError
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import config, llm
@@ -77,11 +79,29 @@ def _split(msgs: list[dict]) -> tuple[str, str]:
     return system, user
 
 
-def _record(db: Session | None, goal_id: int | None, **row) -> None:
+def _target(db: Session | None, goal_id: int | None) -> tuple[Session | None, int | None]:
+    """The session and goal a call logs to: explicit arguments first, then the `log_to` block."""
     ctx = _run_log.get()
     if db is None and ctx is not None:
         db, ctx_goal = ctx
         goal_id = goal_id if goal_id is not None else ctx_goal
+    return db, goal_id
+
+
+def over_goal_budget(db: Session | None, goal_id: int | None) -> bool:
+    """True when the goal has used its daily LLM calls (config.GOAL_DAILY_LLM_CALLS; mock and blocked calls don't
+    count). Without a session or goal there is nothing to count."""
+    if db is None or goal_id is None:
+        return False
+    since = datetime.combine(datetime.now(timezone.utc).date(), dtime.min, tzinfo=timezone.utc)
+    used = db.scalar(select(func.count()).select_from(AgentRun).where(
+        AgentRun.goal_id == goal_id, AgentRun.provider != "mock", AgentRun.created_at >= since,
+        (AgentRun.error.is_(None)) | (AgentRun.error != "goal_budget")))
+    return used >= config.GOAL_DAILY_LLM_CALLS
+
+
+def _record(db: Session | None, goal_id: int | None, **row) -> None:
+    db, goal_id = _target(db, goal_id)
     log.info("agent_run %s", row)
     if db is not None:
         db.add(AgentRun(goal_id=goal_id, **row))
@@ -113,7 +133,9 @@ def generate(task: str, msgs: list[dict], schema: type[BaseModel], *, mode: str 
         ordered = order_providers(llm.load_providers() if providers is None else providers, prof["prefer"], exclude)
         budget = float(prof["budget_s"] if budget_s is None else budget_s)
         meta: dict = {}
-        if not _slots.acquire(timeout=budget):
+        if over_goal_budget(*_target(db, goal_id)):
+            data, by, meta["error"] = None, "template", "goal_budget"
+        elif not _slots.acquire(timeout=budget):
             data, by, meta["error"] = None, "template", "busy"
         else:
             waited = round(time.monotonic() - started, 1)
