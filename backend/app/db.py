@@ -34,6 +34,7 @@ REVISION_TABLES: list[tuple[str, set[str]]] = [
     ("0003", {"agent_runs"}),
     ("0004", {"goals.kind", "goals.goal_text", "goals.parsed", "goals.curriculum_status", "goals.horizon_weeks",
               "curricula.warnings", "nodes.kind"}),
+    ("0005", {"jobs"}),
 ]
 
 

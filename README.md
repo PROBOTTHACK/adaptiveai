@@ -61,6 +61,7 @@ the keys; they are deselected unless you pass `-m live`.
 | `LLM_MODE` | `mock` | `mock` = template lessons, standard path, hand-written questions, no network. `live` = use the providers below for lessons, path/refresher proposals and question pools. Read at API start: restart after changing. |
 | `GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `MISTRAL_API_KEY` | empty | Any subset. Providers without a key are skipped. |
 | `DATABASE_URL` | `sqlite:///./adaptiveai.db` | Relative to the API's working directory (`backend/`). |
+| `GOAL_DAILY_LLM_CALLS` | 60 | Real LLM calls allowed per goal per UTC day; above it the deterministic fallback is used. |
 | `PUBLIC_BASE_URL` | empty | Optional origin where the frontend is served, e.g. `https://learn.example.org`. Certificates then show an absolute `…/verify/<id>` link. Empty = relative link in the PDF; the app uses the browser's origin (fine locally). |
 
 Write values without quotes (quotes become part of the value); text after `#` is a comment; variables already set in your
@@ -142,7 +143,14 @@ priority (`must_have` = core, `nice_to_have` = optional), `kind` (`topic` | `pro
   0.85 x weeks x hours of core topics (hours scaled down to 60%, then core topics made optional, then optional topics
   left out), week-by-week schedule, a capstone project at the end, and an honest warning whenever something was cut.
 - Time frame: the deadline field wins; otherwise a duration in the text ("in 3 months" = 13 weeks); otherwise 12 weeks.
-- Live roadmap building is synchronous (up to ~75s) until the background job layer (M4).
+- **Background build (M4).** `POST /goals` with `goal_text` only runs the fast checks (past deadline, unknown role in
+  mock mode → 422), then answers `{goal, job}` at once; the roadmap is built by a background job (`jobs` table, run by
+  `agents/orchestrator.py` on FastAPI BackgroundTasks). The roadmap page polls `GET /jobs/{id}` every 2 s and shows the
+  stages (reading → designing → checking → scheduling). While building or after a failure, `GET /goals/{id}/curriculum`
+  returns `{goal, status, job}`; a failed build shows the reason and "Try again" (`POST /goals/{id}/curriculum/rebuild`).
+- A restart of the API marks unfinished builds failed ("interrupted"), so they can be retried. One worker only.
+- **Daily LLM ceiling:** at most `GOAL_DAILY_LLM_CALLS` (default 60) real LLM calls per goal per UTC day; past it the
+  template/fallback is used and the call is logged in `agent_runs` with error `goal_budget`.
 
 ## Demo script (acceptance A-E, mock mode)
 To keep your normal database untouched, use a separate demo database in **both** terminals before starting:

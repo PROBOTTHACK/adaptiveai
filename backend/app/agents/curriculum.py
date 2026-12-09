@@ -119,20 +119,40 @@ def synthesize(parsed: dict, goal_text: str, weekly_hours: float, profile: dict 
                            agent="curriculum")
 
 
+def _no_template(role: str) -> ValueError:
+    return ValueError(f"We couldn't build a roadmap for \"{role}\" yet. Try one of: "
+                      f"{', '.join(role_templates.role_names())}.")
+
+
+def precheck(goal_text: str, deadline: date | None = None, mode: str | None = None,
+             today: date | None = None) -> dict:
+    """Fast checks before a build is queued (no LLM): a past deadline, or a role without a template in mock mode
+    (where nothing else could build it). Returns the heuristic parse; raises ValueError for the learner."""
+    parsed = parse_goal_heuristic(goal_text, deadline, today or date.today())
+    if (mode or config.LLM_MODE) != "live" and not parsed["template"]:
+        raise _no_template(parsed["role"])
+    return parsed
+
+
 def run(goal_text: str, weekly_hours: float, deadline: date | None = None, profile: dict | None = None,
-        mode: str | None = None, today: date | None = None) -> AgentResult:
+        mode: str | None = None, today: date | None = None, progress=None) -> AgentResult:
     """AgentResult(data={plan, report, parsed}, source='template:<name>' | provider, rationale).
-    Raises ValueError (shown to the learner) when no roadmap can be built."""
+    Raises ValueError (shown to the learner) when no roadmap can be built. `progress(stage, message)` (optional) is
+    called as the build moves on: reading -> designing -> checking."""
+    report_progress = progress or (lambda stage, message: None)
     mode = mode or config.LLM_MODE
     today = today or date.today()
+    report_progress("reading", "Reading your goal")
     parsed = parse_goal(goal_text, deadline, profile, mode, today)
     weeks = int(parsed.get("horizon_weeks") or DEFAULT_WEEKS)
     template = parsed.get("template")
     job_ready = role_templates.role_templates()[template]["job_ready"] if template else True
+    report_progress("designing", "Choosing the topics for your roadmap")
     if mode == "live":
         try:
             res = synthesize(parsed, goal_text, weekly_hours, profile)
             if res.data:
+                report_progress("checking", "Checking the plan against your time")
                 plan, report = validate_curriculum(res.data, weeks, weekly_hours, job_ready)
                 return AgentResult({"plan": plan, "report": report, "parsed": parsed}, res.source, plan["rationale"])
         except ValueError as e:  # the validator rejected the proposal: use the template
@@ -140,7 +160,7 @@ def run(goal_text: str, weekly_hours: float, deadline: date | None = None, profi
         except Exception:  # never surface raw LLM errors
             log.exception("skill_synthesis crashed")
     if not template:
-        raise ValueError(f"We couldn't build a roadmap for \"{parsed['role']}\" yet. Try one of: "
-                         f"{', '.join(role_templates.role_names())}.")
+        raise _no_template(parsed["role"])
+    report_progress("checking", "Checking the plan against your time")
     plan, report = validate_curriculum(role_templates.role_plan(template), weeks, weekly_hours, job_ready)
     return AgentResult({"plan": plan, "report": report, "parsed": parsed}, f"template:{template}", plan["rationale"])

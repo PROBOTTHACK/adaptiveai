@@ -23,6 +23,8 @@ _load_env(ROOT / ".env")
 
 LLM_MODE = os.getenv("LLM_MODE", "mock")
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./adaptiveai.db")
+# Budget guard (FULL_SPEC section 9): LLM calls per goal per UTC day; above it the deterministic fallback is used.
+GOAL_DAILY_LLM_CALLS = int(os.getenv("GOAL_DAILY_LLM_CALLS", "60"))
 PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "")  # optional frontend origin for absolute verify links (SPEC section 10)
 
 # Grading (SPEC section 3)

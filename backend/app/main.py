@@ -3,13 +3,15 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.db import migrate
+from app import jobs
+from app.db import engine, migrate
 from app.routers import router
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     migrate()
+    jobs.recover_interrupted(engine)  # one worker: anything still queued/running was cut off
     yield
 
 

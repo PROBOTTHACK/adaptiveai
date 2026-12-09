@@ -34,9 +34,11 @@ export const api = {
   goals: () => request("/goals"),
   createGoal: (cluster_id, deadline, weekly_hours, profile = {}) =>
     request("/goals", { method: "POST", body: { cluster_id, deadline, weekly_hours, profile } }),
-  /** Free-text roadmap goal (M3): body from lib/roadmap.js roadmapBody. Can take a while in live mode. */
-  createRoadmapGoal: (body, { signal } = {}) => request("/goals", { method: "POST", body, signal }),
+  /** Free-text roadmap goal: body from lib/roadmap.js roadmapBody. Returns {goal, job}; the roadmap builds in the background. */
+  createRoadmapGoal: (body) => request("/goals", { method: "POST", body }),
   curriculum: (goalId) => request(`/goals/${goalId}/curriculum`),
+  rebuildCurriculum: (goalId) => request(`/goals/${goalId}/curriculum/rebuild`, { method: "POST" }),
+  job: (jobId) => request(`/jobs/${jobId}`),
   submitDiagnostic: (goalId, answers) => request(`/goals/${goalId}/diagnostic`, { method: "POST", body: { answers } }),
   path: (goalId) => request(`/goals/${goalId}/path`),
   module: (itemId, { signal } = {}) => request(`/items/${itemId}/module`, { signal }),
