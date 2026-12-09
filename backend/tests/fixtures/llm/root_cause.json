@@ -1,0 +1,19 @@
+{
+ "root_causes": [
+  {
+   "ref": "new:event_loop_basics",
+   "title": "Event loop basics",
+   "why": "Missed every question about task ordering."
+  },
+  {
+   "ref": "node:js_async",
+   "title": null,
+   "why": "Promise chaining errors come from the earlier topic."
+  }
+ ],
+ "branch_order": [
+  "new:event_loop_basics",
+  "node:js_async"
+ ],
+ "learner_note": "You are close. A quick refresher on the event loop will make the rest click."
+}

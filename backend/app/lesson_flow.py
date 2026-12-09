@@ -60,6 +60,11 @@ def _progress(db: Session, goal_id: int, node_id: int) -> dict[str, LessonProgre
     return {r.lesson_key: r for r in rows}
 
 
+def _status(state: NodeState) -> str:
+    """A paused topic keeps the lesson list of the status it returns to (M8a)."""
+    return (state.paused_from or "open") if state.status == "paused" else state.status
+
+
 def counts(db: Session, goal: Goal, topic: dict, state: NodeState) -> dict | None:
     """{done, total, gate_at} over the lessons the learner should do; None while there is no syllabus."""
     if topic["kind"] == "project" or state.status in ("locked", "pending_diagnostic"):
@@ -67,7 +72,7 @@ def counts(db: Session, goal: Goal, topic: dict, state: NodeState) -> dict | Non
     lessons, _ = full_syllabus(db, goal, topic, build=False)
     if lessons is None:
         return None
-    listed = srules.for_status(lessons, state.status, state.weak_subtopics or [])
+    listed = srules.for_status(lessons, _status(state), state.weak_subtopics or [])
     rows = _progress(db, goal.id, topic["id"])
     done = sum(1 for x in listed if x["key"] in rows and rows[x["key"]].status == "completed")
     return {"done": done, "total": len(listed), "gate_at": srules.gate_at(len(listed))}
@@ -88,7 +93,7 @@ def _topic(db: Session, node: Node, allow_done: bool = True):
     goal, cur, topic, state, _, _ = node_flow.topic_for(db, node)
     if topic["kind"] == "project":
         raise node_flow.FlowError("Projects have no lessons: build it and mark it done.")
-    allowed = rules.LEARNING + (rules.DONE if allow_done else ())
+    allowed = rules.LEARNING + ("paused",) + (rules.DONE if allow_done else ())
     if state.status not in allowed:
         raise node_flow.FlowError(OPEN_FIRST)
     return goal, cur, topic, state
@@ -99,7 +104,7 @@ def syllabus_out(db: Session, node: Node) -> tuple[dict, list[int]]:
     lessons, job_id = full_syllabus(db, goal, topic)
     if lessons is None:
         return {"status": "preparing", "job_id": job_id, "message": PREPARING}, [job_id] if job_id else []
-    listed = srules.for_status(lessons, state.status, state.weak_subtopics or [])
+    listed = srules.for_status(lessons, _status(state), state.weak_subtopics or [])
     rows = _progress(db, goal.id, node.id)
     titles = {s["key"]: s["title"] for s in topic["subtopics"]}
     items = [{**x, "subtopic_title": titles.get(x["subtopic"]), "started": x["key"] in rows,
@@ -128,7 +133,7 @@ def lesson_out(db: Session, node: Node, lesson_key: str) -> tuple[dict, list[int
     lesson = next((x for x in lessons if x["key"] == lesson_key), None)
     if lesson is None:
         raise LookupError("lesson not found")
-    listed = srules.for_status(lessons, state.status, state.weak_subtopics or [])
+    listed = srules.for_status(lessons, _status(state), state.weak_subtopics or [])
     keys = [x["key"] for x in listed]
     i = keys.index(lesson_key) if lesson_key in keys else -1
     nav = {"prev_key": keys[i - 1] if i > 0 else None, "next_key": keys[i + 1] if 0 <= i < len(keys) - 1 else None}

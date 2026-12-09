@@ -6,6 +6,7 @@ export const STATUS = {
   pending_diagnostic: { label: "Ready to start", tone: "accent" },
   open: { label: "Learning", tone: "butter" },
   partial: { label: "Learning weak parts", tone: "butter" },
+  paused: { label: "Paused: refresher first", tone: "detourSoft" },
   skipped: { label: "Skipped: you know it", tone: "mastery" },
   passed: { label: "Passed", tone: "mastery" },
 };

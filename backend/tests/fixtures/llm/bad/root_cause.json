@@ -1,0 +1,38 @@
+[
+ {
+  "why": "not JSON",
+  "output": "The learner does not understand async."
+ },
+ {
+  "why": "no root causes",
+  "output": "{\"root_causes\": [], \"branch_order\": [], \"learner_note\": \"You are close. A quick refresher on the event loop will make the rest click.\"}"
+ },
+ {
+  "why": "four causes",
+  "output": "{\"root_causes\": [{\"ref\": \"new:c0\", \"title\": \"C0\", \"why\": \"x y z\"}, {\"ref\": \"new:c1\", \"title\": \"C1\", \"why\": \"x y z\"}, {\"ref\": \"new:c2\", \"title\": \"C2\", \"why\": \"x y z\"}, {\"ref\": \"new:c3\", \"title\": \"C3\", \"why\": \"x y z\"}], \"branch_order\": [], \"learner_note\": \"You are close. A quick refresher on the event loop will make the rest click.\"}"
+ },
+ {
+  "why": "three new concepts",
+  "output": "{\"root_causes\": [{\"ref\": \"new:c0\", \"title\": \"C0\", \"why\": \"x y z\"}, {\"ref\": \"new:c1\", \"title\": \"C1\", \"why\": \"x y z\"}, {\"ref\": \"new:c2\", \"title\": \"C2\", \"why\": \"x y z\"}], \"branch_order\": [], \"learner_note\": \"You are close. A quick refresher on the event loop will make the rest click.\"}"
+ },
+ {
+  "why": "new without title",
+  "output": "{\"root_causes\": [{\"ref\": \"new:thing\", \"why\": \"x y z\"}], \"branch_order\": [\"new:thing\"], \"learner_note\": \"You are close. A quick refresher on the event loop will make the rest click.\"}"
+ },
+ {
+  "why": "title too long",
+  "output": "{\"root_causes\": [{\"ref\": \"new:thing\", \"title\": \"TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT\", \"why\": \"x y z\"}], \"branch_order\": [\"new:thing\"], \"learner_note\": \"You are close. A quick refresher on the event loop will make the rest click.\"}"
+ },
+ {
+  "why": "order mismatch",
+  "output": "{\"root_causes\": [{\"ref\": \"new:event_loop_basics\", \"title\": \"Event loop basics\", \"why\": \"Missed every question about task ordering.\"}, {\"ref\": \"node:js_async\", \"title\": null, \"why\": \"Promise chaining errors come from the earlier topic.\"}], \"branch_order\": [\"node:js_async\"], \"learner_note\": \"You are close. A quick refresher on the event loop will make the rest click.\"}"
+ },
+ {
+  "why": "duplicate ref",
+  "output": "{\"root_causes\": [{\"ref\": \"node:js_async\", \"title\": null, \"why\": \"Promise chaining errors come from the earlier topic.\"}, {\"ref\": \"node:js_async\", \"title\": null, \"why\": \"Promise chaining errors come from the earlier topic.\"}], \"branch_order\": [], \"learner_note\": \"You are close. A quick refresher on the event loop will make the rest click.\"}"
+ },
+ {
+  "why": "malformed ref",
+  "output": "{\"root_causes\": [{\"ref\": \"quantum physics\", \"why\": \"made up\"}]}"
+ }
+]

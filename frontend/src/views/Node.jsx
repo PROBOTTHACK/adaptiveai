@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../api.js";
 import { useDocumentTitle, useLoad } from "../lib/hooks.js";
 import { pollJob } from "../lib/jobs.js";
+import { actionCopy, itemKind, pausedText } from "../lib/branches.js";
 import { gateShare, gateText, lessonRows, nextLessonKey } from "../lib/lessons.js";
 import { answeredCount, checklist, isDone, outcomeCopy, percent, statusChip } from "../lib/nodes.js";
 import { createSubmitter } from "../lib/submission.js";
@@ -13,7 +14,7 @@ import { OptionList, QuestionCard, QuestionChip } from "../ui/Question.jsx";
 import { Button, Callout, Card, Chip, ErrorState, Heading, InlineError, Kicker, Loading, Meter, Segments, Skeleton } from "../ui/kit.jsx";
 import { Page } from "../ui/Shell.jsx";
 
-const KIND_LABEL = { diagnostic: "Diagnostic", gate: "Topic test" };
+const KIND_LABEL = { diagnostic: "Diagnostic", gate: "Topic test", branch: "Refresher test" };
 
 function Header({ node, onBack }) {
   const chip = statusChip(node.status);
@@ -128,7 +129,7 @@ function Lessons({ node, onOpenLesson }) {
   );
 }
 
-function Detail({ node, onStart, onChanged, onBack, onOpenLesson }) {
+function Detail({ node, onStart, onChanged, onBack, onOpenLesson, onOpenItem }) {
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
   const act = (name, fn) => async () => {
@@ -149,6 +150,12 @@ function Detail({ node, onStart, onChanged, onBack, onOpenLesson }) {
       {node.status === "locked" && (
         <Callout icon={I.Lock} title="Not yet">
           <p className="m-0 mt-1">Finish these first: {node.prereqs.filter((p) => !isDone(p.status)).map((p) => p.title).join(", ")}.</p>
+        </Callout>
+      )}
+      {node.status === "paused" && (
+        <Callout tone="detour" icon={I.Flag} title="Refresher first">
+          <p className="m-0 mt-1">{pausedText(node.paused_on)}</p>
+          <ItemButtons items={node.paused_on} onOpenItem={onOpenItem} />
         </Callout>
       )}
       {isDone(node.status) && (
@@ -194,7 +201,7 @@ function Detail({ node, onStart, onChanged, onBack, onOpenLesson }) {
         </Card>
       )}
       {node.kind === "project" && node.status === "open" && <Checklist node={node} />}
-      {node.kind !== "project" && (node.status === "open" || node.status === "partial") && <Lessons node={node} onOpenLesson={onOpenLesson} />}
+      {node.kind !== "project" && ["open", "partial", "paused"].includes(node.status) && <Lessons node={node} onOpenLesson={onOpenLesson} />}
       {node.kind !== "project" && (node.status === "open" || node.status === "partial") && (
         <Card pad="lg" className="flex flex-col gap-4">
           <Heading as="h2" size="sm">
@@ -238,7 +245,8 @@ function Preparing({ node, jobId, onReady, onBack }) {
   );
 }
 
-function Quiz({ node, kind, test, onResult, onBack }) {
+/** A test in progress. `send(body, {signal})` submits it (default: the topic's diagnostic/gate endpoint). */
+export function Quiz({ node, kind, test, onResult, onBack, send: sendFn }) {
   const [i, setI] = useState(0);
   const [answers, setAnswers] = useState({});
   const [error, setError] = useState(null);
@@ -250,7 +258,8 @@ function Quiz({ node, kind, test, onResult, onBack }) {
   async function send() {
     setBusy(true);
     setError(null);
-    const out = await submit((signal) => api.submitTest(node.id, kind, { attempt_id: test.attempt_id, answers }, { signal }));
+    const body = { attempt_id: test.attempt_id, answers };
+    const out = await submit((signal) => (sendFn ? sendFn(body, { signal }) : api.submitTest(node.id, kind, body, { signal })));
     setBusy(false);
     if (out.kind === "graded") onResult(out.result);
     else setError(new Error(out.message || "The answers couldn't be submitted. Try again."));
@@ -288,9 +297,47 @@ function Quiz({ node, kind, test, onResult, onBack }) {
   );
 }
 
-function Result({ node, test, result, onDone }) {
-  const copy = outcomeCopy(result);
+/** Answers with explanations, after a submit. */
+export function Answers({ test, result }) {
   const byId = Object.fromEntries(test.questions.map((q) => [q.id, q]));
+  return (
+    <Card pad="md" className="flex flex-col gap-4">
+      <Heading as="h2" size="xs">
+        Answers
+      </Heading>
+      <ol className="m-0 flex list-decimal flex-col gap-4 pl-5">
+        {result.per_question.map((r) => {
+          const q = byId[r.question_id];
+          return (
+            <li key={r.question_id} className="text-sm">
+              <p className="m-0 font-semibold text-ink">{q?.question}</p>
+              <p className={r.correct ? "m-0 mt-1 text-mastery-deep" : "m-0 mt-1 text-detour-ink"}>
+                {r.correct ? "Correct" : "Missed"}: {q?.options[r.correct_index]}
+              </p>
+              <p className="m-0 mt-1 text-ink-soft">{r.explanation}</p>
+            </li>
+          );
+        })}
+      </ol>
+    </Card>
+  );
+}
+
+function ItemButtons({ items, onOpenItem }) {
+  return (
+    <div className="mt-3 flex flex-wrap gap-2">
+      {items.map((it) => (
+        <Button key={it.id} size="sm" icon={I.Flag} onClick={() => onOpenItem(it.id)}>
+          {it.title} · {itemKind(it)}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+function Result({ node, test, result, onDone, onOpenItem }) {
+  const copy = outcomeCopy(result);
+  const action = actionCopy(result);
   return (
     <Page width="medium" gap="gap-6">
       <header className="flex flex-col gap-2 px-1 pt-2">
@@ -301,9 +348,16 @@ function Result({ node, test, result, onDone }) {
           {percent(result.score)}
         </Heading>
       </header>
-      <Callout tone={copy.tone} icon={result.passed ? I.Check : I.Info} title={copy.title}>
-        <p className="m-0 mt-1">{copy.body}</p>
-      </Callout>
+      {action ? (
+        <Callout tone={action.tone} icon={I.Flag} title={action.title}>
+          <p className="m-0 mt-1">{action.body}</p>
+          {result.branch?.length > 0 && <ItemButtons items={result.branch} onOpenItem={onOpenItem} />}
+        </Callout>
+      ) : (
+        <Callout tone={copy.tone} icon={result.passed ? I.Check : I.Info} title={copy.title}>
+          <p className="m-0 mt-1">{copy.body}</p>
+        </Callout>
+      )}
       <Card pad="md" className="flex flex-col gap-3">
         <Heading as="h2" size="xs">
           By subtopic
@@ -319,25 +373,7 @@ function Result({ node, test, result, onDone }) {
         ))}
         {result.review && <p className="m-0 text-sm text-ink-faint">Review question (not counted): {result.review.correct ? "correct" : "missed"}.</p>}
       </Card>
-      <Card pad="md" className="flex flex-col gap-4">
-        <Heading as="h2" size="xs">
-          Answers
-        </Heading>
-        <ol className="m-0 flex list-decimal flex-col gap-4 pl-5">
-          {result.per_question.map((r) => {
-            const q = byId[r.question_id];
-            return (
-              <li key={r.question_id} className="text-sm">
-                <p className="m-0 font-semibold text-ink">{q?.question}</p>
-                <p className={r.correct ? "m-0 mt-1 text-mastery-deep" : "m-0 mt-1 text-detour-ink"}>
-                  {r.correct ? "Correct" : "Missed"}: {q?.options[r.correct_index]}
-                </p>
-                <p className="m-0 mt-1 text-ink-soft">{r.explanation}</p>
-              </li>
-            );
-          })}
-        </ol>
-      </Card>
+      <Answers test={test} result={result} />
       <div>
         <Button icon={I.ArrowRight} onClick={onDone}>
           Continue
@@ -347,7 +383,7 @@ function Result({ node, test, result, onDone }) {
   );
 }
 
-export default function NodeView({ nodeId, onBack, onOpenLesson }) {
+export default function NodeView({ nodeId, onBack, onOpenLesson, onOpenItem }) {
   const { data: node, error, reload } = useLoad(() => api.node(nodeId), [nodeId]);
   const [phase, setPhase] = useState({ name: "detail" });
   const [startError, setStartError] = useState(null);
@@ -382,10 +418,10 @@ export default function NodeView({ nodeId, onBack, onOpenLesson }) {
     return <Preparing node={node} jobId={phase.jobId} onReady={() => start(phase.kind)} onBack={back} />;
   if (phase.name === "quiz")
     return <Quiz node={node} kind={phase.kind} test={phase.test} onResult={(result) => setPhase({ ...phase, name: "result", result })} onBack={back} />;
-  if (phase.name === "result") return <Result node={node} test={phase.test} result={phase.result} onDone={back} />;
+  if (phase.name === "result") return <Result node={node} test={phase.test} result={phase.result} onDone={back} onOpenItem={onOpenItem} />;
   return (
     <>
-      <Detail node={node} onStart={start} onChanged={reload} onBack={onBack} onOpenLesson={onOpenLesson} />
+      <Detail node={node} onStart={start} onChanged={reload} onBack={onBack} onOpenLesson={onOpenLesson} onOpenItem={onOpenItem} />
       {startError && (
         <Page width="medium">
           <InlineError error={startError} />

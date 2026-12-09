@@ -224,6 +224,7 @@ class NodeState(Base):
     status: Mapped[str] = mapped_column(String(20), default="locked")
     weak_subtopics: Mapped[list] = mapped_column(JSON, default=list)  # subtopic keys
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    paused_from: Mapped[str | None] = mapped_column(String(20), nullable=True)  # M8a: status to return to on merge
 
 
 class NodeAttempt(Base):
@@ -232,7 +233,8 @@ class NodeAttempt(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     goal_id: Mapped[int] = mapped_column(ForeignKey("goals.id"), index=True)
     node_id: Mapped[int] = mapped_column(ForeignKey("nodes.id"), index=True)
-    kind: Mapped[str] = mapped_column(String(20))  # diagnostic | gate
+    kind: Mapped[str] = mapped_column(String(20))  # diagnostic | gate | branch
+    remedial_item_id: Mapped[int | None] = mapped_column(ForeignKey("remedial_items.id"), nullable=True)  # branch
     questions: Mapped[list] = mapped_column(JSON)
     responses: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     score: Mapped[float | None] = mapped_column(Float, nullable=True)
@@ -294,3 +296,48 @@ class LessonProgress(Base):
     minutes_spent: Mapped[int] = mapped_column(Integer, default=0)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+# --- Path Controller (FULL_SPEC 2.7 + section 6, M8a) ---
+
+class RemedialItem(Base):
+    """One remedial step: a mini-lesson + a short test. `ref` names the concept (node:<key> | sub:<node>:<s> |
+    new:<slug>); at most one open item per goal and ref, so topics failing on the same concept share it."""
+    __tablename__ = "remedial_items"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    goal_id: Mapped[int] = mapped_column(ForeignKey("goals.id"), index=True)
+    ref: Mapped[str] = mapped_column(String(130))
+    kind: Mapped[str] = mapped_column(String(20))  # prereq | subtopic | new | review
+    title: Mapped[str] = mapped_column(String(120))
+    node_key: Mapped[str] = mapped_column(String(60))  # whose question pool / lesson scope it uses
+    subtopic_key: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    lesson: Mapped[dict] = mapped_column(JSON)  # syllabus-shaped lesson entry for the Content Agent
+    why: Mapped[str] = mapped_column(String(400), default="")
+    status: Mapped[str] = mapped_column(String(20), default="open")  # open | passed | pruned
+    lesson_done: Mapped[bool] = mapped_column(Boolean, default=False)
+    source: Mapped[str] = mapped_column(String(40), default="heuristic")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class RemedialLink(Base):
+    """Topic `node_id` is paused until item `item_id` is passed or pruned."""
+    __tablename__ = "remedial_links"
+    item_id: Mapped[int] = mapped_column(ForeignKey("remedial_items.id"), primary_key=True)
+    node_id: Mapped[int] = mapped_column(ForeignKey("nodes.id"), primary_key=True)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class Decision(Base):
+    """Why-log of agent decisions (FULL_SPEC section 4): what was decided, by what source, and why."""
+    __tablename__ = "decisions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    goal_id: Mapped[int] = mapped_column(ForeignKey("goals.id"), index=True)
+    agent: Mapped[str] = mapped_column(String(40))
+    kind: Mapped[str] = mapped_column(String(40))
+    input_digest: Mapped[str] = mapped_column(String(64), default="")
+    output: Mapped[dict] = mapped_column(JSON, default=dict)
+    source: Mapped[str] = mapped_column(String(60), default="heuristic")
+    rationale: Mapped[str] = mapped_column(String(1000), default="")
+    accepted: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

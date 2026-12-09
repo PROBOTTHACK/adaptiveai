@@ -17,6 +17,7 @@ import { Onboarding } from "./views/Onboarding.jsx";
 import PathView from "./views/Path.jsx";
 import Result from "./views/Result.jsx";
 import NodeLesson from "./views/NodeLesson.jsx";
+import Remedial from "./views/Remedial.jsx";
 import NodeView from "./views/Node.jsx";
 import Roadmap from "./views/Roadmap.jsx";
 import Workspace from "./views/Workspace.jsx";
@@ -38,6 +39,7 @@ const NAV_OF = {
   roadmap: "goals",
   node: "goals",
   nodeLesson: "goals",
+  remedial: "goals",
   lesson: "lesson",
   assessment: "lesson",
   result: "path",
@@ -221,7 +223,12 @@ export default function App() {
       case "roadmap":
         // roadmapId, not goalId: a roadmap goal has no path, so it must not become the nav's active goal
         content = (
-          <Roadmap goalId={view.roadmapId} onBack={() => go("goals")} onOpenNode={(nodeId) => go("node", { nodeId, roadmapId: view.roadmapId })} />
+          <Roadmap
+            goalId={view.roadmapId}
+            onBack={() => go("goals")}
+            onOpenNode={(nodeId) => go("node", { nodeId, roadmapId: view.roadmapId })}
+            onOpenItem={(itemId) => go("remedial", { itemId, roadmapId: view.roadmapId })}
+          />
         );
         break;
       case "node":
@@ -230,6 +237,19 @@ export default function App() {
             nodeId={view.nodeId}
             onBack={() => go("roadmap", { roadmapId: view.roadmapId })}
             onOpenLesson={(lessonKey) => go("nodeLesson", { nodeId: view.nodeId, roadmapId: view.roadmapId, lessonKey })}
+            onOpenItem={(itemId) => go("remedial", { itemId, roadmapId: view.roadmapId, fromNodeId: view.nodeId })}
+          />
+        );
+        break;
+      case "remedial":
+        content = (
+          <Remedial
+            key={view.itemId}
+            itemId={view.itemId}
+            onBack={() =>
+              view.fromNodeId ? go("node", { nodeId: view.fromNodeId, roadmapId: view.roadmapId }) : go("roadmap", { roadmapId: view.roadmapId })
+            }
+            onOpenNode={(nodeId) => go("node", { nodeId, roadmapId: view.roadmapId })}
           />
         );
         break;

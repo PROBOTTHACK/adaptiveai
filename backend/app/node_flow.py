@@ -111,6 +111,8 @@ def start(db: Session, node: Node, kind: str, rng: random.Random | None = None) 
         raise FlowError("Projects have no test: mark the project done when you've built it.")
     if kind == "diagnostic" and state.status != "pending_diagnostic":
         raise FlowError("The diagnostic is only available before you start a topic.")
+    if kind == "gate" and state.status == "paused":
+        raise FlowError("Finish the refreshers for this topic first, then retake its test.")
     if kind == "gate" and state.status not in rules.LEARNING:
         raise FlowError("The topic test opens once you've started learning this topic.")
     if kind == "gate":
@@ -142,10 +144,12 @@ def start(db: Session, node: Node, kind: str, rng: random.Random | None = None) 
 
 
 def _review_question(db, goal, cur, tops, states, topic, rng) -> dict | None:
-    """One question from a random earlier passed/skipped topic (spaced review), if any has questions."""
+    """One question from an earlier passed/skipped topic (spaced review), if any has questions: a direct prerequisite
+    when possible (M8a: a wrong answer there points the Path Controller at that prerequisite)."""
     earlier = [t for t in tops if t["kind"] != "project" and t["key"] != topic["key"]
                and states[t["key"]].status in rules.DONE]
     rng.shuffle(earlier)
+    earlier.sort(key=lambda t: t["key"] not in topic["prereqs"])
     for t in earlier:
         pool, _ = _pool(db, goal, cur, t)
         if pool:
@@ -175,6 +179,10 @@ def submit(db: Session, node: Node, kind: str, attempt_id: int, responses: dict[
     attempt.outcome, attempt.review, attempt.submitted_at = outcome, graded["review"], _now()
     state.status, state.weak_subtopics, state.updated_at = outcome, weak, _now()
     db.flush()
+    path = {"action": None, "branch": [], "learner_note": "", "merged": [], "pruned": []}
+    if kind == "gate":
+        from app import branch_flow
+        path = branch_flow.after_gate(db, goal, topic, state, tops, states, attempt, graded, outcome in rules.DONE)
     _, _, unlocked = ensure_states(db, goal)
     job_ids = queue_question_jobs(db, goal, unlocked)
     if outcome in rules.LEARNING and kind == "diagnostic":
@@ -187,7 +195,7 @@ def submit(db: Session, node: Node, kind: str, attempt_id: int, responses: dict[
                              for k, s in graded["per_subtopic"].items()],
             "weak_subtopics": [{"key": k, "title": titles.get(k, k)} for k in weak],
             "per_question": graded["per_question"], "review": graded["review"],
-            "unlocked": unlocked, "job_ids": job_ids,
+            "unlocked": unlocked, "job_ids": job_ids, **path,
             "goal_complete": rules.goal_complete(tops, {k: s.status for k, s in states.items()})}
 
 
@@ -216,7 +224,7 @@ def complete_project(db: Session, node: Node) -> dict:
 
 
 def node_out(db: Session, node: Node) -> dict:
-    from app import lesson_flow
+    from app import branch_flow, lesson_flow
     goal, cur, topic, state, tops, states = topic_for(db, node)
     lessons = lesson_flow.counts(db, goal, topic, state)
     gate_ready, gate_note = lesson_flow.gate_ready(db, goal, topic, state) if lessons else (False, "")
@@ -231,6 +239,7 @@ def node_out(db: Session, node: Node) -> dict:
             "prereqs": [{"key": p, "title": titles.get(p, p), "status": states[p].status}
                         for p in topic["prereqs"] if p in states],
             "can_diagnose": state.status == "pending_diagnostic" and topic["kind"] != "project",
+            "paused_on": branch_flow.paused_on(db, node.id),
             "can_gate": state.status in rules.LEARNING and topic["kind"] != "project" and gate_ready,
             "gate_note": gate_note, "lessons": lessons,
             "has_questions": has_questions, "needs_live": not has_questions and config.LLM_MODE != "live"

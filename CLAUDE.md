@@ -80,11 +80,17 @@ Windows without Make: `.venv\Scripts\python scripts\test_all.py` (see README for
     `node_routes.py` (`/nodes/{id}/...`), job `build_questions`, banks `data/node_banks/` (MERN, AI Engineer),
     Alembic `0007`, frontend `views/Node.jsx` + `lib/nodes.js`. Automated: 416 backend + 103 frontend tests, data
     check, build green. Not browser-verified; no live call.
-  - [x] M7 (branch `feature/full-m7-lessons`, PR pending): daily lessons per topic. `engine/syllabus.py` (rules, gate at
+  - [x] M7 (merged, PR #10): daily lessons per topic. `engine/syllabus.py` (rules, gate at
     80%), `agents/deepdive.py` (`node_syllabus`), `agents/content.py` (`lesson_compose`, Tavily sources, grounded
     flag), `lesson_flow.py`, jobs `build_syllabus`/`build_lesson`, Alembic `0008`, frontend `views/NodeLesson.jsx` +
     `lib/lessons.js`. Automated: 491 backend + 107 frontend tests, data check, build green. Not browser-verified; no
     live call.
+  - [x] M8a (branch `feature/full-m8a-path-controller`, PR pending): Path Controller. `engine/path_control.py` (gaps,
+    decision table, root-cause validation), `agents/path_controller.py` (`root_cause`), `branch_flow.py` (shared
+    refreshers, pause/merge, prune, reopen), `branch_routes.py` (`/remedial/{id}/...`), Alembic `0009`
+    (`remedial_items`, `remedial_links`, `decisions`), frontend `views/Remedial.jsx` + `lib/branches.js`. Automated:
+    541 backend + 110 frontend tests, data check, build green. Not browser-verified; no live call. Next: M8b
+    (Monitor, coach note, re-plan).
 - Gotchas: `make` not installed on Windows -> `.venv\Scripts\python scripts\test_all.py`. Only the newest attempt
   is submittable (409 otherwise). SPEC §7 notes: 100-350-word summary tolerance, only LLM lessons cached, live calls are synchronous
   (90s budget). `.env` lives at the repo root, values unquoted, read at API start. `DATABASE_URL` is relative to the API's cwd

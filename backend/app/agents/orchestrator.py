@@ -22,7 +22,8 @@ CURRICULUM_STAGES = ("reading", "researching", "designing", "checking", "schedul
 GENERIC_FAILURE = "Something went wrong while building your roadmap. Try again."
 QUESTIONS_FAILED = "We couldn't prepare questions for this topic right now. Try again in a minute."
 LESSONS_FAILED = "We couldn't prepare this lesson right now. Try again in a minute."
-FAILURES = {"build_questions": QUESTIONS_FAILED, "build_syllabus": LESSONS_FAILED, "build_lesson": LESSONS_FAILED}
+FAILURES = {"build_questions": QUESTIONS_FAILED, "build_syllabus": LESSONS_FAILED, "build_lesson": LESSONS_FAILED,
+            "build_branch_item": LESSONS_FAILED}
 
 
 def build_curriculum(db: Session, job: Job) -> list[int]:
@@ -92,8 +93,17 @@ def build_lesson(db: Session, job: Job) -> list[int]:
     return []
 
 
+def build_branch_item(db: Session, job: Job) -> list[int]:
+    """A remedial item's lesson (+ questions for a new micro-concept) (FULL_SPEC 6.4, M8a)."""
+    from app import branch_flow
+    jobs.set_progress(db, job, "writing", 1, 1, "Preparing your refresher")
+    with llm_router.log_to(db, job.goal_id):
+        branch_flow.build_item_job(db, job.payload["item_id"], job.payload["level"])
+    return []
+
+
 HANDLERS = {"build_curriculum": build_curriculum, "build_questions": build_questions,
-            "build_syllabus": build_syllabus, "build_lesson": build_lesson}
+            "build_syllabus": build_syllabus, "build_lesson": build_lesson, "build_branch_item": build_branch_item}
 
 
 def _failed(db: Session, job_id: int, message: str) -> None:
