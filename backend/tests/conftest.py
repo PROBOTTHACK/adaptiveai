@@ -22,6 +22,7 @@ def no_real_provider_keys(monkeypatch, request):
     from app import llm
     if request.node.get_closest_marker("live"):
         return
+    monkeypatch.delenv("SEARCH_API_KEY", raising=False)
     for p in llm.load_providers():
         monkeypatch.delenv(p["key_env"], raising=False)
 

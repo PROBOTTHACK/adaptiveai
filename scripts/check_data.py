@@ -64,6 +64,40 @@ for f in templates:
     except ValueError as e:
         errs.append(f"{f.name}: {e}")
 
+# M5: skill dictionary and sample sources
+from app.engine import skills  # noqa: E402
+
+aliases = json.loads((D / "skill_aliases.json").read_text(encoding="utf-8"))
+known = set(aliases["skills"])
+seen_alias: dict[str, str] = {}
+for k, sk in aliases["skills"].items():
+    if not sk.get("label") or not sk.get("aliases"):
+        errs.append(f"skill_aliases: {k} needs a label and aliases")
+    for a in sk.get("aliases", []):
+        if a != a.lower() or a.strip() != a:
+            errs.append(f"skill_aliases: {k}: alias {a!r} must be lowercase and trimmed")
+        if a in seen_alias and seen_alias[a] != k:
+            errs.append(f"skill_aliases: alias {a!r} is in both {seen_alias[a]} and {k}")
+        seen_alias[a] = k
+for key, pinned in aliases["nodes"].items():
+    if set(pinned) - known:
+        errs.append(f"skill_aliases: node {key} pins unknown skills {sorted(set(pinned) - known)}")
+samples = 0
+for f in templates:
+    t = json.loads(f.read_text(encoding="utf-8"))
+    for n in t.get("nodes", []):
+        if n.get("kind") != "project" and not skills.node_skills(n):
+            errs.append(f"{f.name}: node {n['key']} maps to no skill in skill_aliases.json")
+    sf = D / "web_samples" / f.name
+    if not sf.exists():
+        errs.append(f"web_samples/{f.name}: missing (every role template needs sample sources)")
+        continue
+    src = json.loads(sf.read_text(encoding="utf-8")).get("sources", [])
+    samples += len(src)
+    if len(src) < 3 or any(not (s.get("url", "").startswith("https://example.com/") and s.get("title")
+                                and s.get("content")) for s in src):
+        errs.append(f"web_samples/{f.name}: needs >= 3 sources with an example.com url, title and content")
+
 print("\n".join(errs) or f"OK: {len(ids)} concepts, {sum(map(len, bank.values()))} questions, "
-      f"{len(templates)} role templates")
+      f"{len(templates)} role templates, {len(known)} skills, {samples} sample sources")
 sys.exit(1 if errs else 0)

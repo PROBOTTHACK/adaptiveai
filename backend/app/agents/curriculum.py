@@ -1,8 +1,11 @@
 """Curriculum Architect (FULL_SPEC 2.2, M3): free-text goal -> parsed goal -> curriculum plan -> validated roadmap.
 
 Mock mode: heuristic goal parse + the matching role template. Live mode: router task `goal_parse` (heuristic fallback;
-the deadline field always wins), then `skill_synthesis` from model knowledge (web research is M5). Every proposal goes
-through `engine.curriculum.validate_curriculum`; an invalid or missing proposal falls back to the role template.
+the deadline field always wins), then `skill_synthesis`. Every proposal goes through
+`engine.curriculum.validate_curriculum`; an invalid or missing proposal falls back to the role template.
+Market research (M5, `services/web.py`): sources for the role (web search in live mode with a key, else the template's
+sample sources). The synthesis prompt gets only the skill counts (`engine/skills.py`), never page text, and every node's
+evidence is counted by Python from the sources, never taken from the LLM.
 Prompts carry the goal text and the optional profile, never the learner's name or id.
 """
 import logging
@@ -13,9 +16,11 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app import config, role_templates
 from app.agents import AgentResult
+from app.engine import skills
 from app.engine.curriculum import (DEFAULT_WEEKS, MAX_WEEKS, MIN_NODES, parse_goal_heuristic, slugify,
                                    validate_curriculum)
 from app.llm import router
+from app.services import web
 
 log = logging.getLogger(__name__)
 PARSE_SYSTEM = ("You read a learner's career or learning goal and extract it as JSON. Output ONLY valid JSON matching "
@@ -104,10 +109,21 @@ def parse_goal(goal_text: str, deadline: date | None, profile: dict | None, mode
     return parsed
 
 
-def synthesize(parsed: dict, goal_text: str, weekly_hours: float, profile: dict | None) -> AgentResult:
+def market_summary(docs: list[dict]) -> str:
+    """What the synthesis prompt learns from research: skill names from our dictionary with counts. No source text."""
+    counts = skills.count_skills(docs)
+    if not counts:
+        return ""
+    return (f"Skills mentioned in {len(docs)} job descriptions and roadmaps for this role (counted by us):\n"
+            f"{skills.frequency_table(counts, len(docs))}\n"
+            "Mark skills mentioned in at least half of them must_have unless the time does not allow it.\n")
+
+
+def synthesize(parsed: dict, goal_text: str, weekly_hours: float, profile: dict | None,
+               market: str = "") -> AgentResult:
     """`skill_synthesis` proposal (data None when no provider returned a valid plan)."""
     user = (f"Goal: {goal_text[:300]}\nRole: {parsed['role']}\nTime: {parsed['horizon_weeks']} weeks at "
-            f"{weekly_hours:g} hours/week\n{_profile(profile)}\n"
+            f"{weekly_hours:g} hours/week\n{_profile(profile)}\n{market}"
             f"Write {MIN_NODES}-20 main topics in learning order. Mark what every job posting for this role expects as "
             "must_have, the rest nice_to_have; end with one capstone project (kind \"project\"). est_hours = realistic "
             "hours for a learner at this level. prereqs use keys from your own list. rationale: 1-3 sentences to the "
@@ -135,10 +151,11 @@ def precheck(goal_text: str, deadline: date | None = None, mode: str | None = No
 
 
 def run(goal_text: str, weekly_hours: float, deadline: date | None = None, profile: dict | None = None,
-        mode: str | None = None, today: date | None = None, progress=None) -> AgentResult:
-    """AgentResult(data={plan, report, parsed}, source='template:<name>' | provider, rationale).
+        mode: str | None = None, today: date | None = None, progress=None, db=None, search=None) -> AgentResult:
+    """AgentResult(data={plan, report, parsed, sources, evidence_kind}, source='template:<name>' | provider, rationale).
     Raises ValueError (shown to the learner) when no roadmap can be built. `progress(stage, message)` (optional) is
-    called as the build moves on: reading -> designing -> checking."""
+    called as the build moves on: reading -> researching -> designing -> checking. `db` caches searches; `search` is
+    an optional SearchProvider (tests)."""
     report_progress = progress or (lambda stage, message: None)
     mode = mode or config.LLM_MODE
     today = today or date.today()
@@ -147,14 +164,20 @@ def run(goal_text: str, weekly_hours: float, deadline: date | None = None, profi
     weeks = int(parsed.get("horizon_weeks") or DEFAULT_WEEKS)
     template = parsed.get("template")
     job_ready = role_templates.role_templates()[template]["job_ready"] if template else True
+    report_progress("researching", "Looking at job descriptions and roadmaps for this role")
+    found = web.research(parsed["role"], template, mode, db, search)
+    docs = found["docs"]
+    extra = {"sources": [{"url": d["url"], "title": d["title"]} for d in docs], "evidence_kind": found["kind"]}
     report_progress("designing", "Choosing the topics for your roadmap")
     if mode == "live":
         try:
-            res = synthesize(parsed, goal_text, weekly_hours, profile)
+            res = synthesize(parsed, goal_text, weekly_hours, profile, market_summary(docs))
             if res.data:
                 report_progress("checking", "Checking the plan against your time")
-                plan, report = validate_curriculum(res.data, weeks, weekly_hours, job_ready)
-                return AgentResult({"plan": plan, "report": report, "parsed": parsed}, res.source, plan["rationale"])
+                plan, report = validate_curriculum(skills.attach_evidence(res.data, docs), weeks, weekly_hours,
+                                                   job_ready)
+                return AgentResult({"plan": plan, "report": report, "parsed": parsed, **extra}, res.source,
+                                   plan["rationale"])
         except ValueError as e:  # the validator rejected the proposal: use the template
             log.warning("skill_synthesis proposal rejected: %s", e)
         except Exception:  # never surface raw LLM errors
@@ -162,5 +185,7 @@ def run(goal_text: str, weekly_hours: float, deadline: date | None = None, profi
     if not template:
         raise _no_template(parsed["role"])
     report_progress("checking", "Checking the plan against your time")
-    plan, report = validate_curriculum(role_templates.role_plan(template), weeks, weekly_hours, job_ready)
-    return AgentResult({"plan": plan, "report": report, "parsed": parsed}, f"template:{template}", plan["rationale"])
+    plan, report = validate_curriculum(skills.attach_evidence(role_templates.role_plan(template), docs), weeks,
+                                       weekly_hours, job_ready)
+    return AgentResult({"plan": plan, "report": report, "parsed": parsed, **extra}, f"template:{template}",
+                       plan["rationale"])

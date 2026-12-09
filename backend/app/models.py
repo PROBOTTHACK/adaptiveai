@@ -124,6 +124,8 @@ class Curriculum(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     warnings: Mapped[list] = mapped_column(JSON, default=list, server_default=text("'[]'"))  # honest notes from validate_curriculum (M3)
+    sources: Mapped[list] = mapped_column(JSON, default=list, server_default=text("'[]'"))  # [{url, title}] (M5)
+    evidence_kind: Mapped[str] = mapped_column(String(10), default="none", server_default="none")  # web|sample|none
 
 
 class Node(Base):
@@ -198,3 +200,13 @@ class Job(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class WebCache(Base):
+    """Search results cached per provider + query (FULL_SPEC section 8, M5); stale after `web.CACHE_TTL`."""
+    __tablename__ = "web_cache"
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)  # sha256 of provider|query|n
+    provider: Mapped[str] = mapped_column(String(20))
+    query: Mapped[str] = mapped_column(String(200))
+    hits: Mapped[list] = mapped_column(JSON, default=list)  # [{url, title, content}]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

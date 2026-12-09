@@ -142,3 +142,26 @@ Appended per milestone. Newest at the bottom.
    uses the fallback with error `goal_budget`. Calls without a goal are not capped.
 8. **Polling, no SSE.** The frontend polls every 2 s (`lib/jobs.js`), stops after 3 minutes with a "you can leave this
    page" message; the job keeps running. Question-pool warming stays on plain BackgroundTasks until M6.
+
+## M5: web grounding (2026-12-09)
+
+1. **Tavily is the search provider (user decision).** Its results carry each page's extracted text, so v1 fetches and
+   parses nothing itself: no new dependency (httpx only), no robots.txt/HTML handling. `SearchProvider` stays a small
+   Protocol so another provider can be swapped in. Key: `SEARCH_API_KEY`; `SEARCH_PROVIDER=sample` forces samples.
+2. **Sample sources in mock mode (user decision).** Each role template ships 6 hand-written sample postings/roadmaps
+   (`data/web_samples/`, `example.com` URLs) so evidence is visible offline. The UI labels them "Sample sources" and
+   does not link them. Live mode falls back to them when search fails or finds nothing; a role without a template
+   then has no evidence (`evidence_kind: none`).
+3. **Evidence is counted by Python only.** `engine/skills.py` matches whole-word aliases from `skill_aliases.json`
+   (49 skills); role-template node keys are pinned to skills, other nodes are matched by title and key (subtopics
+   were too noisy). A node's `mentioned_in` = sources mentioning any of its skills; projects get no evidence.
+   Anything the LLM puts in `evidence` is discarded (the pydantic plan has no such field, and counting overwrites it).
+4. **Prompt-injection hygiene, stricter than §8:** page text never reaches a prompt. `skill_synthesis` gets only a
+   table of our dictionary's skill labels with counts ("SQL: 4 of 6") and a rule: mentioned in ≥ half → must_have.
+5. **Privacy:** search queries are built from the parsed role name only (sanitized, ≤ 80 chars), never the goal text,
+   the learner's name or id.
+6. **Limits:** 2 queries × 8 results, ≤ 10 sources after dropping denylisted hosts (job boards that forbid scraping,
+   social sites), duplicates and empty pages; ≤ 20k characters per page; 10 s timeout; any error → no web sources
+   (logged), never a failed build. Searches are cached 7 days per provider+query in `web_cache` (Alembic `0006`, which
+   also adds `curricula.sources` and `curricula.evidence_kind`). Searches don't count against the daily LLM ceiling.
+7. **Build stages are now five** (reading, researching, designing, checking, scheduling).

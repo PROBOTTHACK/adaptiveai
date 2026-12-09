@@ -68,9 +68,10 @@ test("cancel stops polling quietly; fetch errors reject", async () => {
 });
 
 test("stageList and jobRatio follow progress", () => {
-  assert.deepEqual(stageList(job("queued")).map((s) => s.state), ["pending", "pending", "pending", "pending"]);
-  assert.deepEqual(stageList(job("running", 2)).map((s) => s.state), ["done", "active", "pending", "pending"]);
-  assert.deepEqual(stageList(job("done", 4)).map((s) => s.state), ["done", "done", "done", "done"]);
+  assert.deepEqual(stageList(job("queued")).map((s) => s.state), ["pending", "pending", "pending", "pending", "pending"]);
+  assert.deepEqual(stageList(job("running", 2)).map((s) => s.state), ["done", "active", "pending", "pending", "pending"]);
+  assert.deepEqual(stageList(job("done", 5)).map((s) => s.state), ["done", "done", "done", "done", "done"]);
+  assert.equal(stageList(job("running", 2))[1].key, "researching");
   assert.equal(jobRatio(job("queued")), 0);
   assert.equal(jobRatio(job("running", 2)), 0.375);
   assert.equal(jobRatio(job("done", 4)), 1);

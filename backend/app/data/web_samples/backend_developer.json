@@ -1,0 +1,36 @@
+{
+ "_note": "Hand-written SAMPLE sources for mock mode and tests (no real postings). Shown to learners as 'Sample sources'. Live mode with SEARCH_API_KEY uses real search results instead.",
+ "role": "Backend Developer",
+ "sources": [
+  {
+   "url": "https://example.com/samples/backend-developer/1",
+   "title": "Sample job description: Backend Engineer (Python)",
+   "content": "Build REST APIs with FastAPI or Django. PostgreSQL schema design, indexes and transactions; SQLAlchemy ORM and Alembic database migrations. Write unit tests and integration tests with pytest. Docker, CI/CD, Git. Understanding of authentication (OAuth, JWT) and OWASP basics."
+  },
+  {
+   "url": "https://example.com/samples/backend-developer/2",
+   "title": "Sample job description: Backend Developer (logistics)",
+   "content": "Requirements: programming fundamentals (data structures, algorithms, debugging), Linux and the command line, Git. Design RESTful APIs, work with relational databases and SQL. Caching with Redis and task queues (Celery or RabbitMQ). Containers with Docker; Kubernetes is a plus."
+  },
+  {
+   "url": "https://example.com/samples/backend-developer/3",
+   "title": "Sample roadmap: backend developer",
+   "content": "Learn a language (Python), Git and the terminal, HTTP and REST API design, a web framework (FastAPI, Flask or Django), SQL and relational databases, an ORM, authentication and web security, automated testing, caching and message queues, Docker, then system design: scalability and load balancing."
+  },
+  {
+   "url": "https://example.com/samples/backend-developer/4",
+   "title": "Sample job description: API Developer (fintech)",
+   "content": "Design secure REST APIs: status codes, validation, authorization. Strong SQL (PostgreSQL), transactions, ORMs. Test-driven development, pytest. Background jobs and idempotency, Kafka. Docker and monitoring."
+  },
+  {
+   "url": "https://example.com/samples/backend-developer/5",
+   "title": "Sample job description: Junior Backend Developer",
+   "content": "Python, Flask or FastAPI, SQL, Git, unit testing. Willingness to learn Docker and system design."
+  },
+  {
+   "url": "https://example.com/samples/backend-developer/6",
+   "title": "Sample curriculum: backend engineering bootcamp",
+   "content": "Programming fundamentals; Linux command line; Git; HTTP and REST; FastAPI; relational database design and SQL; SQLAlchemy and migrations; authentication; automated testing; Redis caching; Docker containerization; distributed systems basics; capstone API."
+  }
+ ]
+}

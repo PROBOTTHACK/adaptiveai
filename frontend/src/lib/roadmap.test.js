@@ -1,7 +1,7 @@
 // Roadmap view model (M3).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildChip, goalText, hoursPerWeek, nodeChips, roadmapBody, roadmapSummary, sourceLabel, weekRows, weekSpan } from "./roadmap.js";
+import { buildChip, evidenceLabel, goalText, hoursPerWeek, nodeChips, roadmapBody, roadmapSummary, safeUrl, sourceLabel, sourcesLabel, weekRows, weekSpan } from "./roadmap.js";
 
 const node = (key, est_hours, week_start, week_end, extra = {}) => ({ key, title: key, est_hours, week_start, week_end,
   priority: "must_have", kind: "topic", ...extra });
@@ -42,6 +42,21 @@ test("chips, spans and labels", () => {
   assert.equal(weekSpan({ week_start: null }), "");
   assert.equal(sourceLabel("template:mern"), "Standard roadmap");
   assert.equal(sourceLabel("gemini"), "Built by AI (gemini)");
+});
+
+test("evidence and sources labels", () => {
+  assert.equal(evidenceLabel({ evidence: { mentioned_in: 4, of: 6 } }), "In 4 of 6 sources");
+  assert.equal(evidenceLabel({ evidence: { mentioned_in: 1, of: 1 } }), "In 1 of 1 source");
+  assert.equal(evidenceLabel({ evidence: null }), null);
+  assert.equal(evidenceLabel({}), null);
+  const src = [{ url: "https://a.org", title: "A" }, { url: "https://b.org", title: "B" }];
+  assert.equal(sourcesLabel({ sources: src, evidence_kind: "web" }), "Based on 2 job descriptions and roadmaps");
+  assert.match(sourcesLabel({ sources: src, evidence_kind: "sample" }), /^Sample sources \(2\)/);
+  assert.equal(sourcesLabel({ sources: [], evidence_kind: "none" }), null);
+  assert.equal(sourcesLabel(undefined), null);
+  assert.equal(safeUrl("https://x.org/a"), "https://x.org/a");
+  assert.equal(safeUrl("javascript:alert(1)"), null);
+  assert.equal(safeUrl(undefined), null);
 });
 
 test("buildChip follows the build status", () => {

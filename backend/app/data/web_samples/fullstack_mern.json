@@ -1,0 +1,36 @@
+{
+ "_note": "Hand-written SAMPLE sources for mock mode and tests (no real postings). Shown to learners as 'Sample sources'. Live mode with SEARCH_API_KEY uses real search results instead.",
+ "role": "Full-stack Developer (MERN)",
+ "sources": [
+  {
+   "url": "https://example.com/samples/fullstack-mern/1",
+   "title": "Sample job description: MERN Stack Developer",
+   "content": "Build features end to end with MongoDB, Express, React and Node.js. Strong JavaScript (ES6+), async/await and promises, React hooks (useState, useEffect), REST API design, Mongoose schemas. Git, npm, deploying full-stack apps."
+  },
+  {
+   "url": "https://example.com/samples/fullstack-mern/2",
+   "title": "Sample job description: Frontend-leaning Full Stack Engineer",
+   "content": "HTML5, CSS3 (flexbox, CSS grid, responsive design, Tailwind), JavaScript and TypeScript, React with state management. Calling APIs with fetch API or axios. Node.js and Express middleware on the backend. Jest unit tests."
+  },
+  {
+   "url": "https://example.com/samples/fullstack-mern/3",
+   "title": "Sample roadmap: MERN developer",
+   "content": "HTML, CSS, JavaScript basics; functions, scope and closures; promises and the event loop; fetch API; React and JSX; React hooks; data fetching in React; Node.js and npm; Express routing and middleware; REST API design; MongoDB and Mongoose; full-stack integration with CORS and environment config; deploy a MERN app."
+  },
+  {
+   "url": "https://example.com/samples/fullstack-mern/4",
+   "title": "Sample job description: Junior Full Stack Developer",
+   "content": "Required: HTML, CSS, JavaScript, React, Node.js, Git. Nice to have: MongoDB, Express, REST APIs."
+  },
+  {
+   "url": "https://example.com/samples/fullstack-mern/5",
+   "title": "Sample job description: Full Stack JavaScript Developer (agency)",
+   "content": "React.js and Next.js front ends; Node.js/Express APIs; MongoDB (NoSQL) data models with Mongoose; npm package management; HTTP requests and error handling; responsive design; version control with GitHub."
+  },
+  {
+   "url": "https://example.com/samples/fullstack-mern/6",
+   "title": "Sample curriculum: full-stack web development course",
+   "content": "Semantic HTML, CSS and flexbox, JavaScript (ES6), asynchronous JavaScript, AJAX and fetch, React (components, props, hooks), Node.js, npm, Express.js, RESTful APIs, MongoDB, Mongoose, full stack MERN project."
+  }
+ ]
+}

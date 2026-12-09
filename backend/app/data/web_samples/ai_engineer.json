@@ -1,0 +1,36 @@
+{
+ "_note": "Hand-written SAMPLE sources for mock mode and tests (no real postings). Shown to learners as 'Sample sources'. Live mode with SEARCH_API_KEY uses real search results instead.",
+ "role": "AI Engineer",
+ "sources": [
+  {
+   "url": "https://example.com/samples/ai-engineer/1",
+   "title": "Sample job description: AI Engineer (fintech)",
+   "content": "We build LLM features for customer support. You will write production Python, call LLM APIs (OpenAI API, open models) with structured outputs, and build retrieval-augmented generation (RAG) over our documents using embeddings and a vector database. Experience with prompt engineering and evaluation metrics for model outputs is required. Nice to have: FastAPI services, Docker, monitoring of latency and cost. Git and code review are part of daily work."
+  },
+  {
+   "url": "https://example.com/samples/ai-engineer/2",
+   "title": "Sample job description: Applied AI Engineer (health tech)",
+   "content": "Requirements: strong Python, pandas and NumPy; solid machine learning fundamentals (scikit-learn, supervised learning, overfitting); deep learning with PyTorch. You will fine-tune and evaluate models, work with large language models and deploy them (model deployment, MLOps, CI/CD). Linear algebra and probability background expected. Git required."
+  },
+  {
+   "url": "https://example.com/samples/ai-engineer/3",
+   "title": "Sample roadmap: becoming an AI engineer in 2026",
+   "content": "Start with Python and Git, then NumPy and pandas. Learn the math you need: linear algebra, probability, a little calculus. Cover machine learning basics with scikit-learn, then neural networks in PyTorch. Move on to LLM APIs, prompt engineering, embeddings and RAG, and finally AI agents with function calling and tool use. Ship a project."
+  },
+  {
+   "url": "https://example.com/samples/ai-engineer/4",
+   "title": "Sample job description: LLM Engineer (startup)",
+   "content": "You will design AI agents with tool calling, build RAG pipelines (chunking, vector search, pgvector) and run LLM evaluation. Must know Python, LLM APIs and prompt engineering. FastAPI and Docker experience is a plus. We care about observability and cost."
+  },
+  {
+   "url": "https://example.com/samples/ai-engineer/5",
+   "title": "Sample job description: Machine Learning Engineer (e-commerce)",
+   "content": "Python, SQL and pandas daily. Machine learning: recommendation models, scikit-learn, deep learning with TensorFlow or PyTorch. Containerization with Docker and Kubernetes, CI/CD, monitoring models in production. Git workflow. Some exposure to large language models and embeddings is welcome."
+  },
+  {
+   "url": "https://example.com/samples/ai-engineer/6",
+   "title": "Sample curriculum: generative AI engineering course",
+   "content": "Modules: Python refresher; working with LLM APIs and chat completions; prompting and prompt design; embeddings and vector stores; retrieval augmented generation; LLM agents and tool use with LangChain; evaluating LLM apps (evals); serving with FastAPI and deploying in Docker containers."
+  }
+ ]
+}

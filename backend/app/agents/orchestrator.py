@@ -16,7 +16,7 @@ from app.llm import router as llm_router
 from app.models import Goal, Job
 
 log = logging.getLogger(__name__)
-CURRICULUM_STAGES = ("reading", "designing", "checking", "scheduling")
+CURRICULUM_STAGES = ("reading", "researching", "designing", "checking", "scheduling")
 GENERIC_FAILURE = "Something went wrong while building your roadmap. Try again."
 
 
@@ -32,14 +32,15 @@ def build_curriculum(db: Session, job: Job) -> None:
     deadline = job.payload.get("deadline")
     with llm_router.log_to(db, goal.id):
         res = curriculum_agent.run(goal.goal_text, goal.weekly_hours, date.fromisoformat(deadline) if deadline else None,
-                                   goal.profile, progress=progress)
+                                   goal.profile, progress=progress, db=db)
     progress("scheduling", "Scheduling your weeks")
     parsed = {**res.data["parsed"], "fits": res.data["report"]["fits"]}
     goal.cluster_id = (parsed.get("template") or "custom")[:40]
     goal.parsed, goal.horizon_weeks = parsed, parsed["horizon_weeks"]
     goal.deadline = date.fromisoformat(parsed["deadline"])
     goal.plan_source, goal.plan_rationale = res.source[:40], res.rationale[:1000]
-    store_plan(db, goal.id, res.data["plan"], res.source)
+    cur = store_plan(db, goal.id, res.data["plan"], res.source)
+    cur.sources, cur.evidence_kind = res.data["sources"], res.data["evidence_kind"]
     goal.curriculum_status = "ready"
     db.commit()
 
