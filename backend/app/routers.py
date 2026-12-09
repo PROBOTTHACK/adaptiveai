@@ -4,6 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import llm, planner, questions
+from app.llm import router as llm_router
 from app.db import get_db
 from app.engine import graph
 from app.engine.branching import submit_attempt
@@ -122,7 +123,8 @@ def diagnostic(goal_id: int, body: DiagnosticIn, user: User = Depends(current_us
                db: Session = Depends(get_db)) -> dict:
     goal = _own_goal(db, goal_id, user)
     try:
-        confidences = submit_diagnostic(db, goal, body.answers, planner.propose_path)
+        with llm_router.log_to(db, goal.id):  # the planner's agent_runs row commits with the request
+            confidences = submit_diagnostic(db, goal, body.answers, planner.propose_path)
     except ValueError as e:
         raise HTTPException(409, str(e))
     db.commit()
@@ -167,7 +169,8 @@ def test_submit(item_id: int, body: SubmitIn, user: User = Depends(current_user)
     if attempt is None or attempt.item_id != item.id:
         raise HTTPException(404, "attempt not found")
     try:
-        result = submit_attempt(db, attempt, body.answers, planner.propose_review)
+        with llm_router.log_to(db, item.goal_id):
+            result = submit_attempt(db, attempt, body.answers, planner.propose_review)
     except ValueError as e:
         raise HTTPException(409, str(e))
     db.commit()

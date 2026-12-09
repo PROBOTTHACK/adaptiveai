@@ -1,0 +1,22 @@
+[
+  {
+    "why": "index out of range",
+    "output": "{\"answer_index\": 4}"
+  },
+  {
+    "why": "negative index",
+    "output": "{\"answer_index\": -1}"
+  },
+  {
+    "why": "letter instead of index",
+    "output": "{\"answer_index\": \"B\"}"
+  },
+  {
+    "why": "numeric string",
+    "output": "{\"answer_index\": \"1\"}"
+  },
+  {
+    "why": "missing field",
+    "output": "{\"answer\": 1}"
+  }
+]

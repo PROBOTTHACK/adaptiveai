@@ -1,4 +1,4 @@
-# AdaptiveAI Lite — read this first (keep it short)
+# AdaptiveAI — read this first (keep it short)
 
 Adaptive learning MVP: learner picks a goal (a cluster, e.g. "React Mastery") + deadline -> 1 question/concept diagnostic ->
 path of modules -> each module ends with a 5-question test. Pass = next module. Fail on a prerequisite concept ->
@@ -52,9 +52,14 @@ Windows without Make: `.venv\Scripts\python scripts\test_all.py` (see README for
   refresher proposals, question pools, profile on goals. Automated: 96 backend + 60 frontend tests, build, data check green.
   Not browser-verified; no live call made. Old SQLite DBs must be recreated (new columns).
 - Full (`docs/FULL_SPEC.md`, one milestone per session, decisions in `docs/DECISIONS.md`):
-  - [x] M1 (branch `feature/full-m1-graph-db`, not committed): per-goal graph tables + `GraphView` (`engine/graph_store.py`),
+  - [x] M1 (merged, PR #4): per-goal graph tables + `GraphView` (`engine/graph_store.py`),
     `mern` role template (`role_templates.py`), Alembic `0001` Lite baseline + `0002` graph; API migrates on start.
-    Automated: 124 backend + 87 frontend tests, data check, build green. Next: M2 (LLM router + `agent_runs`).
+  - [x] M2 (branch `feature/full-m2-llm-router`, not committed): `app/llm/` package (`complete_json` low-level,
+    `router.generate(task, messages, schema) -> AgentResult` in `app/agents/`), task profiles `backend/llm_tasks.yaml`,
+    `agent_runs` (Alembic `0003`, rows via `router.log_to(db)`), fixtures `tests/fixtures/llm/<task>.json` + `bad/`.
+    `migrate()` stamps unversioned DBs by the tables present (`db.REVISION_TABLES`: register each new revision).
+    Automated: 171 backend + 87 frontend tests, data check, build green; dev DB copy upgraded to `0003`.
+    Live smoke test is opt-in (`pytest -m live`), not run by Claude. Next: M3 (Curriculum Architect).
 - Gotchas: `make` not installed on Windows -> `.venv\Scripts\python scripts\test_all.py`. Only the newest attempt
   is submittable (409 otherwise). SPEC §7 notes: 100-350-word summary tolerance, only LLM lessons cached, live calls are synchronous
   (90s budget). `.env` lives at the repo root, values unquoted, read at API start. `DATABASE_URL` is relative to the API's cwd

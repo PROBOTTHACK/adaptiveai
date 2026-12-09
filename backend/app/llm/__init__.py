@@ -1,5 +1,6 @@
-"""LLM access: provider fallback (`complete_json`) + lesson generation. Mock mode / any failure -> template lesson.
-Path proposals and question pools (planner.py, questions.py) reuse `complete_json`; the engine validates them."""
+"""LLM access: provider fallback (`complete_json`, the low-level call) + lesson generation. Mock mode / any failure ->
+template lesson. Every feature calls `llm.router.generate(task, ...)`, which orders providers per task profile
+(`llm_tasks.yaml`), enforces budgets and the concurrency cap, and logs each call to `agent_runs`."""
 import json
 import logging
 import os
@@ -17,14 +18,15 @@ from app.engine import graph
 from app.models import ModuleContent
 
 log = logging.getLogger(__name__)
-PROVIDERS_FILE = Path(__file__).resolve().parents[1] / "providers.yaml"
+PROVIDERS_FILE = Path(__file__).resolve().parents[2] / "providers.yaml"
 SYSTEM_PROMPT = ("You are the content engine of a tutoring app. Output ONLY valid JSON matching the given shape. "
                  "No prose, no markdown fences.")
 SHAPE = ('{"title": str, "summary": str (150-250 words), "key_points": [3-5 str], '
          '"snippets": [1-2 {"language": str, "title": str, "code": str, "explanation": str}], '
          '"practice": {"title": str, "description": str, "steps": [str]}}')
 MIN_GAP_S, COOLDOWN_S, TIMEOUT_S = 2.0, 60.0, 60.0
-LESSON_BUDGET_S = 90.0  # total per lesson; no call or repair starts after it (the frontend waits 120s)
+# total per lesson (llm_tasks.yaml); no call or repair starts after it (the frontend waits 120s)
+LESSON_BUDGET_S = float(config.TASK_PROFILES["lesson"]["budget_s"])
 _cooldown_until: dict[str, float] = {}
 _last_call: dict[str, float] = {}  # provider name -> time of its last request
 
@@ -101,7 +103,8 @@ class _Unavailable(Exception):
     """429 / 5xx / timeout / network: put the provider in cooldown."""
 
 
-def _call(client: httpx.Client, p: dict, key: str, messages: list[dict], sleep, clock, timeout: float) -> str:
+def _call(client: httpx.Client, p: dict, key: str, messages: list[dict], sleep, clock, timeout: float,
+          temperature: float = 0.4) -> tuple[str, dict]:
     wait = float(p.get("min_interval", MIN_GAP_S)) - (clock() - _last_call.get(p["name"], float("-inf")))
     if wait > 0:
         sleep(wait)
@@ -109,40 +112,50 @@ def _call(client: httpx.Client, p: dict, key: str, messages: list[dict], sleep, 
     try:
         r = client.post(f"{p['base_url'].rstrip('/')}/chat/completions", timeout=timeout,
                         headers={"Authorization": f"Bearer {key}"},
-                        json={"model": p["model"], "messages": messages, "temperature": 0.4,
+                        json={"model": p["model"], "messages": messages, "temperature": temperature,
                               "response_format": {"type": "json_object"}})
     except httpx.HTTPError as e:
         raise _Unavailable(type(e).__name__) from e
     if r.status_code == 429 or r.status_code >= 500:
         raise _Unavailable(str(r.status_code))
     r.raise_for_status()
-    return r.json()["choices"][0]["message"]["content"]
+    body = r.json()
+    return body["choices"][0]["message"]["content"], body.get("usage") or {}
 
 
 def generate_lesson(concept_id: str, providers: list[dict] | None = None, client: httpx.Client | None = None,
                     sleep=time.sleep, clock=time.monotonic, budget_s: float = LESSON_BUDGET_S) -> tuple[dict, str]:
-    """Try providers in order; returns (lesson, served_by). All fail / budget used up -> (template, 'template')."""
+    """Try providers in order (task `lesson`); returns (lesson, served_by). All fail / budget used up ->
+    (template, 'template')."""
+    from app.llm import router
     user = f"Concept: {graph.concept_name(concept_id)}\nLevel: beginner\nShape: {SHAPE}"
-    lesson, by = complete_json(SYSTEM_PROMPT, user, Lesson, providers, client, sleep, clock, budget_s)
-    return (lesson, by) if lesson is not None else (template_lesson(concept_id), "template")
+    res = router.generate("lesson", router.messages(SYSTEM_PROMPT, user), Lesson, mode="live", providers=providers,
+                          client=client, sleep=sleep, clock=clock, budget_s=budget_s, agent="lesson",
+                          fallback=lambda: template_lesson(concept_id))
+    return res.data, res.source
 
 
 def complete_json(system: str, user: str, model: type[BaseModel], providers: list[dict] | None = None,
                   client: httpx.Client | None = None, sleep=time.sleep, clock=time.monotonic,
-                  budget_s: float = LESSON_BUDGET_S) -> tuple[dict | None, str]:
+                  budget_s: float = LESSON_BUDGET_S, temperature: float = 0.4,
+                  meta: dict | None = None) -> tuple[dict | None, str]:
     """Ask providers in order for JSON valid against `model`. Returns (data, provider) or (None, 'template').
-    A client created here is always closed; a passed-in client belongs to the caller."""
+    A client created here is always closed; a passed-in client belongs to the caller. `meta` (optional, filled in):
+    model, tokens_in, tokens_out of the successful call, or error = a short code (never a provider's message)."""
     providers = load_providers() if providers is None else providers
+    meta = {} if meta is None else meta
     if not any(os.getenv(p["key_env"]) for p in providers):
+        meta["error"] = "no_provider"
         return None, "template"  # no keys at all: no network, no client
     if client is None:
         with httpx.Client() as own:
-            return _complete(system, user, model, providers, own, sleep, clock, budget_s)
-    return _complete(system, user, model, providers, client, sleep, clock, budget_s)
+            return _complete(system, user, model, providers, own, sleep, clock, budget_s, temperature, meta)
+    return _complete(system, user, model, providers, client, sleep, clock, budget_s, temperature, meta)
 
 
 def _complete(system: str, user: str, model: type[BaseModel], providers: list[dict], client: httpx.Client, sleep,
-              clock, budget_s: float) -> tuple[dict | None, str]:
+              clock, budget_s: float, temperature: float, meta: dict) -> tuple[dict | None, str]:
+    meta["error"] = "all_failed"
     deadline = clock() + budget_s
     for p in _attempts(providers):
         key = os.getenv(p["key_env"], "")
@@ -154,10 +167,15 @@ def _complete(system: str, user: str, model: type[BaseModel], providers: list[di
                 remaining = deadline - clock()
                 if remaining <= 0:
                     log.warning("LLM budget of %ss used up; using the fallback", budget_s)
+                    meta["error"] = "budget"
                     return None, "template"
-                text = _call(client, p, key, messages, sleep, clock, min(TIMEOUT_S, remaining))
+                text, usage = _call(client, p, key, messages, sleep, clock, min(TIMEOUT_S, remaining), temperature)
+                meta["tokens_in"] = meta.get("tokens_in", 0) + int(usage.get("prompt_tokens") or 0)
+                meta["tokens_out"] = meta.get("tokens_out", 0) + int(usage.get("completion_tokens") or 0)
                 try:
-                    return model.model_validate(parse_json(text)).model_dump(), p["name"]
+                    data = model.model_validate(parse_json(text)).model_dump()
+                    meta.update(model=p["model"], error=None)
+                    return data, p["name"]
                 except (ValueError, ValidationError) as e:
                     messages += [{"role": "assistant", "content": text},
                                  {"role": "user", "content": f"Invalid output: {str(e)[:500]}. Return ONLY corrected JSON."}]
@@ -177,12 +195,15 @@ def get_lesson(db: Session, concept_id: str, mode: str | None = None) -> tuple[d
         return cached.content, cached.served_by
     if (mode or config.LLM_MODE) != "live":
         return template_lesson(concept_id), "mock"
+    from app.llm import router
     try:
-        lesson, served_by = generate_lesson(concept_id)
+        with router.log_to(db):
+            lesson, served_by = generate_lesson(concept_id)
     except Exception:  # never surface raw LLM errors
         log.exception("lesson generation crashed")
+        db.commit()  # keep the agent_runs row
         return template_lesson(concept_id), "template"
     if served_by != "template":
         db.add(ModuleContent(concept_id=concept_id, content=lesson, served_by=served_by))
-        db.commit()
+    db.commit()  # the cached lesson (if any) and the agent_runs row
     return lesson, served_by

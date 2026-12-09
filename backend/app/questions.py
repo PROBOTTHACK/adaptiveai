@@ -10,7 +10,8 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import config, llm
+from app import config
+from app.llm import router
 from app.engine import graph
 from app.models import QuestionPool
 
@@ -35,6 +36,12 @@ class MCQ(BaseModel):
 
 class QuestionSet(BaseModel):
     questions: list[MCQ] = Field(min_length=config.TEST_SIZE, max_length=2 * config.QUESTION_POOL_SIZE)
+
+
+class BlindAnswer(BaseModel):
+    """Router task `question_verify`: another provider answers a generated MCQ without its key (M6 discards the
+    question when this differs from `correct_index`)."""
+    answer_index: int = Field(ge=0, le=3, strict=True)
 
 
 def level_of(profile: dict | None) -> str:
@@ -69,8 +76,9 @@ def generate_pool(concept_id: str, level: str) -> tuple[list[dict] | None, str]:
             "exactly 4 distinct options, one correct, and a one-sentence explanation.\n"
             'Shape: {"questions": [{"question": str, "options": [str, str, str, str], "correct_index": 0-3, '
             '"explanation": str}]}')
-    data, by = llm.complete_json(SYSTEM, user, QuestionSet, budget_s=config.QUESTION_BUDGET_S)
-    return (to_pool(concept_id, level, data), by) if data else (None, by)
+    res = router.generate("question_generate", router.messages(SYSTEM, user), QuestionSet, mode="live",
+                          agent="questions")
+    return (to_pool(concept_id, level, res.data), res.source) if res.data else (None, res.source)
 
 
 def warm_pool(db: Session, concept_id: str, level: str, mode: str | None = None) -> str:
@@ -80,11 +88,14 @@ def warm_pool(db: Session, concept_id: str, level: str, mode: str | None = None)
     if db.get(QuestionPool, (concept_id, level)):
         return "cached"
     try:
-        questions, by = generate_pool(concept_id, level)
+        with router.log_to(db):
+            questions, by = generate_pool(concept_id, level)
     except Exception:  # never surface raw LLM errors; the bank stays in use
         log.exception("question pool generation crashed")
+        db.commit()  # keep the agent_runs row
         return "template"
     if questions is None:
+        db.commit()  # keep the agent_runs row
         return "template"
     db.add(QuestionPool(concept_id=concept_id, level=level, questions=questions, served_by=by))
     try:

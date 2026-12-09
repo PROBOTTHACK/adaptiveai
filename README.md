@@ -1,4 +1,4 @@
-# AdaptiveAI Lite
+# AdaptiveAI
 
 Adaptive learning MVP. A learner picks a goal (a cluster of concepts) and a deadline, takes a one-question-per-concept
 diagnostic and gets a path of modules. Each module ends with a 5-question test. Failing a test because of a weak
@@ -43,10 +43,12 @@ With GNU Make: `make api` and `make web`. The Vite dev server proxies `/api/*` t
 | Backend tests only | `cd backend; ..\.venv\Scripts\python -m pytest -q` | |
 | Frontend tests only | `cd frontend; npm test` | |
 | Data files | `.venv\Scripts\python scripts\check_data.py` | `make check` |
+| Live provider smoke test (opt-in, uses your `.env` keys, ~1 request per provider with a key) | `cd backend; ..\.venv\Scripts\python -m pytest -m live -q -s` | |
 
 Tests always run in mock mode on in-memory SQLite: they never touch your database or call an LLM provider (real
 provider keys from `.env` are removed for every test, even the ones that switch to live mode with a faked LLM).
-`test_all.py` stops at the first failing step and exits non-zero.
+`test_all.py` stops at the first failing step and exits non-zero. Tests marked `live` are the only ones that keep
+the keys; they are deselected unless you pass `-m live`.
 
 ## Configuration (`.env` at the repo root)
 | Variable | Default | Meaning |
@@ -92,6 +94,22 @@ Personalisation in live mode (all optional, all with a fallback):
 
 Sent to providers: concept names, scores, the text of wrongly answered questions, and the optional profile (level,
 background, what you want to build). Never your name or user id.
+
+### LLM routing and the call log
+Every LLM call goes through `backend/app/llm/router.py`: `generate(task, messages, schema)` returns an
+`AgentResult(data, source, rationale)`. Task profiles live in `backend/llm_tasks.yaml` (model IDs stay in
+`providers.yaml`): which providers a task prefers (the others follow as fallback), its time budget and temperature, plus a
+global cap on concurrent calls (`max_concurrency`). Current tasks: `lesson`, `path_plan`, `path_review`,
+`question_generate` (same order and budgets as before) and `question_verify` (never answered by the provider that wrote
+the question; used from M6). If no provider returns valid JSON in time, the feature uses its deterministic fallback.
+With `LLM_MODE=mock` the router serves `backend/tests/fixtures/llm/<task>.json` (the Lite features keep their own mock
+behaviour: template lesson, standard path, hand-written bank).
+
+Each call adds a row to `agent_runs` (task, agent, provider, model, tokens, latency, ok, fallback used, a short error
+code, never a provider's message). Look at it with any SQLite client, e.g. from `backend/`:
+```powershell
+..\.venv\Scripts\python -c "import sqlite3; [print(r) for r in sqlite3.connect('adaptiveai.db').execute('select task, provider, model, ok, error, latency_ms from agent_runs order by id desc limit 20')]"
+```
 
 ### Database migrations
 The schema is managed by Alembic (`backend/migrations/`). The API upgrades the database to the newest revision when it

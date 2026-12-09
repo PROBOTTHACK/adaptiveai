@@ -33,3 +33,48 @@ Appended per milestone. Newest at the bottom.
     e.g. built by `init_db`) before upgrading. Tests keep using `init_db` (`create_all`) on in-memory SQLite;
     `test_migrations.py` checks that `upgrade head` equals the models. Pre-L5 databases are still unsupported (as before).
 11. **New dependency:** `alembic` (requested by FULL_SPEC M1).
+
+## M2: LLM router + agent_runs (2026-12-09)
+
+1. **`app/llm.py` became the package `app/llm/`** (`__init__.py` = the old module, `router.py` new) so the router lives at
+   `llm/router.py` as FULL_SPEC §7 says while `from app import llm` and `llm.complete_json` keep working.
+2. **Task profiles in `backend/llm_tasks.yaml`**, a sibling of `providers.yaml` (whose list format and model IDs are
+   unchanged and pinned by a test). `prefer` names providers, not model tiers (`groq:fast` etc. are not used): each
+   provider keeps walking its own `model` + `fallback_models` chain. Providers not named in `prefer` follow in
+   `providers.yaml` order, so every task keeps the wide fallback.
+3. **Lite tasks are `lesson`, `path_plan`, `path_review`, `question_generate`**, with the old provider order and budgets
+   (90/45/12/90s) and temperature 0.4. `config.py` and `llm.LESSON_BUDGET_S` read the budgets from the yaml (one source).
+   SPEC §7's `lesson_compose` (Mistral first) is the grounded M7 lesson; the other SPEC tasks get profiles and fixtures
+   with the milestone that calls them, so no unused config ships now.
+4. **`question_verify`** profile: `exclude_generator: true`; `generate()` raises if the caller does not name the
+   generator, and never sends the task to it. If only the generator is available the result is "unverified"
+   (`data=None`). Disagreement logging per provider pair and the >30% demotion are M6 (they need the pipeline).
+5. **Mock mode.** The router serves `tests/fixtures/llm/<task>.json` (validated against the task schema; a broken fixture
+   -> fallback, error `bad_fixture:...`). The Lite features keep their own mock short-circuit (template lesson, standard
+   path, question bank) because "behaviour unchanged" is pinned by tests; the fixtures serve the M3+ agents and tests.
+6. **AgentResult** (`app/agents/__init__.py`): frozen dataclass `(data, source, rationale)`; `source` = provider name,
+   `mock` or `template`. Nothing valid -> `fallback()` if the caller passed one (source `template`), else `data=None`.
+   `rationale` is copied from the output's `rationale` field when it has one.
+7. **`agent_runs` rows ride on the caller's session.** `router.log_to(db, goal_id)` (a context variable) tells the
+   router where to add the row; the caller's commit saves it. Used by `get_lesson`, `warm_pool` and the diagnostic /
+   test-submit routes (planner). A separate session would fight SQLite's single writer during a request. A call made
+   with no session (scripts, unit tests) is only written to the log. A rolled-back request loses its row.
+8. **Errors are codes**: `no_provider`, `all_failed`, `budget`, `busy`, `bad_fixture:<Type>`, `crash:<Type>`.
+   Provider messages are never stored or returned. A crash (unexpected exception) is logged and re-raised, because the
+   existing callers already catch it and a test pins that `generate_lesson` raises.
+9. **Concurrency cap**: one process-wide `BoundedSemaphore(max_concurrency=4)` around each generation (all providers of
+   one call). Waiting for a slot counts against the task budget; no slot within the budget -> fallback (`busy`).
+10. **`complete_json`** gained two optional keyword arguments: `temperature` (from the profile) and `meta` (filled with
+    model, token usage and the error code for `agent_runs`). Positional use is unchanged. Tokens add up over every
+    attempt of the call (repairs and failed providers included).
+11. **`goal_id`** is set for planner calls (known from the route); lesson and question-pool rows have none, because
+    lessons and pools are cached per concept, not per goal.
+12. **Test changes forced by the new revision**: `test_migrations.py` now expects head `0003`, and its "Lite database"
+    fixture excludes `agent_runs` as well as the graph tables. No other existing test changed.
+13. **Stamping unversioned databases by the tables present.** `db.REVISION_TABLES` lists the tables each revision
+    creates; `migrate()` stamps the newest revision whose tables (and all older ones') exist, then upgrades. Before, an
+    M1 `create_all` database (graph tables, no `agent_runs`) was stamped `0001` and failed on `0002`. Every new revision
+    must be registered there; a test checks the list covers exactly the models.
+14. **Live smoke test** (`tests/test_live.py`, FULL_SPEC §12): marker `live`, deselected by `pytest.ini`
+    (`-m "not live"`), so `test_all.py` never calls a provider. Only `live` tests keep the `.env` keys. One fixed tiny
+    `path_review` prompt per provider with a key (no learner data), 60s budget, asserts an `ok` `agent_runs` row.
