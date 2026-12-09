@@ -1,0 +1,18 @@
+[
+ {
+  "why": "not JSON",
+  "output": "B, C, A"
+ },
+ {
+  "why": "empty list",
+  "output": "{\"answers\": []}"
+ },
+ {
+  "why": "letters",
+  "output": "{\"answers\": [\"A\", \"B\"]}"
+ },
+ {
+  "why": "missing field",
+  "output": "{\"answer\": [0, 1]}"
+ }
+]

@@ -6,6 +6,7 @@ import { api } from "../api.js";
 import { fmtDate, hours, plural } from "../lib/format.js";
 import { useDocumentTitle, useLoad } from "../lib/hooks.js";
 import { JobFailedError, jobRatio, pollJob, stageList } from "../lib/jobs.js";
+import { isOpenable, progressLabel, statusChip } from "../lib/nodes.js";
 import { evidenceLabel, nodeChips, roadmapSummary, safeUrl, sourceLabel, sourcesLabel, weekRows, weekSpan } from "../lib/roadmap.js";
 import * as I from "../ui/icons.jsx";
 import {
@@ -24,7 +25,7 @@ import {
 } from "../ui/kit.jsx";
 import { Page } from "../ui/Shell.jsx";
 
-function TopicCard({ node, continued = false }) {
+function TopicCard({ node, continued = false, onOpen }) {
   if (continued)
     return (
       <div className="flex items-center gap-2 rounded-tile border-[1.5px] border-dashed border-line px-4 py-3 text-sm text-ink-faint">
@@ -33,13 +34,26 @@ function TopicCard({ node, continued = false }) {
         <span>continues · {weekSpan(node)}</span>
       </div>
     );
+  const status = statusChip(node.status);
+  const openable = onOpen && isOpenable(node);
   return (
     <Card tone={node.kind === "project" ? "butter" : "surface"} radius="tile" pad="sm" className="flex flex-col gap-2">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <Heading as="h3" size="xs" className="min-w-0">
-          {node.title}
+          {openable ? (
+            <button type="button" onClick={() => onOpen(node.id)} className="cursor-pointer text-left underline-offset-2 hover:underline">
+              {node.title}
+            </button>
+          ) : (
+            node.title
+          )}
         </Heading>
         <span className="flex flex-wrap gap-1.5">
+          {status && (
+            <Chip tone={status.tone} size="sm" icon={node.status === "locked" ? I.Lock : undefined}>
+              {status.label}
+            </Chip>
+          )}
           {nodeChips(node).map((c) => (
             <Chip key={c.label} tone={c.tone} size="sm">
               {c.label}
@@ -92,7 +106,7 @@ function Sources({ curriculum }) {
   );
 }
 
-function WeekRow({ row, weekly }) {
+function WeekRow({ row, weekly, onOpen }) {
   return (
     <li className="grid gap-3 md:grid-cols-[140px_1fr]">
       <div className="flex items-baseline gap-2 md:flex-col md:gap-0.5">
@@ -105,7 +119,7 @@ function WeekRow({ row, weekly }) {
       </div>
       <div className="flex flex-col gap-2">
         {row.starts.map((n) => (
-          <TopicCard key={n.key} node={n} />
+          <TopicCard key={n.key} node={n} onOpen={onOpen} />
         ))}
         {row.continues.map((n) => (
           <TopicCard key={n.key} node={n} continued />
@@ -219,7 +233,7 @@ function FailedBuild({ goal, job, onRetried, onBack }) {
   );
 }
 
-export default function Roadmap({ goalId, onBack }) {
+export default function Roadmap({ goalId, onBack, onOpenNode }) {
   const { data, error, reload } = useLoad(() => api.curriculum(goalId), [goalId]);
   useDocumentTitle(`${data?.role ?? "Roadmap"} · AdaptiveAI`);
   if (error)
@@ -268,6 +282,7 @@ export default function Roadmap({ goalId, onBack }) {
             ["Planned time", hours(s.hours)],
             ["Schedule", `${plural(s.weeks, "week")} at ${hours(goal.weekly_hours)}/week`],
             ["Deadline", fmtDate(goal.deadline)],
+            ...(data.progress ? [["Progress", progressLabel(data.progress)]] : []),
           ]}
         />
         {data.rationale && <p className="m-0 text-sm text-ink-soft">{data.rationale}</p>}
@@ -275,13 +290,19 @@ export default function Roadmap({ goalId, onBack }) {
 
       <Sources curriculum={data} />
 
-      <Callout icon={I.Info}>
-        Lessons and tests for free-text roadmaps are coming next. The MERN tracks are fully playable today.
-      </Callout>
+      {data.progress?.complete ? (
+        <Callout tone="mastery" icon={I.Award} title="Roadmap complete">
+          <p className="m-0 mt-1">Every core topic is passed or skipped.</p>
+        </Callout>
+      ) : (
+        <Callout icon={I.Info}>
+          Open a topic that's ready: test out of it if you already know it, or learn it and take the topic test. Passing unlocks what comes next.
+        </Callout>
+      )}
 
       <ol className="m-0 flex list-none flex-col gap-6 p-0" aria-label="Weekly roadmap">
         {weekRows(data).map((row) => (
-          <WeekRow key={row.week} row={row} weekly={goal.weekly_hours} />
+          <WeekRow key={row.week} row={row} weekly={goal.weekly_hours} onOpen={onOpenNode} />
         ))}
       </ol>
     </Page>

@@ -70,11 +70,16 @@ Windows without Make: `.venv\Scripts\python scripts\test_all.py` (see README for
     `agents/orchestrator.py` (`run_job`, `build_curriculum`), roadmap builds in the background (`POST /goals` -> `{goal, job}`,
     `GET /jobs/{id}`, `POST /goals/{id}/curriculum/rebuild`), restart recovery, `GOAL_DAILY_LLM_CALLS` ceiling in
     the router, frontend build screen (`lib/jobs.js` polling). Not browser-verified; no live call.
-  - [x] M5 (branch `feature/full-m5-web`, PR pending): `services/web.py` (Tavily, `SEARCH_API_KEY`; sample
+  - [x] M5 (merged, PR #8): `services/web.py` (Tavily, `SEARCH_API_KEY`; sample
     sources in `data/web_samples/` otherwise), `engine/skills.py` + `data/skill_aliases.json` (evidence counted by
     Python), Alembic `0006` (`web_cache`, `curricula.sources/evidence_kind`), 5 build stages, evidence + sources in the
     roadmap UI. Automated: 330 backend + 99 frontend tests, data check, build green. Not browser-verified; no live
-    search or LLM call. Next: M6 (Assessment Agent).
+    search or LLM call.
+  - [x] M6 (branch `feature/full-m6-assessment`, PR pending): roadmap topics playable. `engine/node_assessment.py`
+    (pure rules), `agents/assessment.py` (lint, `node_questions` + blind `node_verify`, pools), `node_flow.py` +
+    `node_routes.py` (`/nodes/{id}/...`), job `build_questions`, banks `data/node_banks/` (MERN, AI Engineer),
+    Alembic `0007`, frontend `views/Node.jsx` + `lib/nodes.js`. Automated: 416 backend + 103 frontend tests, data
+    check, build green. Not browser-verified; no live call.
 - Gotchas: `make` not installed on Windows -> `.venv\Scripts\python scripts\test_all.py`. Only the newest attempt
   is submittable (409 otherwise). SPEC §7 notes: 100-350-word summary tolerance, only LLM lessons cached, live calls are synchronous
   (90s budget). `.env` lives at the repo root, values unquoted, read at API start. `DATABASE_URL` is relative to the API's cwd

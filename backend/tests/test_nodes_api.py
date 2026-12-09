@@ -1,0 +1,221 @@
+"""M6 acceptance: roadmap topics are playable. Diagnostic pass skips a topic, failing opens it, a passed gate unlocks
+the next topic (FULL_SPEC section 13). Mock mode unless stated."""
+import re
+
+from sqlalchemy import select
+
+from app import config, llm
+from app.agents import assessment
+from app.models import AgentRun, NodeAttempt, NodeQuestionPool, NodeState
+from app.node_flow import NEEDS_LIVE
+from test_roadmap import fake_llm, login, roadmap
+
+MERN = "MERN full stack developer in 4 months"
+
+
+def build(client, h, text=MERN):
+    goal_id = roadmap(client, h, text=text).json()["goal"]["id"]
+    return goal_id, client.get(f"/goals/{goal_id}/curriculum", headers=h).json()
+
+
+def node(cur, key):
+    return next(n for n in cur["nodes"] if n["key"] == key)
+
+
+def answers(make, attempt_id, wrong=lambda q: False):
+    """Correct answers (read server-side), except where `wrong(question)` is true."""
+    with make() as s:
+        qs = s.get(NodeAttempt, attempt_id).questions
+    return {q["id"]: (q["correct_index"] + 1) % 4 if wrong(q) else q["correct_index"] for q in qs}
+
+
+def take(client, make, h, node_id, kind, wrong=lambda q: False):
+    started = client.post(f"/nodes/{node_id}/{kind}/start", headers=h)
+    assert started.status_code == 200, started.text
+    body = started.json()
+    res = client.post(f"/nodes/{node_id}/{kind}/submit", headers=h,
+                      json={"attempt_id": body["attempt_id"], "answers": answers(make, body["attempt_id"], wrong)})
+    assert res.status_code == 200, res.text
+    return body, res.json()
+
+
+def test_acceptance_skip_open_gate_unlock(api):
+    client, make = api
+    h = login(client)
+    goal_id, cur = build(client, h)
+    assert cur["progress"] == {"done": 0, "total": len(cur["nodes"]), "complete": False}
+    html = node(cur, "html_basics")
+    assert html["status"] == "pending_diagnostic" and node(cur, "css_basics")["status"] == "locked"
+
+    started, res = take(client, make, h, html["id"], "diagnostic")
+    assert 6 <= len(started["questions"]) <= 8
+    assert all("correct_index" not in q and "explanation" not in q for q in started["questions"])
+    assert {q["subtopic"] for q in started["questions"]} == {"Document structure", "Semantic elements", "Forms"}
+    assert (res["outcome"], res["passed"]) == ("skipped", True) and "css_basics" in res["unlocked"]
+    assert all("explanation" in q for q in res["per_question"])  # answers only after submitting
+
+    css = node(client.get(f"/goals/{goal_id}/curriculum", headers=h).json(), "css_basics")
+    _, res = take(client, make, h, css["id"], "diagnostic", wrong=lambda q: True)
+    assert res["outcome"] == "open" and len(res["weak_subtopics"]) == 3 and res["unlocked"] == []
+    detail = client.get(f"/nodes/{css['id']}", headers=h).json()
+    assert detail["status"] == "open" and detail["can_gate"] and not detail["can_diagnose"]
+    assert client.post(f"/nodes/{css['id']}/diagnostic/start", headers=h).status_code == 409
+
+    gate, res = take(client, make, h, css["id"], "gate")
+    reviews = [q for q in gate["questions"] if q["review"]]
+    assert len(gate["questions"]) == 6 and len(reviews) == 1 and reviews[0]["subtopic"] == "Review"
+    assert res["outcome"] == "passed" and res["review"] == {"node_key": "html_basics", "correct": True}
+    cur = client.get(f"/goals/{goal_id}/curriculum", headers=h).json()
+    assert node(cur, "css_basics")["status"] == "passed" and cur["progress"]["done"] == 2
+    assert node(cur, "js_basics")["status"] == "pending_diagnostic"  # html + css done -> next topic opens
+
+
+def test_partial_skip_keeps_only_weak_subtopics_and_a_failed_gate_retries(api):
+    client, make = api
+    h = login(client)
+    _, cur = build(client, h)
+    html = node(cur, "html_basics")
+    _, res = take(client, make, h, html["id"], "diagnostic", wrong=lambda q: q["subtopic"] == "s1")
+    assert res["outcome"] == "partial" and [w["title"] for w in res["weak_subtopics"]] == ["Semantic elements"]
+    detail = client.get(f"/nodes/{html['id']}", headers=h).json()
+    assert detail["status"] == "partial" and detail["weak_subtopics"] == [{"key": "s1", "title": "Semantic elements"}]
+    gate, res = take(client, make, h, html["id"], "gate", wrong=lambda q: True)
+    assert res["outcome"] == "partial" and not res["passed"] and res["unlocked"] == []
+    retry = client.post(f"/nodes/{html['id']}/gate/start", headers=h).json()
+    assert retry["attempt_id"] != gate["attempt_id"]
+
+
+def test_attempt_rules_and_ownership(api):
+    client, make = api
+    h = login(client)
+    _, cur = build(client, h)
+    html = node(cur, "html_basics")
+    first = client.post(f"/nodes/{html['id']}/diagnostic/start", headers=h).json()
+    second = client.post(f"/nodes/{html['id']}/diagnostic/start", headers=h).json()
+    stale = client.post(f"/nodes/{html['id']}/diagnostic/submit", headers=h,
+                        json={"attempt_id": first["attempt_id"], "answers": {}})
+    assert stale.status_code == 409
+    ok = client.post(f"/nodes/{html['id']}/diagnostic/submit", headers=h,
+                     json={"attempt_id": second["attempt_id"], "answers": answers(make, second["attempt_id"])})
+    assert ok.status_code == 200
+    again = client.post(f"/nodes/{html['id']}/diagnostic/submit", headers=h,
+                        json={"attempt_id": second["attempt_id"], "answers": {}})
+    assert again.status_code == 409
+    assert client.post(f"/nodes/{html['id']}/gate/start", headers=h).status_code == 409  # skipped: no gate
+    assert client.post(f"/nodes/{node(cur, 'react_hooks')['id']}/diagnostic/start", headers=h).status_code == 409
+    assert client.post(f"/nodes/{html['id']}/diagnostic/submit", headers=h,
+                       json={"attempt_id": 999, "answers": {}}).status_code == 404
+    eve = login(client, "eve")
+    assert client.get(f"/nodes/{html['id']}", headers=eve).status_code == 404
+    assert client.post(f"/nodes/{html['id']}/diagnostic/start", headers=eve).status_code == 404
+    assert client.post(f"/nodes/{html['id']}/bogus/start", headers=h).status_code == 404
+
+
+def test_start_learning_without_a_diagnostic(api):
+    client, _ = api
+    h = login(client)
+    _, cur = build(client, h)
+    html = node(cur, "html_basics")
+    opened = client.post(f"/nodes/{html['id']}/learn", headers=h).json()
+    assert opened["status"] == "open" and opened["can_gate"]
+    assert client.post(f"/nodes/{html['id']}/learn", headers=h).status_code == 409
+
+
+def test_projects_are_marked_done_and_finish_the_roadmap(api):
+    client, make = api
+    h = login(client)
+    goal_id, cur = build(client, h)
+    cap = next(n for n in cur["nodes"] if n["kind"] == "project")
+    assert client.post(f"/nodes/{cap['id']}/complete", headers=h).status_code == 409  # still locked
+    assert client.post(f"/nodes/{cap['id']}/diagnostic/start", headers=h).status_code == 409
+    with make() as s:
+        for row in s.scalars(select(NodeState).where(NodeState.goal_id == goal_id)):
+            row.status = "open" if row.node_id == cap["id"] else "passed"
+        s.commit()
+    done = client.post(f"/nodes/{cap['id']}/complete", headers=h).json()
+    assert done["goal_complete"] and done["node"]["status"] == "passed"
+    assert client.get(f"/goals/{goal_id}/curriculum", headers=h).json()["progress"]["complete"]
+
+
+def test_ai_engineer_is_playable_offline_and_other_roadmaps_say_why_not(api):
+    client, make = api
+    h = login(client)
+    _, ai = build(client, h, "AI Engineer in 12 weeks")
+    first = next(n for n in ai["nodes"] if n["status"] == "pending_diagnostic")
+    _, res = take(client, make, h, first["id"], "diagnostic")
+    assert res["outcome"] == "skipped"
+    _, da = build(client, h, "data analyst in 12 weeks")
+    first = next(n for n in da["nodes"] if n["status"] == "pending_diagnostic")
+    detail = client.get(f"/nodes/{first['id']}", headers=h).json()
+    assert detail["needs_live"] and not detail["has_questions"]
+    blocked = client.post(f"/nodes/{first['id']}/diagnostic/start", headers=h)
+    assert blocked.status_code == 409 and blocked.json()["detail"] == NEEDS_LIVE
+
+
+def test_track_goals_have_no_topic_states(api):
+    client, _ = api
+    h = login(client)
+    body = client.post("/goals", headers=h, json={"cluster_id": "react", "deadline": "2027-06-01",
+                                                  "weekly_hours": 5}).json()
+    cur = client.get(f"/goals/{body['goal']['id']}/curriculum", headers=h).json()
+    assert cur["progress"] is None and all(n["status"] is None for n in cur["nodes"])
+    assert client.get(f"/nodes/{cur['nodes'][0]['id']}", headers=h).status_code == 404
+
+
+# --- live: questions are generated + verified in background jobs ---
+
+def live_llm(monkeypatch, sent, fail_questions=False):
+    """Curriculum fixtures; node questions cover however many subtopics the prompt lists; verify agrees."""
+    fake_llm(monkeypatch, sent=sent)
+    roadmap_fake = llm.complete_json
+
+    def complete(system, user, schema, **kw):
+        if schema is assessment.NodeQuestionSet:
+            sent.append(user)
+            if fail_questions:
+                raise RuntimeError("provider down")
+            kw["meta"].update(model="m1")
+            n = len(re.findall(r"^\d+\. ", user, re.M))
+            qs = [{"subtopic": i % n + 1, "question": f"Generated question number {i}?",
+                   "options": [f"right {i}", f"w{i}a", f"w{i}b", f"w{i}c"], "correct_index": 0,
+                   "explanation": "e"} for i in range(max(8, n))]
+            return {"questions": qs}, kw["providers"][0]["name"]
+        if schema is assessment.BlindAnswers:
+            kw["meta"].update(model="m1")
+            return {"answers": [0] * len(re.findall(r"^Q\d+\.", user, re.M))}, kw["providers"][0]["name"]
+        return roadmap_fake(system, user, schema, **kw)
+
+    monkeypatch.setattr(llm, "complete_json", complete)
+
+
+def test_live_first_topics_get_verified_pools_after_the_build(api, monkeypatch):
+    client, make = api
+    monkeypatch.setattr(config, "LLM_MODE", "live")
+    sent = []
+    live_llm(monkeypatch, sent)
+    h = login(client, "Zelda Quartermain")
+    goal_id, cur = build(client, h, "become a pastry chef")  # no template: the LLM plan, no bank
+    first = next(n for n in cur["nodes"] if n["status"] == "pending_diagnostic")
+    started = client.post(f"/nodes/{first['id']}/diagnostic/start", headers=h).json()
+    assert started["questions"] and all("Generated question" in q["question"] for q in started["questions"])
+    with make() as s:
+        pools = list(s.scalars(select(NodeQuestionPool)))
+        runs = [(r.task, r.provider) for r in s.scalars(select(AgentRun).where(AgentRun.task.like("node_%")))]
+    assert pools and all(p.scope.startswith("cur:") for p in pools)
+    assert ("node_questions", "groq") in runs and ("node_verify", "openrouter") in runs
+    assert not any("Zelda" in prompt for prompt in sent)
+
+
+def test_live_missing_pool_shows_preparing_then_works(api, monkeypatch):
+    client, make = api
+    monkeypatch.setattr(config, "LLM_MODE", "live")
+    sent = []
+    live_llm(monkeypatch, sent, fail_questions=True)
+    h = login(client)
+    goal_id, cur = build(client, h, "become a pastry chef")
+    first = next(n for n in cur["nodes"] if n["status"] == "pending_diagnostic")
+    live_llm(monkeypatch, sent)  # the provider is back
+    prep = client.post(f"/nodes/{first['id']}/diagnostic/start", headers=h).json()
+    assert prep["status"] == "preparing" and prep["job_id"]
+    assert client.get(f"/jobs/{prep['job_id']}", headers=h).json()["status"] == "done"  # ran after the response
+    assert client.post(f"/nodes/{first['id']}/diagnostic/start", headers=h).json()["questions"]

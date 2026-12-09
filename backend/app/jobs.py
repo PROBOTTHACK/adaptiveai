@@ -6,7 +6,7 @@ job that already exists. `error` is learner-facing text; provider messages never
 """
 from datetime import datetime, timezone
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.models import Goal, Job
@@ -28,6 +28,17 @@ def enqueue(db: Session, type: str, key: str, goal_id: int | None = None, payloa
         db.add(job)
         db.flush()
     return job
+
+
+def enqueue_next(db: Session, type: str, base_key: str, goal_id: int | None = None,
+                 payload: dict | None = None) -> Job:
+    """The newest job for `base_key` when it is queued, running or done; after a failure (or none yet) a new one with
+    the next attempt number ("<base_key>:<n>"). Flushes; the caller commits."""
+    latest = db.scalar(select(Job).where(Job.key.like(f"{base_key}:%")).order_by(Job.id.desc()).limit(1))
+    if latest is not None and latest.status != "failed":
+        return latest
+    n = db.scalar(select(func.count()).select_from(Job).where(Job.key.like(f"{base_key}:%"))) + 1
+    return enqueue(db, type, f"{base_key}:{n}", goal_id, payload)
 
 
 def latest_for_goal(db: Session, goal_id: int, type: str) -> Job | None:

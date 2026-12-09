@@ -157,6 +157,17 @@ priority (`must_have` = core, `nice_to_have` = optional), `kind` (`topic` | `pro
   (`backend/app/data/web_samples/`) are used and labelled "Sample sources". Skill mentions are counted with the skill
   dictionary `backend/app/data/skill_aliases.json`, so each topic shows real counts ("In 4 of 6 sources") and the
   roadmap lists its sources. The LLM only sees those counts, never page text.
+- **Playing a roadmap (M6).** Topics whose prerequisites are done are *ready*: **Test out** (a 6-8 question
+  diagnostic over every subtopic: >= 75% with no subtopic under 40% skips the topic; >= 50% keeps only the weak
+  subtopics; otherwise the topic opens) or **Start learning**. An open topic shows a study checklist (lessons arrive in
+  M7) and the **topic test**: 5 questions, weak subtopics first, plus one uncounted review question from an earlier
+  topic; 70% passes and unlocks the topics that depend on it. Projects are marked done. Endpoints: `GET /nodes/{id}`,
+  `POST /nodes/{id}/diagnostic/start|submit`, `/gate/start|submit`, `/learn`, `/complete`.
+- **Questions:** mock mode uses hand-written banks for the MERN and AI Engineer roadmaps
+  (`backend/app/data/node_banks/`); Data Analyst and Backend need live mode. In live mode the Assessment Agent writes
+  questions per topic (`node_questions`), a second provider answers them blind (`node_verify`), and only matching
+  questions are kept (>= 6, every subtopic covered). Pools are built in background jobs when a topic becomes ready;
+  a test that starts before its pool exists shows "Preparing your questions…".
 - A restart of the API marks unfinished builds failed ("interrupted"), so they can be retried. One worker only.
 - **Daily LLM ceiling:** at most `GOAL_DAILY_LLM_CALLS` (default 60) real LLM calls per goal per UTC day; past it the
   template/fallback is used and the call is logged in `agent_runs` with error `goal_budget`.

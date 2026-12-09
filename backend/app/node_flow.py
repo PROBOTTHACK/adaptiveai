@@ -1,0 +1,232 @@
+"""Roadmap topic flow (M6): DB glue between the API, the pure rules (`engine/node_assessment.py`) and question pools
+(`agents/assessment.py`). Python decides every status change; answers stay server-side until a submit.
+"""
+import random
+from datetime import datetime, timezone
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app import config, jobs, questions
+from app.agents import assessment
+from app.engine import node_assessment as rules
+from app.engine.graph_store import GraphView, active_curriculum
+from app.models import Curriculum, Goal, Node, NodeAttempt, NodeState, Subtopic
+
+NEEDS_LIVE = "Tests for this roadmap need live mode (LLM_MODE=live): no hand-written questions exist for it yet."
+PREPARING = "Preparing your questions. This usually takes under a minute."
+
+
+class FlowError(Exception):
+    """A request the current state doesn't allow (the API answers 409 with this message)."""
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def topics(db: Session, cur: Curriculum) -> list[dict]:
+    """The curriculum's topics as rule dicts, in roadmap order, with node ids."""
+    nodes = list(db.scalars(select(Node).where(Node.curriculum_id == cur.id).order_by(Node.position)))
+    subs: dict[int, list[dict]] = {n.id: [] for n in nodes}
+    for s in db.scalars(select(Subtopic).where(Subtopic.node_id.in_(subs)).order_by(Subtopic.position)):
+        subs[s.node_id].append({"key": s.key, "title": s.title})
+    view = GraphView(db, cur.goal_id)
+    return [{"id": n.id, "key": n.key, "title": n.title, "summary": n.summary, "kind": n.kind, "priority": n.priority,
+             "prereqs": view.prereqs(n.key), "subtopics": subs[n.id]} for n in nodes]
+
+
+def ensure_states(db: Session, goal: Goal) -> tuple[list[dict], dict[str, NodeState], list[str]]:
+    """Create missing NodeState rows for the active curriculum and apply unlocks. Flushes.
+    Returns (topics, {key: state}, keys unlocked now)."""
+    cur = active_curriculum(db, goal.id)
+    if cur is None:
+        return [], {}, []
+    tops = topics(db, cur)
+    rows = {s.node_id: s for s in db.scalars(select(NodeState).where(NodeState.goal_id == goal.id))}
+    by_key: dict[str, NodeState] = {}
+    for t in tops:
+        row = rows.get(t["id"])
+        if row is None:
+            row = NodeState(goal_id=goal.id, node_id=t["id"], status="locked", weak_subtopics=[])
+            db.add(row)
+        by_key[t["key"]] = row
+    statuses, unlocked = rules.refresh_unlocks(tops, {k: s.status for k, s in by_key.items()})
+    for k in unlocked:
+        by_key[k].status, by_key[k].updated_at = statuses[k], _now()
+    db.flush()
+    return tops, by_key, unlocked
+
+
+def db_curriculum(db: Session, node: Node) -> Curriculum:
+    return db.get(Curriculum, node.curriculum_id)
+
+
+def topic_for(db: Session, node: Node) -> tuple[Goal, Curriculum, dict, NodeState, list[dict], dict[str, NodeState]]:
+    cur = db.get(Curriculum, node.curriculum_id)
+    goal = db.get(Goal, cur.goal_id)
+    tops, states, _ = ensure_states(db, goal)
+    topic = next(t for t in tops if t["id"] == node.id)
+    return goal, cur, topic, states[topic["key"]], tops, states
+
+
+def _template(goal: Goal) -> str | None:
+    return goal.cluster_id if goal.cluster_id in assessment.bank_templates() else None
+
+
+def _pool(db: Session, goal: Goal, cur: Curriculum, topic: dict) -> tuple[list[dict], str]:
+    return assessment.pool_for(db, assessment.scope_for(goal, cur), _template(goal), topic["key"],
+                               questions.level_of(goal.profile))
+
+
+def queue_question_jobs(db: Session, goal: Goal, keys: list[str]) -> list[int]:
+    """Live mode: queue pool builds for these topics when they have no questions yet (lazy, FULL_SPEC section 9)."""
+    if config.LLM_MODE != "live" or not keys:
+        return []
+    cur = active_curriculum(db, goal.id)
+    level, scope = questions.level_of(goal.profile), assessment.scope_for(goal, cur)
+    out = []
+    for t in topics(db, cur):
+        if t["key"] in keys and t["kind"] != "project" and not _pool(db, goal, cur, t)[0]:
+            job = jobs.enqueue_next(db, "build_questions", f"build_questions:{scope}:{t['key']}:{level}", goal.id,
+                                    {"node_id": t["id"], "scope": scope, "level": level})
+            if job.status in jobs.ACTIVE:
+                out.append(job.id)
+    return out
+
+
+def _latest(db: Session, goal_id: int, node_id: int, kind: str) -> NodeAttempt | None:
+    return db.scalar(select(NodeAttempt).where(NodeAttempt.goal_id == goal_id, NodeAttempt.node_id == node_id,
+                                               NodeAttempt.kind == kind).order_by(NodeAttempt.id.desc()).limit(1))
+
+
+def _titles(topic: dict) -> dict[str, str]:
+    return {s["key"]: s["title"] for s in topic["subtopics"]}
+
+
+def start(db: Session, node: Node, kind: str, rng: random.Random | None = None) -> dict:
+    """Start a diagnostic or gate test: {attempt_id, kind, questions (no answers)} or {status: preparing, job_id}."""
+    goal, cur, topic, state, tops, states = topic_for(db, node)
+    if topic["kind"] == "project":
+        raise FlowError("Projects have no test: mark the project done when you've built it.")
+    if kind == "diagnostic" and state.status != "pending_diagnostic":
+        raise FlowError("The diagnostic is only available before you start a topic.")
+    if kind == "gate" and state.status not in rules.LEARNING:
+        raise FlowError("The topic test opens once you've started learning this topic.")
+    pool, _ = _pool(db, goal, cur, topic)
+    if not pool:
+        if config.LLM_MODE != "live":
+            raise FlowError(NEEDS_LIVE)
+        job_ids = queue_question_jobs(db, goal, [topic["key"]])
+        db.commit()
+        return {"status": "preparing", "job_id": job_ids[0] if job_ids else None, "message": PREPARING}
+    rng = rng or random.Random()
+    keys = [s["key"] for s in topic["subtopics"]]
+    if kind == "diagnostic":
+        qs = rules.build_diagnostic(pool, keys, rng)
+    else:
+        seen = {q["id"] for a in db.scalars(select(NodeAttempt).where(NodeAttempt.goal_id == goal.id,
+                                                                       NodeAttempt.node_id == node.id))
+                for q in a.questions}
+        qs = rules.build_gate(pool, state.weak_subtopics or [], seen, rng, _review_question(db, goal, cur, tops,
+                                                                                            states, topic, rng))
+    attempt = NodeAttempt(goal_id=goal.id, node_id=node.id, kind=kind, questions=qs)
+    db.add(attempt)
+    db.commit()
+    return {"attempt_id": attempt.id, "kind": kind, "questions": rules.client_view(qs, _titles(topic))}
+
+
+def _review_question(db, goal, cur, tops, states, topic, rng) -> dict | None:
+    """One question from a random earlier passed/skipped topic (spaced review), if any has questions."""
+    earlier = [t for t in tops if t["kind"] != "project" and t["key"] != topic["key"]
+               and states[t["key"]].status in rules.DONE]
+    rng.shuffle(earlier)
+    for t in earlier:
+        pool, _ = _pool(db, goal, cur, t)
+        if pool:
+            q = rng.choice(pool)
+            return {**q, "id": f"review:{q['id']}", "node_key": t["key"]}
+    return None
+
+
+def submit(db: Session, node: Node, kind: str, attempt_id: int, responses: dict[str, int]) -> dict:
+    """Grade the newest attempt and apply the outcome. Returns the result with answers + explanations."""
+    goal, cur, topic, state, tops, states = topic_for(db, node)
+    attempt = db.get(NodeAttempt, attempt_id)
+    if attempt is None or attempt.node_id != node.id or attempt.kind != kind or attempt.goal_id != goal.id:
+        raise LookupError("attempt not found")
+    latest = _latest(db, goal.id, node.id, kind)
+    if attempt.submitted_at is not None or latest.id != attempt.id:
+        raise FlowError("This test was already submitted or replaced by a newer one. Start a new one.")
+    expected = state.status == "pending_diagnostic" if kind == "diagnostic" else state.status in rules.LEARNING
+    if not expected:
+        raise FlowError("This topic has moved on since the test started. Start a new one.")
+    graded = rules.grade_node(attempt.questions, {k: v for k, v in responses.items() if isinstance(v, int)})
+    if kind == "diagnostic":
+        outcome, weak = rules.diagnostic_outcome(graded["score"], graded["per_subtopic"])
+    else:
+        outcome, weak = rules.gate_outcome(graded["score"], graded["per_subtopic"], state.status)
+    attempt.responses, attempt.score, attempt.per_subtopic = responses, graded["score"], graded["per_subtopic"]
+    attempt.outcome, attempt.review, attempt.submitted_at = outcome, graded["review"], _now()
+    state.status, state.weak_subtopics, state.updated_at = outcome, weak, _now()
+    db.flush()
+    _, _, unlocked = ensure_states(db, goal)
+    job_ids = queue_question_jobs(db, goal, unlocked)
+    db.commit()
+    titles = _titles(topic)
+    return {"kind": kind, "outcome": outcome, "score": graded["score"], "passed": outcome in rules.DONE,
+            "per_subtopic": [{"key": k, "title": titles.get(k, k), "score": s}
+                             for k, s in graded["per_subtopic"].items()],
+            "weak_subtopics": [{"key": k, "title": titles.get(k, k)} for k in weak],
+            "per_question": graded["per_question"], "review": graded["review"],
+            "unlocked": unlocked, "job_ids": job_ids,
+            "goal_complete": rules.goal_complete(tops, {k: s.status for k, s in states.items()})}
+
+
+def learn(db: Session, node: Node) -> NodeState:
+    """Skip the diagnostic and open the whole topic."""
+    _, _, topic, state, _, _ = topic_for(db, node)
+    if state.status != "pending_diagnostic":
+        raise FlowError("Only a topic waiting for its diagnostic can be opened this way.")
+    state.status, state.weak_subtopics, state.updated_at = "open", [], _now()
+    db.commit()
+    return state
+
+
+def complete_project(db: Session, node: Node) -> dict:
+    goal, _, topic, state, _, _ = topic_for(db, node)
+    if topic["kind"] != "project" or state.status != "open":
+        raise FlowError("Only an open project can be marked done.")
+    state.status, state.updated_at = "passed", _now()
+    db.flush()
+    tops, states, unlocked = ensure_states(db, goal)
+    job_ids = queue_question_jobs(db, goal, unlocked)
+    db.commit()
+    return {"unlocked": unlocked, "job_ids": job_ids,
+            "goal_complete": rules.goal_complete(tops, {k: s.status for k, s in states.items()})}
+
+
+def node_out(db: Session, node: Node) -> dict:
+    goal, cur, topic, state, tops, states = topic_for(db, node)
+    db.commit()
+    titles = {t["key"]: t["title"] for t in tops}
+    last = {k: _latest(db, goal.id, node.id, k) for k in ("diagnostic", "gate")}
+    has_questions = topic["kind"] != "project" and bool(_pool(db, goal, cur, topic)[0])
+    return {"id": node.id, "goal_id": goal.id, "key": topic["key"], "title": topic["title"],
+            "summary": topic["summary"], "kind": topic["kind"], "priority": topic["priority"],
+            "status": state.status, "subtopics": topic["subtopics"],
+            "weak_subtopics": [{"key": k, "title": _titles(topic).get(k, k)} for k in state.weak_subtopics or []],
+            "prereqs": [{"key": p, "title": titles.get(p, p), "status": states[p].status}
+                        for p in topic["prereqs"] if p in states],
+            "can_diagnose": state.status == "pending_diagnostic" and topic["kind"] != "project",
+            "can_gate": state.status in rules.LEARNING and topic["kind"] != "project",
+            "has_questions": has_questions, "needs_live": not has_questions and config.LLM_MODE != "live"
+            and topic["kind"] != "project",
+            "last": {k: ({"score": a.score, "outcome": a.outcome} if a and a.submitted_at else None)
+                     for k, a in last.items()}}
+
+
+def progress(tops: list[dict], states: dict[str, NodeState]) -> dict:
+    statuses = {k: s.status for k, s in states.items()}
+    return {"done": sum(1 for s in statuses.values() if s in rules.DONE), "total": len(tops),
+            "complete": rules.goal_complete(tops, statuses)}
