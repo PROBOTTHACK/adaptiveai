@@ -21,6 +21,8 @@ log = logging.getLogger(__name__)
 CURRICULUM_STAGES = ("reading", "researching", "designing", "checking", "scheduling")
 GENERIC_FAILURE = "Something went wrong while building your roadmap. Try again."
 QUESTIONS_FAILED = "We couldn't prepare questions for this topic right now. Try again in a minute."
+LESSONS_FAILED = "We couldn't prepare this lesson right now. Try again in a minute."
+FAILURES = {"build_questions": QUESTIONS_FAILED, "build_syllabus": LESSONS_FAILED, "build_lesson": LESSONS_FAILED}
 
 
 def build_curriculum(db: Session, job: Job) -> list[int]:
@@ -67,7 +69,31 @@ def build_questions(db: Session, job: Job) -> list[int]:
     return []
 
 
-HANDLERS = {"build_curriculum": build_curriculum, "build_questions": build_questions}
+def build_syllabus(db: Session, job: Job) -> list[int]:
+    """DeepDive Agent for one topic, then prefetch its first lesson (FULL_SPEC 2.3, section 9)."""
+    from app import lesson_flow
+    node = db.get(Node, job.payload["node_id"])
+    if node is None:
+        raise ValueError("This topic no longer exists.")
+    jobs.set_progress(db, job, "planning", 1, 1, "Planning your lessons")
+    with llm_router.log_to(db, job.goal_id):
+        return lesson_flow.build_syllabus_job(db, node, job.payload["level"])
+
+
+def build_lesson(db: Session, job: Job) -> list[int]:
+    """Content Agent for one lesson: gather sources, compose, store (FULL_SPEC 2.4)."""
+    from app import lesson_flow
+    node = db.get(Node, job.payload["node_id"])
+    if node is None:
+        raise ValueError("This topic no longer exists.")
+    jobs.set_progress(db, job, "writing", 1, 1, "Reading sources and writing the lesson")
+    with llm_router.log_to(db, job.goal_id):
+        lesson_flow.build_lesson_job(db, node, job.payload["lesson_key"], job.payload["level"], job.payload["scope"])
+    return []
+
+
+HANDLERS = {"build_curriculum": build_curriculum, "build_questions": build_questions,
+            "build_syllabus": build_syllabus, "build_lesson": build_lesson}
 
 
 def _failed(db: Session, job_id: int, message: str) -> None:
@@ -96,6 +122,6 @@ def run_job(bind, job_id: int) -> None:
             _failed(db, job_id, str(e))
         except Exception:  # anything else: log it, never show it
             log.exception("job %s (%s) crashed", job_id, job.type)
-            _failed(db, job_id, GENERIC_FAILURE if job.type == "build_curriculum" else QUESTIONS_FAILED)
+            _failed(db, job_id, FAILURES.get(job.type, GENERIC_FAILURE))
     for follow_up in follow_ups:
         run_job(bind, follow_up)

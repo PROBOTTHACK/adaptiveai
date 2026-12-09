@@ -33,7 +33,7 @@ def topics(db: Session, cur: Curriculum) -> list[dict]:
         subs[s.node_id].append({"key": s.key, "title": s.title})
     view = GraphView(db, cur.goal_id)
     return [{"id": n.id, "key": n.key, "title": n.title, "summary": n.summary, "kind": n.kind, "priority": n.priority,
-             "prereqs": view.prereqs(n.key), "subtopics": subs[n.id]} for n in nodes]
+             "est_hours": n.est_hours, "prereqs": view.prereqs(n.key), "subtopics": subs[n.id]} for n in nodes]
 
 
 def ensure_states(db: Session, goal: Goal) -> tuple[list[dict], dict[str, NodeState], list[str]]:
@@ -113,6 +113,11 @@ def start(db: Session, node: Node, kind: str, rng: random.Random | None = None) 
         raise FlowError("The diagnostic is only available before you start a topic.")
     if kind == "gate" and state.status not in rules.LEARNING:
         raise FlowError("The topic test opens once you've started learning this topic.")
+    if kind == "gate":
+        from app import lesson_flow
+        ready, why = lesson_flow.gate_ready(db, goal, topic, state)
+        if not ready:
+            raise FlowError(why)
     pool, _ = _pool(db, goal, cur, topic)
     if not pool:
         if config.LLM_MODE != "live":
@@ -172,6 +177,9 @@ def submit(db: Session, node: Node, kind: str, attempt_id: int, responses: dict[
     db.flush()
     _, _, unlocked = ensure_states(db, goal)
     job_ids = queue_question_jobs(db, goal, unlocked)
+    if outcome in rules.LEARNING and kind == "diagnostic":
+        from app import lesson_flow
+        job_ids += lesson_flow.queue_syllabus(db, goal, topic)
     db.commit()
     titles = _titles(topic)
     return {"kind": kind, "outcome": outcome, "score": graded["score"], "passed": outcome in rules.DONE,
@@ -183,14 +191,15 @@ def submit(db: Session, node: Node, kind: str, attempt_id: int, responses: dict[
             "goal_complete": rules.goal_complete(tops, {k: s.status for k, s in states.items()})}
 
 
-def learn(db: Session, node: Node) -> NodeState:
-    """Skip the diagnostic and open the whole topic."""
-    _, _, topic, state, _, _ = topic_for(db, node)
+def learn(db: Session, node: Node) -> list[int]:
+    """Skip the diagnostic and open the whole topic. Returns job ids to run (live: the syllabus build)."""
+    from app import lesson_flow
+    goal, _, topic, state, _, _ = topic_for(db, node)
     if state.status != "pending_diagnostic":
         raise FlowError("Only a topic waiting for its diagnostic can be opened this way.")
     state.status, state.weak_subtopics, state.updated_at = "open", [], _now()
     db.commit()
-    return state
+    return lesson_flow.queue_syllabus(db, goal, topic)
 
 
 def complete_project(db: Session, node: Node) -> dict:
@@ -207,7 +216,10 @@ def complete_project(db: Session, node: Node) -> dict:
 
 
 def node_out(db: Session, node: Node) -> dict:
+    from app import lesson_flow
     goal, cur, topic, state, tops, states = topic_for(db, node)
+    lessons = lesson_flow.counts(db, goal, topic, state)
+    gate_ready, gate_note = lesson_flow.gate_ready(db, goal, topic, state) if lessons else (False, "")
     db.commit()
     titles = {t["key"]: t["title"] for t in tops}
     last = {k: _latest(db, goal.id, node.id, k) for k in ("diagnostic", "gate")}
@@ -219,7 +231,8 @@ def node_out(db: Session, node: Node) -> dict:
             "prereqs": [{"key": p, "title": titles.get(p, p), "status": states[p].status}
                         for p in topic["prereqs"] if p in states],
             "can_diagnose": state.status == "pending_diagnostic" and topic["kind"] != "project",
-            "can_gate": state.status in rules.LEARNING and topic["kind"] != "project",
+            "can_gate": state.status in rules.LEARNING and topic["kind"] != "project" and gate_ready,
+            "gate_note": gate_note, "lessons": lessons,
             "has_questions": has_questions, "needs_live": not has_questions and config.LLM_MODE != "live"
             and topic["kind"] != "project",
             "last": {k: ({"score": a.score, "outcome": a.outcome} if a and a.submitted_at else None)

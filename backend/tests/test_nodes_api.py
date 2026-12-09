@@ -29,6 +29,15 @@ def answers(make, attempt_id, wrong=lambda q: False):
     return {q["id"]: (q["correct_index"] + 1) % 4 if wrong(q) else q["correct_index"] for q in qs}
 
 
+def study(client, h, node_id, share=1.0):
+    """Complete the first `share` of the topic's listed lessons (M7: the topic test opens at 80%)."""
+    lessons = client.get(f"/nodes/{node_id}/syllabus", headers=h).json()["lessons"]
+    for x in lessons[: round(len(lessons) * share)]:
+        assert client.post(f"/nodes/{node_id}/lessons/{x['key']}/complete", headers=h,
+                           json={"minutes_spent": 20}).status_code == 200
+    return lessons
+
+
 def take(client, make, h, node_id, kind, wrong=lambda q: False):
     started = client.post(f"/nodes/{node_id}/{kind}/start", headers=h)
     assert started.status_code == 200, started.text
@@ -58,8 +67,11 @@ def test_acceptance_skip_open_gate_unlock(api):
     _, res = take(client, make, h, css["id"], "diagnostic", wrong=lambda q: True)
     assert res["outcome"] == "open" and len(res["weak_subtopics"]) == 3 and res["unlocked"] == []
     detail = client.get(f"/nodes/{css['id']}", headers=h).json()
-    assert detail["status"] == "open" and detail["can_gate"] and not detail["can_diagnose"]
+    assert detail["status"] == "open" and not detail["can_gate"] and not detail["can_diagnose"]
     assert client.post(f"/nodes/{css['id']}/diagnostic/start", headers=h).status_code == 409
+    assert client.post(f"/nodes/{css['id']}/gate/start", headers=h).status_code == 409  # lessons first
+    study(client, h, css["id"])
+    assert client.get(f"/nodes/{css['id']}", headers=h).json()["can_gate"]
 
     gate, res = take(client, make, h, css["id"], "gate")
     reviews = [q for q in gate["questions"] if q["review"]]
@@ -79,8 +91,13 @@ def test_partial_skip_keeps_only_weak_subtopics_and_a_failed_gate_retries(api):
     assert res["outcome"] == "partial" and [w["title"] for w in res["weak_subtopics"]] == ["Semantic elements"]
     detail = client.get(f"/nodes/{html['id']}", headers=h).json()
     assert detail["status"] == "partial" and detail["weak_subtopics"] == [{"key": "s1", "title": "Semantic elements"}]
+    lessons = study(client, h, html["id"])
+    assert {x["subtopic"] for x in lessons} <= {"s1", None}  # only the weak subtopic's lessons + topic-wide ones
     gate, res = take(client, make, h, html["id"], "gate", wrong=lambda q: True)
     assert res["outcome"] == "partial" and not res["passed"] and res["unlocked"] == []
+    # the failed test made more subtopics weak: their lessons are listed now and must be done before a retry
+    assert client.post(f"/nodes/{html['id']}/gate/start", headers=h).status_code == 409
+    assert len(study(client, h, html["id"])) > len(lessons)
     retry = client.post(f"/nodes/{html['id']}/gate/start", headers=h).json()
     assert retry["attempt_id"] != gate["attempt_id"]
 
@@ -117,7 +134,8 @@ def test_start_learning_without_a_diagnostic(api):
     _, cur = build(client, h)
     html = node(cur, "html_basics")
     opened = client.post(f"/nodes/{html['id']}/learn", headers=h).json()
-    assert opened["status"] == "open" and opened["can_gate"]
+    assert opened["status"] == "open" and not opened["can_gate"]
+    assert opened["lessons"]["done"] == 0 and opened["lessons"]["gate_at"] >= 1
     assert client.post(f"/nodes/{html['id']}/learn", headers=h).status_code == 409
 
 

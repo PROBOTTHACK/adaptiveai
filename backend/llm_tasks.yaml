@@ -20,3 +20,6 @@ tasks:
   # M6: Assessment Agent (agents/assessment.py): topic questions, then a blind check by another provider.
   node_questions:    {prefer: [groq, gemini, openrouter, mistral], temperature: 0.4, budget_s: 90}  # background job
   node_verify:       {prefer: [openrouter, gemini, mistral, groq], temperature: 0.0, budget_s: 30, exclude_generator: true}
+  # M7: DeepDive (agents/deepdive.py) and Content (agents/content.py) agents.
+  node_syllabus:     {prefer: [gemini, groq, openrouter, mistral], temperature: 0.3, budget_s: 45}
+  lesson_compose:    {prefer: [gemini, groq, openrouter, mistral], temperature: 0.4, budget_s: 90}  # long input

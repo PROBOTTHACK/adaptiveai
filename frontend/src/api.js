@@ -45,6 +45,10 @@ export const api = {
   submitTest: (nodeId, kind, body, { signal } = {}) => request(`/nodes/${nodeId}/${kind}/submit`, { method: "POST", body, signal }),
   learnNode: (nodeId) => request(`/nodes/${nodeId}/learn`, { method: "POST" }),
   completeNode: (nodeId) => request(`/nodes/${nodeId}/complete`, { method: "POST" }),
+  syllabus: (nodeId) => request(`/nodes/${nodeId}/syllabus`),
+  nodeLesson: (nodeId, key) => request(`/nodes/${nodeId}/lessons/${encodeURIComponent(key)}`),
+  completeLesson: (nodeId, key, minutes) =>
+    request(`/nodes/${nodeId}/lessons/${encodeURIComponent(key)}/complete`, { method: "POST", body: { minutes_spent: minutes } }),
   submitDiagnostic: (goalId, answers) => request(`/goals/${goalId}/diagnostic`, { method: "POST", body: { answers } }),
   path: (goalId) => request(`/goals/${goalId}/path`),
   module: (itemId, { signal } = {}) => request(`/items/${itemId}/module`, { signal }),
