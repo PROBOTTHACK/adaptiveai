@@ -2,16 +2,19 @@
 (`agents/assessment.py`). Python decides every status change; answers stay server-side until a submit.
 """
 import random
+import uuid
 from datetime import datetime, timezone
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import config, jobs, questions
+from app import config, jobs, questions, role_packs
 from app.agents import assessment
 from app.engine import node_assessment as rules
+from app.engine import placeholder_questions
 from app.engine.graph_store import GraphView, active_curriculum
-from app.models import Curriculum, Goal, Node, NodeAttempt, NodeState, Subtopic
+from app.engine.curriculum import slugify
+from app.models import Certificate, Curriculum, Goal, Node, NodeAttempt, NodeState, Subtopic
 
 NEEDS_LIVE = "Tests for this roadmap need live mode (LLM_MODE=live): no hand-written questions exist for it yet."
 PREPARING = "Preparing your questions. This usually takes under a minute."
@@ -72,12 +75,19 @@ def topic_for(db: Session, node: Node) -> tuple[Goal, Curriculum, dict, NodeStat
 
 
 def _template(goal: Goal) -> str | None:
-    return goal.cluster_id if goal.cluster_id in assessment.bank_templates() else None
+    """Where hand-made questions come from: a hand-written node bank, or the goal's role pack (`learned:<name>`)."""
+    if goal.cluster_id in assessment.bank_templates() or role_packs.name_of(goal.cluster_id):
+        return goal.cluster_id
+    return None
 
 
 def _pool(db: Session, goal: Goal, cur: Curriculum, topic: dict) -> tuple[list[dict], str]:
-    return assessment.pool_for(db, assessment.scope_for(goal, cur), _template(goal), topic["key"],
-                               questions.level_of(goal.profile))
+    """Stored pool -> hand-written / role-pack bank -> (mock mode only) placeholder questions -> nothing."""
+    pool, source = assessment.pool_for(db, assessment.scope_for(goal, cur), _template(goal), topic["key"],
+                                       questions.level_of(goal.profile))
+    if not pool and config.LLM_MODE != "live" and topic.get("kind") != "project":
+        return placeholder_questions.for_topic(topic), placeholder_questions.SOURCE
+    return pool, source
 
 
 def queue_question_jobs(db: Session, goal: Goal, keys: list[str]) -> list[int]:
@@ -121,7 +131,7 @@ def start(db: Session, node: Node, kind: str, rng: random.Random | None = None) 
         ready, why = lesson_flow.gate_ready(db, goal, topic, state)
         if not ready:
             raise FlowError(why)
-    pool, _ = _pool(db, goal, cur, topic)
+    pool, source = _pool(db, goal, cur, topic)
     if not pool:
         if config.LLM_MODE != "live":
             raise FlowError(NEEDS_LIVE)
@@ -141,7 +151,8 @@ def start(db: Session, node: Node, kind: str, rng: random.Random | None = None) 
     attempt = NodeAttempt(goal_id=goal.id, node_id=node.id, kind=kind, questions=qs)
     db.add(attempt)
     db.commit()
-    return {"attempt_id": attempt.id, "kind": kind, "questions": rules.client_view(qs, _titles(topic))}
+    return {"attempt_id": attempt.id, "kind": kind, "questions": rules.client_view(qs, _titles(topic)),
+            "placeholder": source == placeholder_questions.SOURCE}
 
 
 def _review_question(db, goal, cur, tops, states, topic, rng) -> dict | None:
@@ -189,6 +200,7 @@ def submit(db: Session, node: Node, kind: str, attempt_id: int, responses: dict[
     if outcome in rules.LEARNING and kind == "diagnostic":
         from app import lesson_flow
         job_ids += lesson_flow.queue_syllabus(db, goal, topic)
+    certificates = finish_if_complete(db, goal, tops, states)
     db.commit()
     titles = _titles(topic)
     return {"kind": kind, "outcome": outcome, "score": graded["score"], "passed": outcome in rules.DONE,
@@ -196,8 +208,31 @@ def submit(db: Session, node: Node, kind: str, attempt_id: int, responses: dict[
                              for k, s in graded["per_subtopic"].items()],
             "weak_subtopics": [{"key": k, "title": titles.get(k, k)} for k in weak],
             "per_question": graded["per_question"], "review": graded["review"],
-            "unlocked": unlocked, "job_ids": job_ids, **path,
+            "unlocked": unlocked, "job_ids": job_ids, **path, "new_certificates": certificates,
             "goal_complete": rules.goal_complete(tops, {k: s.status for k, s in states.items()})}
+
+
+def certificate_cluster(db: Session, goal: Goal) -> tuple[str, str]:
+    """(role title, certificate cluster id) of a roadmap: one certificate per learner and role."""
+    cur = active_curriculum(db, goal.id)
+    role = (cur.role if cur else "") or (goal.parsed or {}).get("role") or goal.goal_text or "Roadmap"
+    return role, f"roadmap:{slugify(role)}"[:40]
+
+
+def finish_if_complete(db: Session, goal: Goal, tops: list[dict], states: dict[str, NodeState]) -> list[Certificate]:
+    """Every must-have topic passed or skipped -> the goal is completed and the learner gets one certificate per role
+    (Python decides, never an LLM). Returns the certificates issued now."""
+    if not rules.goal_complete(tops, {k: s.status for k, s in states.items()}):
+        return []
+    goal.status = "completed"
+    role, cluster = certificate_cluster(db, goal)
+    if db.scalar(select(Certificate).where(Certificate.user_id == goal.user_id, Certificate.cluster_id == cluster)):
+        return []
+    cert = Certificate(user_id=goal.user_id, goal_id=goal.id, cluster_id=cluster, title=role[:120],
+                       public_id=uuid.uuid4().hex[:16])
+    db.add(cert)
+    db.flush()
+    return [cert]
 
 
 def learn(db: Session, node: Node) -> list[int]:
@@ -219,8 +254,9 @@ def complete_project(db: Session, node: Node) -> dict:
     db.flush()
     tops, states, unlocked = ensure_states(db, goal)
     job_ids = queue_question_jobs(db, goal, unlocked)
+    certificates = finish_if_complete(db, goal, tops, states)
     db.commit()
-    return {"unlocked": unlocked, "job_ids": job_ids,
+    return {"unlocked": unlocked, "job_ids": job_ids, "new_certificates": certificates,
             "goal_complete": rules.goal_complete(tops, {k: s.status for k, s in states.items()})}
 
 
@@ -232,7 +268,8 @@ def node_out(db: Session, node: Node) -> dict:
     db.commit()
     titles = {t["key"]: t["title"] for t in tops}
     last = {k: _latest(db, goal.id, node.id, k) for k in ("diagnostic", "gate")}
-    has_questions = topic["kind"] != "project" and bool(_pool(db, goal, cur, topic)[0])
+    pool, source = _pool(db, goal, cur, topic) if topic["kind"] != "project" else ([], "none")
+    has_questions = bool(pool)
     return {"id": node.id, "goal_id": goal.id, "key": topic["key"], "title": topic["title"],
             "summary": topic["summary"], "kind": topic["kind"], "priority": topic["priority"],
             "status": state.status, "subtopics": topic["subtopics"],
@@ -243,7 +280,8 @@ def node_out(db: Session, node: Node) -> dict:
             "paused_on": branch_flow.paused_on(db, node.id),
             "can_gate": state.status in rules.LEARNING and topic["kind"] != "project" and gate_ready,
             "gate_note": gate_note, "lessons": lessons,
-            "has_questions": has_questions, "needs_live": not has_questions and config.LLM_MODE != "live"
+            "goal_complete": rules.goal_complete(tops, {k: s.status for k, s in states.items()}),
+            "has_questions": has_questions, "placeholder": source == placeholder_questions.SOURCE, "needs_live": not has_questions and config.LLM_MODE != "live"
             and topic["kind"] != "project",
             "last": {k: ({"score": a.score, "outcome": a.outcome} if a and a.submitted_at else None)
                      for k, a in last.items()}}

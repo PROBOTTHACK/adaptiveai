@@ -192,6 +192,28 @@ priority (`must_have` = core, `nice_to_have` = optional), `kind` (`topic` | `pro
   propose up to 2 new micro-concepts (with their own generated questions); Python validates the proposal and falls
   back to the table's items. Every decision is stored in `decisions`. Endpoints: `GET /remedial/{id}`,
   `POST /remedial/{id}/lesson/complete`, `POST /remedial/{id}/test/start|submit`.
+- **One product for every goal (M8c).** A roadmap the AI builds works exactly like a MERN track and uses the same
+  screens: dashboard (up next, pace, Monitor + re-plan), knowledge map and route with detours, credentials, goal cards
+  with a mini-map. Each topic has a diagnostic (test out), lessons, a gate test; a failed gate lets the Path
+  Controller open refreshers (the topic pauses on the map and merges back); finishing every core topic issues a
+  verifiable certificate (PDF + `/verify`). `GET /goals/{id}/path` serves both kinds with the goal's own `graph`.
+  The weekly schedule, sources and reviews stay on the roadmap page ("Weekly schedule" on the dashboard).
+- **Role packs: designed once, reused.** Hand-written data comes first (`backend/app/data/`). For any other role the
+  AI designs the roadmap once (live: `skill_synthesis`, Groq first, 150 s budget, at most 50 s per request); after
+  Python validates it, it is saved as a role pack in the same formats, `backend/learned/<role>/` (gitignored):
+  `template.json` (topics), `bank.json` (questions; every verified pool a live job writes is appended) and
+  `sources.json`. The next goal for that role ("Data Science" = "Data Scientist") is built from the pack with no AI
+  design call, in mock mode too, and fitted to that learner's time. Only role-level content is saved: never goal text,
+  profile or names. `.venv\Scripts\python scripts\role_packs.py --list` / `--delete <name>`; promote a good pack by
+  copying its files into `backend/app/data/`. If the AI cannot plan, the build fails with the reason and Try again.
+- **Mock mode without questions:** a topic with no hand-written, pack or generated questions uses placeholder questions
+  (about what the topic covers, labelled "Practice questions (mock mode)") so the whole loop still runs offline; live
+  mode writes real ones (checked blind by a second provider).
+- **LLM trace (debugging).** Every provider request is appended to `backend/logs/llm_trace.jsonl` (gitignored;
+  `LLM_TRACE=0` turns it off): task, goal, job, provider/model, first try or repair, the system and user prompt, the
+  raw response, outcome (`ok`, `invalid`, `timeout`, `http_429`, `budget`...), latency and tokens; plus each build stage.
+  No keys or headers. Read it with `.venv\Scripts\python scripts\llm_trace.py --goal 6 --failed` (`--full` prints
+  prompts and responses, `--task skill_synthesis`, `--last 100`). Failed calls also keep their `agent_runs` row now.
 - **Learner Monitor + re-plan (M8b).** The roadmap shows your pace (hours of finished topics and completed lessons vs
   the hours the schedule expected by today: ahead >= 1.15, on track >= 0.85, else behind), how many of the last 7 days
   you were active, the hardest topics (a struggle score from test scores, retries, time over the estimate and

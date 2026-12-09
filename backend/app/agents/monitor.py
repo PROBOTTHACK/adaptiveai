@@ -7,7 +7,7 @@ failure -> a template. The action is advice: Python acts on nothing the note say
 in `agents/replanner.py`). The note is cached per goal per day, so live mode spends at most one call a day.
 """
 import logging
-from datetime import date
+from datetime import date, datetime, timezone
 
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
@@ -32,8 +32,9 @@ class CoachNote(BaseModel):
 
 
 def today() -> date:
-    """Today's date (tests monkeypatch this)."""
-    return date.today()
+    """Today's UTC date (tests monkeypatch this). UTC like every stored timestamp, so a roadmap created just after
+    local midnight is not counted as a day old."""
+    return datetime.now(timezone.utc).date()
 
 
 def start_date(db: Session, goal_id: int) -> date:

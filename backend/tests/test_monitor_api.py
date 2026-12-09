@@ -38,7 +38,7 @@ def mern(client, h):
 
 def test_a_fresh_roadmap_is_on_track(api, monkeypatch):
     client, make = api
-    at(monkeypatch, date.today())
+    at(monkeypatch, datetime.now(timezone.utc).date())  # UTC, like the stored timestamps
     h = login(client)
     goal_id, _ = mern(client, h)
     out = client.get(f"/goals/{goal_id}/monitor", headers=h).json()

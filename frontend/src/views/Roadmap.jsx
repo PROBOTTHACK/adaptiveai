@@ -83,7 +83,7 @@ function ReplanCard({ goalId, offer, onDone }) {
 }
 
 /** Learner Monitor (M8b): pace, engagement, the coach's note, the hardest topics; the re-plan offer. */
-function MonitorPanel({ goalId, version, onChanged }) {
+export function MonitorPanel({ goalId, version, onChanged }) {
   const { data, error, reload } = useLoad(() => api.monitor(goalId), [goalId, version]);
   if (error) return <InlineError error={error} />;
   if (!data) return <Skeleton className="h-28 w-full" />;
@@ -233,12 +233,12 @@ function WeekRow({ row, weekly, onOpen, onOpenItem }) {
   );
 }
 
-function Header({ goal, title, onBack, children }) {
+function Header({ goal, title, onBack, backLabel = "Goals", children }) {
   return (
     <header className="flex flex-col gap-3 px-1 pt-2">
       <div>
         <Button variant="ghost" size="sm" icon={I.ArrowLeft} onClick={onBack}>
-          Goals
+          {backLabel}
         </Button>
       </div>
       <Kicker>Roadmap</Kicker>
@@ -337,7 +337,9 @@ function FailedBuild({ goal, job, onRetried, onBack }) {
   );
 }
 
-export default function Roadmap({ goalId, onBack, onOpenNode, onOpenItem }) {
+/** Build progress, then the weekly schedule. `onReady` (optional): open the goal's dashboard once it is built; `onDashboard`
+ * (optional): back to that dashboard from the schedule. */
+export default function Roadmap({ goalId, onBack, onOpenNode, onOpenItem, onReady, onDashboard }) {
   const { data, error, reload } = useLoad(() => api.curriculum(goalId), [goalId]);
   useDocumentTitle(`${data?.role ?? "Roadmap"} · AdaptiveAI`);
   if (error)
@@ -354,13 +356,14 @@ export default function Roadmap({ goalId, onBack, onOpenNode, onOpenItem }) {
         </Page>
       </Loading>
     );
-  if (data.status === "building") return <BuildScreen goal={data.goal} job={data.job} onFinished={reload} onBack={onBack} />;
+  if (data.status === "building")
+    return <BuildScreen goal={data.goal} job={data.job} onFinished={onReady ? () => api.curriculum(goalId).then((d) => (d.status === "ready" ? onReady() : reload()), reload) : reload} onBack={onBack} />;
   if (data.status === "failed") return <FailedBuild goal={data.goal} job={data.job} onRetried={reload} onBack={onBack} />;
   const s = roadmapSummary(data);
   const goal = data.goal;
   return (
     <Page width="medium" gap="gap-6">
-      <Header goal={goal} title={data.role} onBack={onBack}>
+      <Header goal={goal} title={data.role} onBack={onDashboard ?? onBack} backLabel={onDashboard ? "Dashboard" : "Goals"}>
         <div className="flex flex-wrap gap-2">
           <Chip tone={data.source.startsWith("template:") ? "outline" : "accent"}>{sourceLabel(data.source)}</Chip>
           <Chip tone={data.fits ? "mastery" : "detourSoft"} icon={data.fits ? I.Check : I.Alert}>

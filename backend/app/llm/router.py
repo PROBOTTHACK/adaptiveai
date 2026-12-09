@@ -23,6 +23,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import config, llm
+from app.llm import trace
 from app.agents import AgentResult
 from app.models import AgentRun
 
@@ -30,6 +31,7 @@ log = logging.getLogger(__name__)
 BACKEND = Path(__file__).resolve().parents[2]
 TASKS_FILE = BACKEND / "llm_tasks.yaml"
 FIXTURES_DIR = BACKEND / "tests" / "fixtures" / "llm"
+_last_error: contextvars.ContextVar[str | None] = contextvars.ContextVar("llm_last_error", default=None)
 _run_log: contextvars.ContextVar[tuple[Session, int | None] | None] = contextvars.ContextVar("llm_run_log", default=None)
 
 
@@ -67,6 +69,11 @@ def log_to(db: Session, goal_id: int | None = None):
         yield
     finally:
         _run_log.reset(token)
+
+
+def last_error() -> str | None:
+    """Short error code of the last `generate` call in this context (None when it succeeded), e.g. `timeout:groq/m`."""
+    return _last_error.get()
 
 
 def load_fixture(task: str) -> Any:
@@ -122,28 +129,41 @@ def generate(task: str, msgs: list[dict], schema: type[BaseModel], *, mode: str 
         exclude = {generator}
     row = {"agent": agent or task, "task": task}
     started = time.monotonic()
+    with trace.context(task=task, agent=agent or task, goal_id=_target(db, goal_id)[1]):
+        return _generate(task, msgs, schema, prof, row, started, exclude, mode=mode, providers=providers,
+                         client=client, sleep=sleep, clock=clock, budget_s=budget_s, fallback=fallback, db=db,
+                         goal_id=goal_id)
 
+
+def _generate(task, msgs, schema, prof, row, started, exclude, *, mode, providers, client, sleep, clock, budget_s,
+              fallback, db, goal_id) -> AgentResult:
     if (mode or config.LLM_MODE) != "live":
         data, by, meta = None, "mock", {}
         try:
             data = schema.model_validate(load_fixture(task)).model_dump()
         except (OSError, ValueError, ValidationError) as e:
             meta["error"] = f"bad_fixture:{type(e).__name__}"
+        system, user = _split(msgs)
+        trace.write("llm_call", outcome="mock" if data is not None else meta["error"], provider="mock",
+                    system=system, user=user)
     else:
         ordered = order_providers(llm.load_providers() if providers is None else providers, prof["prefer"], exclude)
         budget = float(prof["budget_s"] if budget_s is None else budget_s)
         meta: dict = {}
         if over_goal_budget(*_target(db, goal_id)):
             data, by, meta["error"] = None, "template", "goal_budget"
+            trace.write("llm_call", outcome="goal_budget")
         elif not _slots.acquire(timeout=budget):
             data, by, meta["error"] = None, "template", "busy"
+            trace.write("llm_call", outcome="busy")
         else:
             waited = round(time.monotonic() - started, 1)
             try:
                 system, user = _split(msgs)
                 data, by = llm.complete_json(system, user, schema, providers=ordered, client=client, sleep=sleep,
                                              clock=clock, budget_s=max(budget - waited, 0.0),
-                                             temperature=float(prof.get("temperature", 0.4)), meta=meta)
+                                             temperature=float(prof.get("temperature", 0.4)), meta=meta,
+                                             call_s=float(prof["call_s"]) if prof.get("call_s") else None)
             except Exception as e:
                 _record(db, goal_id, **row, provider="none", ok=False, fallback_used=True,
                         latency_ms=int((time.monotonic() - started) * 1000), error=f"crash:{type(e).__name__}")
@@ -152,6 +172,7 @@ def generate(task: str, msgs: list[dict], schema: type[BaseModel], *, mode: str 
                 _slots.release()
 
     ok = data is not None
+    _last_error.set(None if ok else str(meta.get("error") or "all_failed"))
     _record(db, goal_id, **row, provider=by if ok else "none", model=str(meta.get("model") or ""),
             tokens_in=int(meta.get("tokens_in", 0)), tokens_out=int(meta.get("tokens_out", 0)),
             latency_ms=int((time.monotonic() - started) * 1000), ok=ok, fallback_used=not ok,

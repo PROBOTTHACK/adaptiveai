@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from datetime import date
 
-from app import jobs, llm, node_flow, planner, questions
+from app import jobs, llm, node_flow, planner, questions, roadmap_path
 from app.agents import curriculum as curriculum_agent
 from app.agents import orchestrator
 from app.llm import router as llm_router
@@ -140,9 +140,14 @@ def _new_roadmap_goal(db: Session, user: User, body: GoalIn, background: Backgro
     return {"goal": goal_out(goal), "job": jobs.job_out(job)}
 
 
+def cert_title(c: Certificate) -> str:
+    """Roadmap certificates carry their role as title (M8c); track ones are named after their static cluster."""
+    return c.title or graph.clusters().get(c.cluster_id, {}).get("name") or c.cluster_id
+
+
 def cert_out(c: Certificate) -> dict:
-    return {"public_id": c.public_id, "cluster_id": c.cluster_id,
-            "cluster_name": graph.clusters()[c.cluster_id]["name"], "issued_at": c.issued_at.isoformat(),
+    return {"public_id": c.public_id, "cluster_id": c.cluster_id, "goal_id": c.goal_id,
+            "cluster_name": cert_title(c), "issued_at": c.issued_at.isoformat(),
             "verify_url": verify_url(c.public_id)}
 
 
@@ -170,7 +175,8 @@ def _path_out(db: Session, goal: Goal) -> dict:
     mastery = db.scalars(select(Mastery).where(Mastery.goal_id == goal.id))
     return {"goal": goal_out(goal), "pacing": goal_pacing(db, goal), "items": [_item_out(db, i) for i in main],
             "active_branches": gaps, "certificates": [cert_out(c) for c in certs],
-            "mastery": {m.concept_id: {"confidence": m.confidence, "mastered": m.mastered} for m in mastery}}
+            "mastery": {m.concept_id: {"confidence": m.confidence, "mastered": m.mastered} for m in mastery},
+            "graph": roadmap_path.track_graph(db, goal)}
 
 
 @router.post("/login")
@@ -228,7 +234,14 @@ def diagnostic(goal_id: int, body: DiagnosticIn, user: User = Depends(current_us
 
 @router.get("/goals/{goal_id}/path")
 def get_path(goal_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
-    return _path_out(db, _track_goal(_own_goal(db, goal_id, user)))
+    """The learning path for the dashboard, knowledge map and route: a MERN track's items, or (M8c) a roadmap's
+    topics and refreshers in the same shape, both with the goal's own `graph`."""
+    goal = _own_goal(db, goal_id, user)
+    if goal.kind == "roadmap":
+        if goal.curriculum_status != "ready":
+            raise HTTPException(409, "This roadmap is still being built.")
+        return roadmap_path.path_out(db, goal, goal_out, cert_out)
+    return _path_out(db, goal)
 
 
 @router.get("/goals/{goal_id}/curriculum")

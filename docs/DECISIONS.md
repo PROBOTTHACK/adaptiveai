@@ -279,3 +279,60 @@ note and re-plan (demo F).
 8. **Demo F** uses `scripts/seed_demo.py --behind` (user decision): no time override in the app; tests patch
    `agents.monitor.today`.
 
+## Fix: live roadmaps for roles without a template + LLM trace (2026-12-09)
+Symptom: "data science in 3 months" (live) failed after ~60 s with "Try one of: ...". Cause: `skill_synthesis`
+(budget 60 s, Gemini first) spent the whole budget on one slow request (per-request timeout was also 60 s), Groq was
+never tried, there is no Data Scientist template, and the failed call's `agent_runs` row was rolled back with the job.
+1. **Per-request cap** `call_s` in `llm_tasks.yaml` (skill_synthesis: 50 s, budget 150 s since it is a background job,
+   Groq first). A timeout or network error skips that provider's other models for the request; a 429/5xx still tries
+   its next model (free-tier limits are per model). Prompt asks for 6-16 compact topics.
+2. **Specific error codes** in `agent_runs.error` and `router.last_error()`: `timeout:<provider>/<model>`,
+   `http_429:...`, `http_5xx:...`, `invalid:...`, `network:...`, `budget`, `cooldown`, `no_provider`.
+   `orchestrator._failed` re-adds pending `agent_runs` rows after its rollback.
+3. **Honest error (live, no template):** "Our AI planner couldn't design a roadmap for X right now (<reason>). Try
+   again in a minute." Mock mode keeps "Try one of ...". No closest-template guess (user decision).
+4. **Learned role templates (user decision; became M8c role packs):** a validated AI plan for a role without a
+   hand-written template is saved as JSON (gitignored runtime data) and reused for that role in any mode, with no
+   AI call; each learner gets their own fit. Stored: role, topic nodes, provider, date, reuse count. Not stored: goal
+   text, profile, the AI's rationale (it addresses the first learner). Matching: word stems of 5 letters
+   (`role_key`) or hand-added aliases. Never overwritten (delete to refresh); a broken file is skipped. Source
+   `learned:<name>`; question pools and lessons are shared per role like `template:` ones. Hand-written templates
+   still win; roles that have one are never saved.
+5. **LLM trace** (`llm/trace.py`, `LLM_TRACE`, `LLM_TRACE_FILE`): JSONL per provider request (prompts, raw
+   response up to 4000 chars, outcome, latency, tokens) and per job stage; mock calls too (with their prompt). Never
+   headers or keys. Local dev aid; `scripts/llm_trace.py` reads it. Tests write it to tmp_path.
+6. The console 404 was `/favicon.ico`; index.html now has an inline SVG icon.
+
+## M8c: one product: AI-built roadmaps work like MERN (2026-12-10)
+User's vision: hand-written MERN is one curriculum; for any other goal an agent builds the same thing (graph, tests,
+branches, certificate) in the same screens, and what the AI designs is saved like `app/data/` and reused.
+1. **Role packs** (`role_packs.py`, `LEARNED_DIR` = `backend/learned/<name>/`, gitignored): `template.json`,
+   `bank.json`, `sources.json` in the `app/data` formats. Lookup: hand-written -> pack -> generate (live) /
+   placeholder (mock). Runtime data never goes into `app/data/` (reviewed code); promotion is a manual copy.
+   Created after `validate_curriculum`; verified pools (lint + blind check) are appended by `warm_pool` for
+   `learned:` scopes, deduplicated by stem, ids re-numbered `<key>_p<n>`. Templates are never overwritten; legacy
+   `backend/learned_templates/*.json` files are moved into packs on first load. Goals built from or creating a pack
+   get `cluster_id = learned:<name>` (so the pack bank resolves); names are at most 30 characters.
+   Not in packs: syllabi (DeepDive sizes them to each learner's daily time) and lessons (already shared in the DB per
+   `learned:` scope).
+2. **Placeholder questions** (`engine/placeholder_questions.py`, mock mode only, no other source): three per subtopic
+   from the topic and subtopic titles, ids `<key>_ph<n>`, flagged `placeholder` in node detail and test start and
+   labelled in the UI. They replace M6's "needs live mode" block (rule 2: every LLM feature has a fallback). Same
+   grading and rules. Refreshers use them too.
+3. **Same path shape:** `GET /goals/{id}/path` serves roadmaps (`roadmap_path.py`): topics as main items (status map
+   pending_diagnostic->available, open/partial->in_progress, paused, passed/skipped->passed + `skipped`), the
+   refreshers linked to a topic as its branch (active while it is paused with an open refresher), mastery confidence =
+   best test score, pacing from topic hours, `graph`, `version`, `goal_certificate`. Tracks gain `graph` too. A
+   roadmap still building -> 409.
+4. **Certificates for roadmaps:** when every must-have topic is passed or skipped (`node_assessment.goal_complete`),
+   Python sets the goal completed and issues one certificate per learner and role (`cluster_id = roadmap:<role
+   slug>`, `title` = role; Alembic `0011`). Checked after gate/diagnostic submits and project completion (merges
+   only reopen topics). PDF and verify use the title.
+5. **Frontend:** `lib/model.js` holds the pure view model over a graph object (`makeGraph`); `lib/graph.js` adds the
+   MERN catalog as fallback. Map, route, panel, mini-map, up next, credentials read `model.graph`. Roadmap goals open
+   the dashboard once built (the build screen stays on the roadmap page), topic/refresher actions route by goal kind
+   (`rem<id>` = refresher). Fixed: `api.js` had `startTest`/`submitTest` twice, so roadmap tests called the MERN
+   endpoints in the browser (a test now forbids duplicate keys).
+6. **Monitor dates are UTC** (`agents.monitor.today`), like the stored timestamps: a roadmap created just after local
+   midnight is no longer counted as a day old.
+

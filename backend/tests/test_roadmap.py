@@ -158,7 +158,7 @@ def test_roadmap_goal_errors_and_isolation(api):
         assert client.post("/goals", headers=h, json=bad).status_code == 422
     goal_id = roadmap(client, h).json()["goal"]["id"]
     assert client.post(f"/goals/{goal_id}/diagnostic", headers=h, json={"answers": {}}).status_code == 409
-    assert client.get(f"/goals/{goal_id}/path", headers=h).status_code == 409
+    assert client.get(f"/goals/{goal_id}/path", headers=h).status_code == 200  # M8c: same path shape as tracks
     assert client.get(f"/goals/{goal_id}/curriculum", headers=login(client, "eve")).status_code == 404
     assert [g["kind"] for g in client.get("/goals", headers=h).json()] == ["roadmap"]
 
@@ -181,10 +181,11 @@ def test_live_roadmap_logs_agent_runs_and_sends_no_name(api, monkeypatch):
     h = login(client, "Zelda Quintana-Unique")
     body = roadmap(client, h, text="become a pastry chef").json()
     cur = client.get(f"/goals/{body['goal']['id']}/curriculum", headers=h).json()
-    assert cur["source"] == "gemini" and cur["goal"]["cluster_id"] == "custom"
+    assert cur["source"] == "gemini" and cur["goal"]["cluster_id"] == "learned:pastry_chef"  # its role pack
     assert cur["goal"]["cluster_name"] == "Pastry Chef"
     with make() as s:
         runs = list(s.scalars(select(AgentRun).order_by(AgentRun.id)))
-    assert [(r.task, r.agent, r.goal_id, r.ok) for r in runs] == [
+    assert [(r.task, r.agent, r.goal_id, r.ok) for r in runs][:2] == [
         ("goal_parse", "curriculum", body["goal"]["id"], True), ("skill_synthesis", "curriculum", body["goal"]["id"], True)]
+    assert {r.task for r in runs[2:]} <= {"node_questions", "node_verify"}  # follow-up question jobs (kept even if they fail)
     assert not any("Zelda" in p or "Quintana" in p for p in sent)

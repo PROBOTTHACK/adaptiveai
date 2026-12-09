@@ -58,6 +58,7 @@ export function weekSpan(node) {
 export function sourceLabel(source) {
   if (!source) return "Roadmap";
   if (source.startsWith("template:")) return "Standard roadmap";
+  if (source.startsWith("learned:")) return "AI roadmap for this role (saved)";
   return `Built by AI (${source.split("/")[0]})`;
 }
 

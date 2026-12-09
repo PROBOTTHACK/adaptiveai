@@ -46,7 +46,7 @@ def render_pdf(cert: Certificate, holder: str) -> bytes:
     c.setFont("Helvetica", 16)
     c.drawCentredString(w / 2, h - 280, "has mastered every concept of")
     c.setFont("Helvetica-Bold", 22)
-    c.drawCentredString(w / 2, h - 315, graph.clusters()[cert.cluster_id]["name"])
+    c.drawCentredString(w / 2, h - 315, (cert.title or graph.clusters().get(cert.cluster_id, {}).get("name") or cert.cluster_id))
     c.setFont("Helvetica", 12)
     c.drawCentredString(w / 2, 110, f"Issued {cert.issued_at:%Y-%m-%d} by AdaptiveAI Lite")
     c.drawCentredString(w / 2, 90, f"Verify at {verify_url(cert.public_id)}")

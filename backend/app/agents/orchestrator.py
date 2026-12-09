@@ -10,12 +10,13 @@ from datetime import date
 
 from sqlalchemy.orm import Session
 
-from app import jobs, node_flow
+from app import jobs, node_flow, role_packs
 from app.agents import assessment
 from app.agents import curriculum as curriculum_agent
 from app.engine.graph_store import store_plan
 from app.llm import router as llm_router
-from app.models import Goal, Job, Node
+from app.llm import trace
+from app.models import AgentRun, Goal, Job, Node
 
 log = logging.getLogger(__name__)
 CURRICULUM_STAGES = ("reading", "researching", "designing", "checking", "scheduling")
@@ -41,7 +42,8 @@ def build_curriculum(db: Session, job: Job) -> list[int]:
                                    goal.profile, progress=progress, db=db)
     progress("scheduling", "Scheduling your weeks")
     parsed = {**res.data["parsed"], "fits": res.data["report"]["fits"]}
-    goal.cluster_id = (parsed.get("template") or "custom")[:40]
+    goal.cluster_id = (parsed.get("template") or (role_packs.cluster_id(parsed["learned"]) if parsed.get("learned")
+                                                  else "custom"))[:40]
     goal.parsed, goal.horizon_weeks = parsed, parsed["horizon_weeks"]
     goal.deadline = date.fromisoformat(parsed["deadline"])
     goal.plan_source, goal.plan_rationale = res.source[:40], res.rationale[:1000]
@@ -107,7 +109,11 @@ HANDLERS = {"build_curriculum": build_curriculum, "build_questions": build_quest
 
 
 def _failed(db: Session, job_id: int, message: str) -> None:
-    db.rollback()  # drop a half-stored curriculum; committed progress and agent_runs rows stay
+    """Drop a half-stored curriculum but keep every agent_runs row (they say why the job failed)."""
+    runs = [{c.key: getattr(r, c.key) for c in AgentRun.__table__.columns if c.key != "id"}
+            for r in db.new if isinstance(r, AgentRun)]
+    db.rollback()
+    db.add_all(AgentRun(**r) for r in runs)
     job = db.get(Job, job_id)
     jobs.fail(db, job, message)
     if job.type == "build_curriculum" and job.goal_id is not None:
@@ -125,13 +131,18 @@ def run_job(bind, job_id: int) -> None:
             return
         jobs.start(db, job)
         follow_ups: list[int] = []
-        try:
-            follow_ups = HANDLERS[job.type](db, job) or []
-            jobs.finish(db, job)
-        except ValueError as e:  # a reason the learner can act on (e.g. no roadmap possible for this role)
-            _failed(db, job_id, str(e))
-        except Exception:  # anything else: log it, never show it
-            log.exception("job %s (%s) crashed", job_id, job.type)
-            _failed(db, job_id, FAILURES.get(job.type, GENERIC_FAILURE))
+        with trace.context(job_id=job_id, job=job.type, goal_id=job.goal_id):
+            trace.write("job", status="running")
+            try:
+                follow_ups = HANDLERS[job.type](db, job) or []
+                jobs.finish(db, job)
+                trace.write("job", status="done", follow_ups=follow_ups)
+            except ValueError as e:  # a reason the learner can act on (e.g. no roadmap possible for this role)
+                _failed(db, job_id, str(e))
+                trace.write("job", status="failed", error=str(e))
+            except Exception as e:  # anything else: log it, never show it
+                log.exception("job %s (%s) crashed", job_id, job.type)
+                _failed(db, job_id, FAILURES.get(job.type, GENERIC_FAILURE))
+                trace.write("job", status="crashed", error=f"{type(e).__name__}: {str(e)[:300]}")
     for follow_up in follow_ups:
         run_job(bind, follow_up)

@@ -42,6 +42,7 @@ test("chips, spans and labels", () => {
   assert.equal(weekSpan({ week_start: null }), "");
   assert.equal(sourceLabel("template:mern"), "Standard roadmap");
   assert.equal(sourceLabel("gemini"), "Built by AI (gemini)");
+  assert.equal(sourceLabel("learned:data_scientist"), "AI roadmap for this role (saved)");
 });
 
 test("evidence and sources labels", () => {

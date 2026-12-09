@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field, ValidationError, field_validator
 from sqlalchemy.orm import Session
 
 from app import config
+from app.llm import trace
 from app.engine import graph
 from app.models import ModuleContent
 
@@ -100,7 +101,12 @@ def parse_json(text: str) -> dict:
 
 
 class _Unavailable(Exception):
-    """429 / 5xx / timeout / network: put the provider in cooldown."""
+    """429 / 5xx / timeout / network: put the model in cooldown and move on.
+    `code` is a short outcome for the trace and agent_runs: timeout, network, http_429, http_5xx."""
+
+    def __init__(self, code: str):
+        super().__init__(code)
+        self.code = code
 
 
 def _call(client: httpx.Client, p: dict, key: str, messages: list[dict], sleep, clock, timeout: float,
@@ -114,10 +120,14 @@ def _call(client: httpx.Client, p: dict, key: str, messages: list[dict], sleep, 
                         headers={"Authorization": f"Bearer {key}"},
                         json={"model": p["model"], "messages": messages, "temperature": temperature,
                               "response_format": {"type": "json_object"}})
+    except httpx.TimeoutException as e:
+        raise _Unavailable("timeout") from e
     except httpx.HTTPError as e:
-        raise _Unavailable(type(e).__name__) from e
-    if r.status_code == 429 or r.status_code >= 500:
-        raise _Unavailable(str(r.status_code))
+        raise _Unavailable("network") from e
+    if r.status_code == 429:
+        raise _Unavailable("http_429")
+    if r.status_code >= 500:
+        raise _Unavailable("http_5xx")
     r.raise_for_status()
     body = r.json()
     return body["choices"][0]["message"]["content"], body.get("usage") or {}
@@ -138,53 +148,84 @@ def generate_lesson(concept_id: str, providers: list[dict] | None = None, client
 def complete_json(system: str, user: str, model: type[BaseModel], providers: list[dict] | None = None,
                   client: httpx.Client | None = None, sleep=time.sleep, clock=time.monotonic,
                   budget_s: float = LESSON_BUDGET_S, temperature: float = 0.4,
-                  meta: dict | None = None) -> tuple[dict | None, str]:
+                  meta: dict | None = None, call_s: float | None = None) -> tuple[dict | None, str]:
     """Ask providers in order for JSON valid against `model`. Returns (data, provider) or (None, 'template').
     A client created here is always closed; a passed-in client belongs to the caller. `meta` (optional, filled in):
-    model, tokens_in, tokens_out of the successful call, or error = a short code (never a provider's message)."""
+    model, tokens_in, tokens_out of the successful call, or error = a short code (never a provider's message), e.g.
+    `timeout:groq/<model>`. `call_s` caps one request, so a slow provider cannot use the whole budget. After a timeout or
+    network error the provider's other models are skipped for this request (the next provider is tried); after a 429
+    or 5xx its next model is tried (free-tier limits are per model)."""
     providers = load_providers() if providers is None else providers
     meta = {} if meta is None else meta
     if not any(os.getenv(p["key_env"]) for p in providers):
         meta["error"] = "no_provider"
+        trace.write("llm_call", outcome="no_provider", system=system, user=user)
         return None, "template"  # no keys at all: no network, no client
     if client is None:
         with httpx.Client() as own:
-            return _complete(system, user, model, providers, own, sleep, clock, budget_s, temperature, meta)
-    return _complete(system, user, model, providers, client, sleep, clock, budget_s, temperature, meta)
+            return _complete(system, user, model, providers, own, sleep, clock, budget_s, temperature, meta, call_s)
+    return _complete(system, user, model, providers, client, sleep, clock, budget_s, temperature, meta, call_s)
 
 
 def _complete(system: str, user: str, model: type[BaseModel], providers: list[dict], client: httpx.Client, sleep,
-              clock, budget_s: float, temperature: float, meta: dict) -> tuple[dict | None, str]:
+              clock, budget_s: float, temperature: float, meta: dict, call_s: float | None = None
+              ) -> tuple[dict | None, str]:
     meta["error"] = "all_failed"
+    if all(not os.getenv(p["key_env"]) or _cooldown_until.get(p["slot"], 0) > clock() for p in _attempts(providers)):
+        meta["error"] = "cooldown"  # every model with a key is cooling down: no request made
+        trace.write("llm_call", outcome="cooldown", system=system, user=user)
+        return None, "template"
     deadline = clock() + budget_s
+    skipped: set[str] = set()  # providers that timed out / were busy for this request
     for p in _attempts(providers):
         key = os.getenv(p["key_env"], "")
-        if not key or _cooldown_until.get(p["slot"], 0) > clock():
+        if not key or p["name"] in skipped or _cooldown_until.get(p["slot"], 0) > clock():
             continue
         messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
-        try:
-            for _ in range(2):  # first try + one repair
-                remaining = deadline - clock()
-                if remaining <= 0:
-                    log.warning("LLM budget of %ss used up; using the fallback", budget_s)
-                    meta["error"] = "budget"
-                    return None, "template"
-                text, usage = _call(client, p, key, messages, sleep, clock, min(TIMEOUT_S, remaining), temperature)
-                meta["tokens_in"] = meta.get("tokens_in", 0) + int(usage.get("prompt_tokens") or 0)
-                meta["tokens_out"] = meta.get("tokens_out", 0) + int(usage.get("completion_tokens") or 0)
-                try:
-                    data = model.model_validate(parse_json(text)).model_dump()
-                    meta.update(model=p["model"], error=None)
-                    return data, p["name"]
-                except (ValueError, ValidationError) as e:
-                    messages += [{"role": "assistant", "content": text},
-                                 {"role": "user", "content": f"Invalid output: {str(e)[:500]}. Return ONLY corrected JSON."}]
+        for attempt in ("first", "repair"):
+            remaining = deadline - clock()
+            if remaining <= 0:
+                log.warning("LLM budget of %ss used up; using the fallback", budget_s)
+                meta["error"] = "budget"
+                trace.write("llm_call", outcome="budget", provider=p["name"], model=p["model"], budget_s=budget_s)
+                return None, "template"
+            timeout = min(TIMEOUT_S, remaining, call_s or TIMEOUT_S)
+            started = clock()
+            row = {"provider": p["name"], "model": p["model"], "attempt": attempt, "timeout_s": round(timeout, 1),
+                   "system": messages[0]["content"], "user": messages[-1]["content"] if attempt == "repair" else user}
+            try:
+                text, usage = _call(client, p, key, messages, sleep, clock, timeout, temperature)
+            except _Unavailable as e:
+                log.warning("%s unavailable (%s); trying the next provider", p["slot"], e.code)
+                _cooldown_until[p["slot"]] = clock() + COOLDOWN_S
+                if e.code in ("timeout", "network"):  # slow or unreachable: its other models would be too
+                    skipped.add(p["name"])
+                meta["error"] = f"{e.code}:{p['slot']}"
+                trace.write("llm_call", outcome=e.code, latency_s=round(clock() - started, 2), **row)
+                break
+            except (httpx.HTTPError, KeyError, IndexError, ValueError) as e:
+                log.warning("%s failed (%s)", p["slot"], type(e).__name__)
+                meta["error"] = f"error:{p['slot']}"
+                trace.write("llm_call", outcome=f"error:{type(e).__name__}", latency_s=round(clock() - started, 2),
+                            **row)
+                break
+            meta["tokens_in"] = meta.get("tokens_in", 0) + int(usage.get("prompt_tokens") or 0)
+            meta["tokens_out"] = meta.get("tokens_out", 0) + int(usage.get("completion_tokens") or 0)
+            stats = {"latency_s": round(clock() - started, 2), "tokens_in": usage.get("prompt_tokens"),
+                     "tokens_out": usage.get("completion_tokens"), "response": text}
+            try:
+                data = model.model_validate(parse_json(text)).model_dump()
+            except (ValueError, ValidationError) as e:
+                meta["error"] = f"invalid:{p['slot']}"
+                trace.write("llm_call", outcome="invalid", detail=str(e)[:500], **row, **stats)
+                messages += [{"role": "assistant", "content": text},
+                             {"role": "user", "content": f"Invalid output: {str(e)[:500]}. Return ONLY corrected JSON."}]
+                continue
+            meta.update(model=p["model"], error=None)
+            trace.write("llm_call", outcome="ok", **row, **stats)
+            return data, p["name"]
+        else:
             log.warning("%s returned invalid %s twice", p["slot"], model.__name__)
-        except _Unavailable as e:
-            log.warning("%s unavailable (%s); cooling down", p["slot"], e)
-            _cooldown_until[p["slot"]] = clock() + COOLDOWN_S
-        except (httpx.HTTPError, KeyError, IndexError, ValueError) as e:
-            log.warning("%s failed (%s)", p["slot"], type(e).__name__)
     return None, "template"
 
 

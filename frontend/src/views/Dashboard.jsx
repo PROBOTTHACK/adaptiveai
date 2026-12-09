@@ -1,7 +1,7 @@
 // Goal dashboard: up next, pace, the learning path (map / route) and four summary cards.
 import { useMemo, useState } from "react";
 import { api } from "../api.js";
-import { ACTIONABLE, actionInBranch, buildModel, conceptName, journey } from "../lib/graph.js";
+import { ACTIONABLE, actionInBranch, buildModel, journey } from "../lib/graph.js";
 import { daysLabel, daysUntil, fmtDate, hours, pct, plural } from "../lib/format.js";
 import { useDocumentTitle, useLoad } from "../lib/hooks.js";
 import { PASS_OVERALL } from "../lib/rules.js";
@@ -27,15 +27,17 @@ import {
 import { Page } from "../ui/Shell.jsx";
 import { AtlasSection } from "./Atlas.jsx";
 import { UpNextHero } from "./NextUp.jsx";
+import { MonitorPanel } from "./Roadmap.jsx";
 
 const dueLine = (goal) => `Due ${fmtDate(goal.deadline)} · ${daysLabel(daysUntil(goal.deadline))}`;
 
-function GoalHeader({ model }) {
+function GoalHeader({ model, onOpenSchedule }) {
   const { goal } = model.path;
+  const roadmap = model.kind === "roadmap";
   const meta = [
     [I.Calendar, dueLine(goal)],
     [I.Clock, `${goal.weekly_hours} h per week`],
-    [I.Branch, `${model.targets.length} concepts incl. prerequisites`],
+    [I.Branch, roadmap ? `${model.targets.length} topics in your roadmap` : `${model.targets.length} concepts incl. prerequisites`],
   ];
   return (
     <header className="flex flex-wrap items-end justify-between gap-3 px-1 pt-2">
@@ -52,6 +54,13 @@ function GoalHeader({ model }) {
             </li>
           ))}
         </ul>
+        {roadmap && onOpenSchedule && (
+          <div>
+            <Button size="sm" variant="outline" icon={I.Calendar} onClick={onOpenSchedule}>
+              Weekly schedule, sources and reviews
+            </Button>
+          </div>
+        )}
       </div>
       {goal.status === "completed" ? (
         <Chip tone="mastery" icon={I.Check}>
@@ -207,7 +216,7 @@ function PathAdapted({ model }) {
 }
 
 function Detours({ model, onOpenItem, onOpenPath }) {
-  const list = detours(model, conceptName);
+  const list = detours(model, model.graph.name);
   return (
     <SummaryCard kicker="Detours" title={list.length ? `${plural(list.length, "detour")} taken` : "No detours yet"}>
       {list.length === 0 && <p className="m-0 text-ink-soft">When a quiz traces a miss to a weak prerequisite, a short refresher opens here.</p>}
@@ -298,7 +307,7 @@ function DashboardSkeleton() {
   );
 }
 
-export default function Dashboard({ goalId, highlightItemId, onOpenItem, onCredentials, onOpenPath, onClearHighlight }) {
+export default function Dashboard({ goalId, highlightItemId, onOpenItem, onCredentials, onOpenPath, onClearHighlight, onOpenSchedule }) {
   const { data: path, error, reload } = useLoad(() => api.path(goalId), [goalId]);
   const model = useMemo(() => (path ? buildModel(path) : null), [path]);
   useDocumentTitle(path ? `${path.goal.cluster_name} · AdaptiveAI` : "Dashboard · AdaptiveAI");
@@ -312,12 +321,13 @@ export default function Dashboard({ goalId, highlightItemId, onOpenItem, onCrede
   const backItem = highlightItemId ? model.itemById[highlightItemId] : null;
   return (
     <Page>
-      <GoalHeader model={model} />
+      <GoalHeader model={model} onOpenSchedule={onOpenSchedule} />
       {backItem && <MergedBanner item={backItem} onOpenItem={onOpenItem} onDismiss={onClearHighlight} />}
       <div className="grid items-stretch gap-5 lg:grid-cols-[minmax(0,1.85fr)_minmax(280px,1fr)]">
         <UpNextHero model={model} onOpenItem={onOpenItem} onCredentials={onCredentials} />
         <PaceCard path={path} />
       </div>
+      {model.kind === "roadmap" && <MonitorPanel goalId={goalId} version={path.version} onChanged={reload} />}
       <div className="mt-2">
         <AtlasSection
           model={model}

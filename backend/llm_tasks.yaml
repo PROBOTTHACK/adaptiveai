@@ -2,6 +2,7 @@
 # prefer: provider names (from providers.yaml) tried first, in this order; every other provider with a key follows in
 #   providers.yaml order (wide fallback). Each provider still walks its own model + fallback_models chain.
 # budget_s: total seconds for the task (all providers + the one repair attempt). temperature: sent to the provider.
+# call_s (optional): cap on one provider request, so one slow model cannot use the whole budget.
 # exclude_generator: the caller must name the provider that generated the input; that provider is never used.
 # Mock mode (LLM_MODE=mock) serves backend/tests/fixtures/llm/<task>.json instead of calling a provider.
 max_concurrency: 4  # global cap on LLM generations running at the same time (all tasks)
@@ -16,7 +17,7 @@ tasks:
   question_verify:   {prefer: [openrouter, gemini, mistral, groq], temperature: 0.0, budget_s: 30, exclude_generator: true}
   # M3: Curriculum Architect (agents/curriculum.py). No web research yet (M5).
   goal_parse:        {prefer: [groq, mistral], temperature: 0.1, budget_s: 15}
-  skill_synthesis:   {prefer: [gemini, groq], temperature: 0.3, budget_s: 60}  # long output
+  skill_synthesis:   {prefer: [groq, gemini], temperature: 0.3, budget_s: 150, call_s: 50}  # long output, background job
   # M6: Assessment Agent (agents/assessment.py): topic questions, then a blind check by another provider.
   node_questions:    {prefer: [groq, gemini, openrouter, mistral], temperature: 0.4, budget_s: 90}  # background job
   node_verify:       {prefer: [openrouter, gemini, mistral, groq], temperature: 0.0, budget_s: 30, exclude_generator: true}

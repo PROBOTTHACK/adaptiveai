@@ -41,8 +41,8 @@ export const api = {
   job: (jobId) => request(`/jobs/${jobId}`),
   /** Roadmap topics (M6). kind: "diagnostic" | "gate". start -> {attempt_id, questions} or {status: "preparing", job_id}. */
   node: (nodeId) => request(`/nodes/${nodeId}`),
-  startTest: (nodeId, kind) => request(`/nodes/${nodeId}/${kind}/start`, { method: "POST" }),
-  submitTest: (nodeId, kind, body, { signal } = {}) => request(`/nodes/${nodeId}/${kind}/submit`, { method: "POST", body, signal }),
+  startNodeTest: (nodeId, kind) => request(`/nodes/${nodeId}/${kind}/start`, { method: "POST" }),
+  submitNodeTest: (nodeId, kind, body, { signal } = {}) => request(`/nodes/${nodeId}/${kind}/submit`, { method: "POST", body, signal }),
   learnNode: (nodeId) => request(`/nodes/${nodeId}/learn`, { method: "POST" }),
   completeNode: (nodeId) => request(`/nodes/${nodeId}/complete`, { method: "POST" }),
   syllabus: (nodeId) => request(`/nodes/${nodeId}/syllabus`),

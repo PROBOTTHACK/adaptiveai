@@ -16,7 +16,8 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def test_seed_behind_offers_a_replan(tmp_path):
     url = f"sqlite:///{(tmp_path / 'seed.db').as_posix()}"
-    env = {**os.environ, "DATABASE_URL": url, "LLM_MODE": "mock", "SEARCH_PROVIDER": "sample"}
+    env = {**os.environ, "DATABASE_URL": url, "LLM_MODE": "mock", "SEARCH_PROVIDER": "sample",
+           "LLM_TRACE_FILE": str(tmp_path / "trace.jsonl"), "LEARNED_DIR": str(tmp_path / "learned")}
     for _ in range(2):  # the second run finds everything and changes nothing
         out = subprocess.run([sys.executable, str(ROOT / "scripts" / "seed_demo.py"), "--behind"], env=env,
                              capture_output=True, text=True, timeout=120)

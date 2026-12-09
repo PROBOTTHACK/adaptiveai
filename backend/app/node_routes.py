@@ -9,7 +9,7 @@ from app.agents import orchestrator
 from app.db import get_db
 from app.engine.graph_store import active_curriculum
 from app.models import Curriculum, Goal, Node, User
-from app.routers import current_user
+from app.routers import cert_out, current_user
 from app.schemas import LessonDoneIn, SubmitIn
 
 router = APIRouter()
@@ -63,6 +63,7 @@ def submit_test(node_id: int, kind: str, body: SubmitIn, background: BackgroundT
     node = _own_node(db, node_id, user)
     try:
         out = node_flow.submit(db, node, kind, body.attempt_id, body.answers)
+        out["new_certificates"] = [cert_out(c) for c in out["new_certificates"]]
     except LookupError:
         raise HTTPException(404, "attempt not found")
     except node_flow.FlowError as e:
@@ -90,6 +91,7 @@ def complete(node_id: int, background: BackgroundTasks, user: User = Depends(cur
     node = _own_node(db, node_id, user)
     try:
         out = node_flow.complete_project(db, node)
+        out["new_certificates"] = [cert_out(c) for c in out["new_certificates"]]
     except node_flow.FlowError as e:
         raise HTTPException(409, str(e))
     _run_later(background, db, out["job_ids"])

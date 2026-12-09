@@ -68,3 +68,12 @@ test("5xx without a JSON body still rejects with its status", async () => {
   reply = () => ({ ok: false, status: 502, statusText: "Bad Gateway", json: async () => { throw new SyntaxError("not json"); } });
   await assert.rejects(api.submitTest(1, 2, {}), (e) => e.status === 502);
 });
+
+test("api has no duplicate keys (a later key would silently replace an earlier call)", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const src = await readFile(new URL("../api.js", import.meta.url), "utf8");
+  const body = src.slice(src.indexOf("export const api = {"));
+  const keys = [...body.matchAll(/^ {2}(\w+):/gm)].map((m) => m[1]);
+  assert.deepEqual(keys.filter((k, i) => keys.indexOf(k) !== i), []);
+  assert.ok(keys.includes("startNodeTest") && keys.includes("startTest"));
+});

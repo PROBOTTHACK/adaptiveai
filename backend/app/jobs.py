@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
+from app.llm import trace
 from app.models import Goal, Job
 
 ACTIVE = ("queued", "running")
@@ -54,6 +55,7 @@ def set_progress(db: Session, job: Job, stage: str, done: int, of: int, message:
     """Record progress and commit at once, so polling requests see it."""
     job.progress = {"stage": stage, "done": done, "of": of, "message": message}
     db.commit()
+    trace.write("job_stage", stage=stage, done=done, of=of, message=message)
 
 
 def finish(db: Session, job: Job) -> None:

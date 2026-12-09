@@ -4,6 +4,7 @@ Adaptive learning MVP: learner picks a goal (a cluster, e.g. "React Mastery") + 
 path of modules -> each module ends with a 5-question test. Pass = next module. Fail on a prerequisite concept ->
 a remediation BRANCH is spawned; finishing it MERGES back to the paused module. Mastering a cluster -> verifiable certificate.
 
+**Start here for "what's next": `docs/NEXT.md`** (what is done, where it lives, the ordered plan).
 Full spec: `docs/SPEC.md` (read once per session, only the parts you need). Milestones: `docs/TASKS.md`.
 `archive_full_spec/` is the old big spec. DO NOT read it unless I ask.
 
@@ -85,17 +86,22 @@ Windows without Make: `.venv\Scripts\python scripts\test_all.py` (see README for
     flag), `lesson_flow.py`, jobs `build_syllabus`/`build_lesson`, Alembic `0008`, frontend `views/NodeLesson.jsx` +
     `lib/lessons.js`. Automated: 491 backend + 107 frontend tests, data check, build green. Not browser-verified; no
     live call.
-  - [x] M8a (branch `feature/full-m8a-path-controller`, PR pending; M8b is branched from it): Path Controller. `engine/path_control.py` (gaps,
+  - [x] M8a (merged, PR #11): Path Controller. `engine/path_control.py` (gaps,
     decision table, root-cause validation), `agents/path_controller.py` (`root_cause`), `branch_flow.py` (shared
     refreshers, pause/merge, prune, reopen), `branch_routes.py` (`/remedial/{id}/...`), Alembic `0009`
     (`remedial_items`, `remedial_links`, `decisions`), frontend `views/Remedial.jsx` + `lib/branches.js`. Automated:
     541 backend + 110 frontend tests, data check, build green. Not browser-verified; no live call.
-  - [x] M8b (branch `feature/full-m8b-monitor`, PR pending): Learner Monitor + re-plan. `engine/monitor.py`
+  - [x] M8b (merged, PR #12): Learner Monitor + re-plan. `engine/monitor.py`
     (formulas), `engine/replan.py`, `agents/monitor.py` (`coach_note`), `agents/replanner.py` (`replan_order`,
     accept carries progress by key), `monitor_routes.py`, Alembic `0010` (`learner_signals`), Monitor panel +
     re-plan card in `Roadmap.jsx`, `lib/monitor.js`, `seed_demo.py --behind`. Automated: 594 backend + 113
-    frontend tests, data check, build green. Not browser-verified; no live call. Next: M9.
+    frontend tests, data check, build green. Not browser-verified; no live call.
+  - [x] Fix + M8c (branch `feature/full-m8c-unified`, PR pending): live-build timeouts, LLM trace
+    (`llm/trace.py`, `scripts/llm_trace.py`), role packs (`role_packs.py`, `backend/learned/`, `scripts/role_packs.py`),
+    mock placeholder questions, roadmap certificates (Alembic `0011`), `GET /goals/{id}/path` for roadmaps
+    (`roadmap_path.py`), same screens for both goal kinds (`lib/model.js`), `api.js` duplicate-key fix. Automated:
+    616 backend + 117 frontend tests, data check, build green. Not browser-verified; no live call by Claude. Next: browser check, then M9 (`docs/NEXT.md`).
 - Gotchas: `make` not installed on Windows -> `.venv\Scripts\python scripts\test_all.py`. Only the newest attempt
   is submittable (409 otherwise). SPEC §7 notes: 100-350-word summary tolerance, only LLM lessons cached, live calls are synchronous
-  (90s budget). `.env` lives at the repo root, values unquoted, read at API start. `DATABASE_URL` is relative to the API's cwd
+  (90s budget). Debug a live build with `scripts/llm_trace.py --goal N --failed`. `.env` lives at the repo root, values unquoted, read at API start. `DATABASE_URL` is relative to the API's cwd
   (`backend/`). PowerShell has no `git commit -F -`: write the message to a file. Browser checks are done by the user, not Claude.

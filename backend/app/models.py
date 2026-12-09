@@ -107,6 +107,7 @@ class Certificate(Base):
     goal_id: Mapped[int] = mapped_column(ForeignKey("goals.id"))
     cluster_id: Mapped[str] = mapped_column(String(40))
     public_id: Mapped[str] = mapped_column(String(32), unique=True)
+    title: Mapped[str | None] = mapped_column(String(120), nullable=True)  # M8c: roadmap role; None = track cluster
     issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 

@@ -1,6 +1,6 @@
 // Side panel for the concept selected on the atlas: status, why, what it requires and unlocks, and the next action.
 import { GOAL_ID } from "../lib/atlas.js";
-import { CLUSTERS, CONCEPTS, conceptName, prereqs, unlocks } from "../lib/graph.js";
+import { STATIC_GRAPH } from "../lib/graph.js";
 import * as I from "../ui/icons.jsx";
 import { Button, Callout, ConceptRow, Heading, IconDisc, Kicker, STATUS, StatusChip, conceptLook, cx } from "../ui/kit.jsx";
 import { GOAL, actionFor, goalView, narrative, nodeView } from "./atlasView.js";
@@ -20,7 +20,7 @@ function RelationList({ title, ids, model, empty, onSelect }) {
             <ConceptRow
               key={id}
               dot={STATUS[v.kind].dot}
-              title={id === GOAL_ID ? GOAL.name : conceptName(id)}
+              title={id === GOAL_ID ? GOAL.name : (model.graph ?? STATIC_GRAPH).name(id)}
               meta={STATUS[v.kind].label}
               onClick={() => onSelect(id)}
             />
@@ -32,6 +32,7 @@ function RelationList({ title, ids, model, empty, onSelect }) {
 }
 
 export function ConceptPanel({ id, model, lastRow, onSelect, onOpenItem, onCredentials }) {
+  const g = model.graph ?? STATIC_GRAPH;
   const isGoal = id === GOAL_ID;
   const node = model.nodes[id];
   const v = isGoal ? goalView(model) : nodeView(node, model);
@@ -68,7 +69,7 @@ export function ConceptPanel({ id, model, lastRow, onSelect, onOpenItem, onCrede
           <IconDisc icon={look.icon} size="panel" square className={cx(look.fill, "text-ink")} />
           <div className="min-w-0">
             <Heading size="sm">{isGoal ? GOAL.name : node.name}</Heading>
-            <p className="m-0 text-sm font-medium text-ink-faint">{isGoal ? GOAL.group : CLUSTERS[CONCEPTS[id].cluster]?.name}</p>
+            <p className="m-0 text-sm font-medium text-ink-faint">{isGoal ? GOAL.group : g.group(id)}</p>
           </div>
         </div>
       </div>
@@ -90,7 +91,7 @@ export function ConceptPanel({ id, model, lastRow, onSelect, onOpenItem, onCrede
         )}
         <RelationList
           title="Requires"
-          ids={isGoal ? lastRow : prereqs(id).filter((p) => model.nodes[p])}
+          ids={isGoal ? lastRow : g.prereqs(id).filter((p) => model.nodes[p])}
           model={model}
           empty="No prerequisites"
           onSelect={onSelect}
@@ -98,7 +99,7 @@ export function ConceptPanel({ id, model, lastRow, onSelect, onOpenItem, onCrede
         {!isGoal && (
           <RelationList
             title="Unlocks"
-            ids={unlocks(id, model.targets).length ? unlocks(id, model.targets) : lastRow.includes(id) ? [GOAL_ID] : []}
+            ids={g.unlocks(id, model.targets).length ? g.unlocks(id, model.targets) : lastRow.includes(id) ? [GOAL_ID] : []}
             model={model}
             empty="End of the path"
             onSelect={onSelect}
