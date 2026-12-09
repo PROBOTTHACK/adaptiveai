@@ -1,0 +1,18 @@
+[
+ {
+  "why": "not JSON",
+  "output": "Drop CSS."
+ },
+ {
+  "why": "empty order",
+  "output": "{\"order\": [], \"drop\": [\"css_basics\"], \"rationale\": \"CSS is optional and least evidenced.\"}"
+ },
+ {
+  "why": "drop not a list",
+  "output": "{\"order\": [\"js_fetch\", \"react_hooks\"], \"drop\": \"css_basics\", \"rationale\": \"CSS is optional and least evidenced.\"}"
+ },
+ {
+  "why": "order of numbers",
+  "output": "{\"order\": [1, 2], \"drop\": [\"css_basics\"], \"rationale\": \"CSS is optional and least evidenced.\"}"
+ }
+]

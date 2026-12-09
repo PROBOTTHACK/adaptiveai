@@ -7,6 +7,7 @@ import { fmtDate, hours, plural } from "../lib/format.js";
 import { useDocumentTitle, useLoad } from "../lib/hooks.js";
 import { JobFailedError, jobRatio, pollJob, stageList } from "../lib/jobs.js";
 import { itemKind } from "../lib/branches.js";
+import { actionLabel, engagementText, heat, paceBadge, paceLine, replanText } from "../lib/monitor.js";
 import { isOpenable, progressLabel, statusChip } from "../lib/nodes.js";
 import { evidenceLabel, nodeChips, roadmapSummary, safeUrl, sourceLabel, sourcesLabel, weekRows, weekSpan } from "../lib/roadmap.js";
 import * as I from "../ui/icons.jsx";
@@ -45,6 +46,85 @@ function DetourLane({ items, onOpenItem }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** "Re-plan available" (M8b): a roadmap v2 that fits the time left. Never applied without the learner's OK. */
+function ReplanCard({ goalId, offer, onDone }) {
+  const [busy, setBusy] = useState(null);
+  const [error, setError] = useState(null);
+  const act = (name, fn) => async () => {
+    setBusy(name);
+    setError(null);
+    try {
+      await fn();
+      onDone();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <Callout tone="detour" icon={I.Calendar} title="Re-plan available">
+      <p className="m-0 mt-1">{replanText(offer)}</p>
+      {offer.rationale && <p className="m-0 mt-1 text-sm">Why: {offer.rationale}</p>}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button size="sm" icon={I.Check} loading={busy === "accept"} disabled={Boolean(busy)} onClick={act("accept", () => api.acceptReplan(goalId, offer.decision_id))}>
+          Use the new plan
+        </Button>
+        <Button size="sm" variant="outline" loading={busy === "dismiss"} disabled={Boolean(busy)} onClick={act("dismiss", () => api.dismissReplan(goalId, offer.decision_id))}>
+          Not now
+        </Button>
+      </div>
+      <InlineError error={error} />
+    </Callout>
+  );
+}
+
+/** Learner Monitor (M8b): pace, engagement, the coach's note, the hardest topics; the re-plan offer. */
+function MonitorPanel({ goalId, version, onChanged }) {
+  const { data, error, reload } = useLoad(() => api.monitor(goalId), [goalId, version]);
+  if (error) return <InlineError error={error} />;
+  if (!data) return <Skeleton className="h-28 w-full" />;
+  const badge = paceBadge(data.pace);
+  const hard = data.struggle.filter((s) => s.score >= 0.3).slice(0, 3);
+  return (
+    <div className="flex flex-col gap-4">
+      <Card pad="md" className="flex flex-col gap-3" aria-label="Your pace">
+        <div className="flex flex-wrap items-center gap-2">
+          <Chip tone={badge.tone}>{badge.label}</Chip>
+          <span className="text-sm font-semibold text-ink-soft">{paceLine(data.pace)}</span>
+          <span className="text-sm text-ink-faint">· {engagementText(data.engagement)}</span>
+        </div>
+        <p className="m-0 text-ink">{data.coach.note}</p>
+        {actionLabel(data.coach.action) && <p className="m-0 text-sm text-ink-faint">{actionLabel(data.coach.action)}</p>}
+        {hard.length > 0 && (
+          <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0" aria-label="Hardest topics">
+            {hard.map((s) => {
+              const h = heat(s.score);
+              return (
+                <li key={s.key}>
+                  <Chip tone={h.tone} size="sm">
+                    {s.title} · {h.label}
+                  </Chip>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Card>
+      {data.replan && (
+        <ReplanCard
+          goalId={goalId}
+          offer={data.replan}
+          onDone={() => {
+            reload();
+            onChanged();
+          }}
+        />
+      )}
+    </div>
   );
 }
 
@@ -313,6 +393,8 @@ export default function Roadmap({ goalId, onBack, onOpenNode, onOpenItem }) {
       </Card>
 
       <Sources curriculum={data} />
+
+      {data.progress && <MonitorPanel goalId={goalId} version={data.version} onChanged={reload} />}
 
       {data.progress?.complete ? (
         <Callout tone="mastery" icon={I.Award} title="Roadmap complete">

@@ -341,3 +341,18 @@ class Decision(Base):
     rationale: Mapped[str] = mapped_column(String(1000), default="")
     accepted: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+# --- Learner Monitor (FULL_SPEC 2.6 + 6.6, M8b) ---
+
+class LearnerSignal(Base):
+    """Monitor output per goal and day: kind pace (one snapshot a day), coach (the day's note) or an event
+    (behind, ahead, struggling, idle)."""
+    __tablename__ = "learner_signals"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    goal_id: Mapped[int] = mapped_column(ForeignKey("goals.id"), index=True)
+    node_id: Mapped[int | None] = mapped_column(ForeignKey("nodes.id"), nullable=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    day: Mapped[date] = mapped_column(Date)
+    value: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

@@ -1,0 +1,22 @@
+[
+ {
+  "why": "not JSON",
+  "output": "Keep going!"
+ },
+ {
+  "why": "unknown action",
+  "output": "{\"note\": \"You are a few hours behind plan. Two short sessions this week will close most of the gap.\", \"action\": \"skip_everything\"}"
+ },
+ {
+  "why": "note too short",
+  "output": "{\"note\": \"Go!\", \"action\": \"compress\"}"
+ },
+ {
+  "why": "note too long",
+  "output": "{\"note\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"action\": \"compress\"}"
+ },
+ {
+  "why": "no action",
+  "output": "{\"note\": \"You are a few hours behind plan. Two short sessions this week will close most of the gap.\"}"
+ }
+]

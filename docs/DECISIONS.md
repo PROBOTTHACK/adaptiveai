@@ -252,3 +252,30 @@ note and re-plan (demo F).
 9. **`decisions`** stores every Path Controller decision (branch, retry, merge, prune, reopen, struggling) with source
    and rationale; M8b and M9's "why" drawer read it. No endpoint yet.
 
+## M8b: Learner Monitor + re-plan (2026-12-09)
+1. **Pace** = done hours / planned hours. Planned: each topic's hours spread evenly over its scheduled weeks, counted
+   from the roadmap's first curriculum (kept across re-plans). Done: finished topics' hours + the completed share of
+   listed lessons for topics being learned. Under 1 planned hour the learner is on track.
+2. **Snapshots:** one `pace` row per goal and day in `learner_signals`, written when the roadmap's Monitor is viewed
+   and after lesson completions and test/refresher submits (never failing those requests). `behind_days` = the
+   current run of "behind" snapshots; days without a snapshot inside the run count (an idle learner is not on track).
+   Events stored: behind/ahead (on change), struggling (first time per topic), idle (>= 3 days, once a day).
+3. **Struggle** follows §6.6 exactly (no test yet counts as best score 1.0); a topic the Path Controller flagged
+   `struggling` (M8a) is struggling too. Retention risk: missed review -> 1.0, else days/30 (x1.5 if skipped, /2 after
+   a correct review). Retention is reported, not acted on.
+4. **Coach note (user decision):** live = router task `coach_note` (numbers and topic titles only), cached per goal per
+   day; mock or failure = a template. The suggested action is advice only: Python applies nothing from it.
+5. **Re-plan trigger is the rule, not the note:** behind for `REPLAN_BEHIND_DAYS` (7) days. Heuristic: remaining
+   topics must fit weeks left x weekly hours; optional leaves are dropped lowest-evidence-first (M3's `_drop`) and the
+   rest is rescheduled from the current week. No offer when nothing optional can go, so must-haves are never touched
+   (no scaling or demotion either). Live mode may propose `{order, drop}` (`replan_order`); `check_proposal` validates
+   (only optional topics nothing kept needs; order respects prerequisites), else heuristic.
+6. **Offers are decisions** (`kind replan`, `accepted=false`) with a digest of curriculum + statuses: progress since
+   the offer makes it stale (accept -> 409, a fresh offer is made). "Not now" snoozes offers for 7 days.
+7. **Accept** stores a new curriculum version with the **same `source`** (template-scoped question pools keep
+   applying), copies `cur:<old>` pools and lessons to `cur:<new>`, and carries node states, lesson progress and open
+   refresher links by topic key. Old attempts stay on the old version's nodes (history; the new version's topic tests
+   start without "seen" questions).
+8. **Demo F** uses `scripts/seed_demo.py --behind` (user decision): no time override in the app; tests patch
+   `agents.monitor.today`.
+

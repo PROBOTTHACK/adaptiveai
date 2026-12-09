@@ -4,7 +4,7 @@ Only topics of a goal's active curriculum are reachable. Answers and explanation
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from app import lesson_flow, node_flow
+from app import lesson_flow, monitor_routes, node_flow
 from app.agents import orchestrator
 from app.db import get_db
 from app.engine.graph_store import active_curriculum
@@ -24,6 +24,10 @@ def _own_node(db: Session, node_id: int, user: User) -> Node:
             or goal.curriculum_status != "ready" or active_curriculum(db, goal.id).id != cur.id:
         raise HTTPException(404, "topic not found")
     return node
+
+
+def out_goal(db: Session, node: Node) -> int:
+    return db.get(Curriculum, node.curriculum_id).goal_id
 
 
 def _run_later(background: BackgroundTasks, db: Session, job_ids: list[int]) -> None:
@@ -64,6 +68,7 @@ def submit_test(node_id: int, kind: str, body: SubmitIn, background: BackgroundT
     except node_flow.FlowError as e:
         raise HTTPException(409, str(e))
     _run_later(background, db, out["job_ids"])
+    monitor_routes.record(db, out_goal(db, node))
     return out
 
 
@@ -122,8 +127,10 @@ def complete_lesson(node_id: int, lesson_key: str, body: LessonDoneIn, user: Use
                     db: Session = Depends(get_db)) -> dict:
     node = _own_node(db, node_id, user)
     try:
-        return lesson_flow.complete(db, node, lesson_key, body.minutes_spent)
+        out = lesson_flow.complete(db, node, lesson_key, body.minutes_spent)
     except LookupError:
         raise HTTPException(404, "lesson not found")
     except node_flow.FlowError as e:
         raise HTTPException(409, str(e))
+    monitor_routes.record(db, out_goal(db, node))
+    return out

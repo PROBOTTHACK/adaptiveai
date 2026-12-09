@@ -3,7 +3,7 @@ Answers and explanations come back only after a submit."""
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from app import branch_flow, node_flow
+from app import branch_flow, monitor_routes, node_flow
 from app.db import get_db
 from app.models import Goal, RemedialItem, User
 from app.node_routes import _run_later
@@ -65,4 +65,5 @@ def test_submit(item_id: int, body: SubmitIn, background: BackgroundTasks, user:
     except node_flow.FlowError as e:
         raise HTTPException(409, str(e))
     _run_later(background, db, out["job_ids"])
+    monitor_routes.record(db, goal.id)
     return out
