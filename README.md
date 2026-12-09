@@ -192,6 +192,15 @@ priority (`must_have` = core, `nice_to_have` = optional), `kind` (`topic` | `pro
   propose up to 2 new micro-concepts (with their own generated questions); Python validates the proposal and falls
   back to the table's items. Every decision is stored in `decisions`. Endpoints: `GET /remedial/{id}`,
   `POST /remedial/{id}/lesson/complete`, `POST /remedial/{id}/test/start|submit`.
+- **Learner Monitor + re-plan (M8b).** The roadmap shows your pace (hours of finished topics and completed lessons vs
+  the hours the schedule expected by today: ahead >= 1.15, on track >= 0.85, else behind), how many of the last 7 days
+  you were active, the hardest topics (a struggle score from test scores, retries, time over the estimate and
+  refreshers) and a short coaching note (live: router task `coach_note`, once a day; mock: a template). After **7 days
+  behind** a **"Re-plan available"** card proposes a roadmap v2: optional topics nothing depends on are dropped (least
+  evidence first) and the rest is rescheduled from this week; core topics and your progress are kept. Nothing changes
+  until you accept ("Not now" hides it for 7 days). Live mode may ask the LLM for the order (`replan_order`); Python
+  validates it. Endpoints: `GET /goals/{id}/monitor`, `POST /goals/{id}/replan/accept|dismiss`. Demo:
+  `.venv\Scripts\python scripts\seed_demo.py --behind`, log in as `demo`, open the MERN roadmap.
 - A restart of the API marks unfinished builds failed ("interrupted"), so they can be retried. One worker only.
 - **Daily LLM ceiling:** at most `GOAL_DAILY_LLM_CALLS` (default 60) real LLM calls per goal per UTC day; past it the
   template/fallback is used and the call is logged in `agent_runs` with error `goal_budget`.

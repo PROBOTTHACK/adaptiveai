@@ -25,3 +25,6 @@ tasks:
   lesson_compose:    {prefer: [gemini, groq, openrouter, mistral], temperature: 0.4, budget_s: 90}  # long input
   # M8a: Path Controller (agents/path_controller.py), synchronous inside the topic-test submit.
   root_cause:        {prefer: [groq, gemini, openrouter, mistral], temperature: 0.2, budget_s: 15}
+  # M8b: Learner Monitor coach note (cheap, once a day) and re-plan order, both synchronous in GET /monitor.
+  coach_note:        {prefer: [groq, mistral, openrouter, gemini], temperature: 0.5, budget_s: 10}
+  replan_order:      {prefer: [gemini, groq, openrouter, mistral], temperature: 0.2, budget_s: 20}

@@ -85,12 +85,16 @@ Windows without Make: `.venv\Scripts\python scripts\test_all.py` (see README for
     flag), `lesson_flow.py`, jobs `build_syllabus`/`build_lesson`, Alembic `0008`, frontend `views/NodeLesson.jsx` +
     `lib/lessons.js`. Automated: 491 backend + 107 frontend tests, data check, build green. Not browser-verified; no
     live call.
-  - [x] M8a (branch `feature/full-m8a-path-controller`, PR pending): Path Controller. `engine/path_control.py` (gaps,
+  - [x] M8a (branch `feature/full-m8a-path-controller`, PR pending; M8b is branched from it): Path Controller. `engine/path_control.py` (gaps,
     decision table, root-cause validation), `agents/path_controller.py` (`root_cause`), `branch_flow.py` (shared
     refreshers, pause/merge, prune, reopen), `branch_routes.py` (`/remedial/{id}/...`), Alembic `0009`
     (`remedial_items`, `remedial_links`, `decisions`), frontend `views/Remedial.jsx` + `lib/branches.js`. Automated:
-    541 backend + 110 frontend tests, data check, build green. Not browser-verified; no live call. Next: M8b
-    (Monitor, coach note, re-plan).
+    541 backend + 110 frontend tests, data check, build green. Not browser-verified; no live call.
+  - [x] M8b (branch `feature/full-m8b-monitor`, PR pending): Learner Monitor + re-plan. `engine/monitor.py`
+    (formulas), `engine/replan.py`, `agents/monitor.py` (`coach_note`), `agents/replanner.py` (`replan_order`,
+    accept carries progress by key), `monitor_routes.py`, Alembic `0010` (`learner_signals`), Monitor panel +
+    re-plan card in `Roadmap.jsx`, `lib/monitor.js`, `seed_demo.py --behind`. Automated: 594 backend + 113
+    frontend tests, data check, build green. Not browser-verified; no live call. Next: M9.
 - Gotchas: `make` not installed on Windows -> `.venv\Scripts\python scripts\test_all.py`. Only the newest attempt
   is submittable (409 otherwise). SPEC §7 notes: 100-350-word summary tolerance, only LLM lessons cached, live calls are synchronous
   (90s budget). `.env` lives at the repo root, values unquoted, read at API start. `DATABASE_URL` is relative to the API's cwd

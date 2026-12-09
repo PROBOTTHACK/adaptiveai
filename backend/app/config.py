@@ -47,6 +47,15 @@ BRANCH_TEST_SIZE = 4        # questions in a remedial item test (at least 3)
 BRANCH_MAX_NEW = 2          # AI may propose at most this many new micro-concepts
 BRANCH_STRUGGLE_TRIES = 3   # failed tries on one remedial item before it is flagged as struggling
 BRANCH_LESSON_MINUTES = 20
+# M8b Learner Monitor (FULL_SPEC 6.6) and re-plan (6.7)
+PACE_AHEAD = 1.15           # pace ratio at or above: ahead
+PACE_ON_TRACK = 0.85        # at or above: on track; below: behind
+PACE_MIN_PLANNED_HOURS = 1  # before this many planned hours the learner counts as on track
+STRUGGLING = 0.6            # struggle score at or above: struggling
+RETENTION_DAYS = 30         # days after which a finished topic's retention risk is 1.0 (skipped: x1.5)
+IDLE_DAYS = 3               # no activity for this many days: an idle event
+REPLAN_BEHIND_DAYS = 7      # behind for this many days in a row: offer a re-plan
+REPLAN_SNOOZE_DAYS = 7      # after "Not now", no new offer for this many days
 
 # Pacing
 HOURS_PER_ITEM = 2

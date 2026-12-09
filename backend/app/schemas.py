@@ -47,3 +47,7 @@ class SubmitIn(BaseModel):
 
 class LessonDoneIn(BaseModel):
     minutes_spent: int = Field(0, ge=0, le=600)
+
+
+class ReplanIn(BaseModel):
+    decision_id: int

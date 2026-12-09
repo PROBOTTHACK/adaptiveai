@@ -33,7 +33,8 @@ def topics(db: Session, cur: Curriculum) -> list[dict]:
         subs[s.node_id].append({"key": s.key, "title": s.title})
     view = GraphView(db, cur.goal_id)
     return [{"id": n.id, "key": n.key, "title": n.title, "summary": n.summary, "kind": n.kind, "priority": n.priority,
-             "est_hours": n.est_hours, "prereqs": view.prereqs(n.key), "subtopics": subs[n.id]} for n in nodes]
+             "est_hours": n.est_hours, "prereqs": view.prereqs(n.key), "subtopics": subs[n.id],
+             "week_start": n.week_start, "week_end": n.week_end, "evidence": n.evidence or {}} for n in nodes]
 
 
 def ensure_states(db: Session, goal: Goal) -> tuple[list[dict], dict[str, NodeState], list[str]]:
