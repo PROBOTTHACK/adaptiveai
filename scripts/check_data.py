@@ -98,6 +98,36 @@ for f in templates:
                                 and s.get("content")) for s in src):
         errs.append(f"web_samples/{f.name}: needs >= 3 sources with an example.com url, title and content")
 
+# M6: topic question banks
+from app.agents import assessment  # noqa: E402
+
+node_questions = 0
+for bf in sorted((D / "node_banks").glob("*.json")):
+    tf = D / "role_templates" / bf.name
+    if not tf.exists():
+        errs.append(f"node_banks/{bf.name}: no role template with this name")
+        continue
+    nodes_bank = json.loads(bf.read_text(encoding="utf-8"))["nodes"]
+    ids_seen: set[str] = set()
+    for n in json.loads(tf.read_text(encoding="utf-8"))["nodes"]:
+        if n.get("kind") == "project":
+            continue
+        keys = [f"s{i}" for i in range(len(n["subtopics"]))]
+        qs = nodes_bank.get(n["key"], [])
+        node_questions += len(qs)
+        if len(qs) < 5:
+            errs.append(f"node_banks/{bf.name}: {n['key']} needs >= 5 questions")
+        for q in qs:
+            why = assessment.lint_question(q, keys)
+            if why or q.get("id") in ids_seen:
+                errs.append(f"node_banks/{bf.name}: {q.get('id')}: {why or 'duplicate id'}")
+            ids_seen.add(q.get("id"))
+        if missing := set(keys) - {q.get("subtopic") for q in qs}:
+            errs.append(f"node_banks/{bf.name}: {n['key']} has no question for {sorted(missing)}")
+        if len(assessment.lint(qs, keys)) != len(qs):
+            errs.append(f"node_banks/{bf.name}: {n['key']} has duplicate questions")
+
 print("\n".join(errs) or f"OK: {len(ids)} concepts, {sum(map(len, bank.values()))} questions, "
-      f"{len(templates)} role templates, {len(known)} skills, {samples} sample sources")
+      f"{len(templates)} role templates, {len(known)} skills, {samples} sample sources, "
+      f"{node_questions} topic questions")
 sys.exit(1 if errs else 0)

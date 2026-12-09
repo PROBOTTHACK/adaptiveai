@@ -150,8 +150,11 @@ def test_live_build_with_a_dead_provider_still_finishes_from_the_template(api, m
     assert cur["status"] == "ready" and cur["source"] == "template:data_analyst"
     assert client.get(f"/jobs/{body['job']['id']}", headers=h).json()["status"] == "done"
     with make() as s:
-        assert [(r.task, r.ok, r.goal_id) for r in s.scalars(select(AgentRun).order_by(AgentRun.id))] == [
-            ("goal_parse", False, body["goal"]["id"]), ("skill_synthesis", False, body["goal"]["id"])]
+        rows = [(r.task, r.ok, r.goal_id) for r in s.scalars(select(AgentRun).order_by(AgentRun.id))]
+    gid = body["goal"]["id"]
+    assert rows[:2] == [("goal_parse", False, gid), ("skill_synthesis", False, gid)]
+    # M6: the first unlocked topics then get their question pools queued (all failing here, never the build)
+    assert rows[2:] and all(r == ("node_questions", False, gid) for r in rows[2:])
 
 
 # --- daily LLM-call ceiling ---

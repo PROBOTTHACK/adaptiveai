@@ -210,3 +210,46 @@ class WebCache(Base):
     query: Mapped[str] = mapped_column(String(200))
     hits: Mapped[list] = mapped_column(JSON, default=list)  # [{url, title, content}]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+# --- Roadmap topic assessment (FULL_SPEC 2.5 + section 3, M6) ---
+
+class NodeState(Base):
+    """Where a learner stands on one roadmap topic: locked | pending_diagnostic | open | partial | skipped | passed."""
+    __tablename__ = "node_states"
+    __table_args__ = (UniqueConstraint("goal_id", "node_id"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    goal_id: Mapped[int] = mapped_column(ForeignKey("goals.id"), index=True)
+    node_id: Mapped[int] = mapped_column(ForeignKey("nodes.id"), index=True)
+    status: Mapped[str] = mapped_column(String(20), default="locked")
+    weak_subtopics: Mapped[list] = mapped_column(JSON, default=list)  # subtopic keys
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class NodeAttempt(Base):
+    """One diagnostic or gate test on a topic. `questions` include answers: never sent before submit."""
+    __tablename__ = "node_attempts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    goal_id: Mapped[int] = mapped_column(ForeignKey("goals.id"), index=True)
+    node_id: Mapped[int] = mapped_column(ForeignKey("nodes.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(20))  # diagnostic | gate
+    questions: Mapped[list] = mapped_column(JSON)
+    responses: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    per_subtopic: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    outcome: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    review: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # the spaced-review question's result (gate)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class NodeQuestionPool(Base):
+    """Generated + verified MCQs for a topic (scope template:<name> is shared by learners; cur:<id> is one roadmap)."""
+    __tablename__ = "node_question_pools"
+    scope: Mapped[str] = mapped_column(String(60), primary_key=True)
+    node_key: Mapped[str] = mapped_column(String(60), primary_key=True)
+    level: Mapped[str] = mapped_column(String(20), primary_key=True)
+    questions: Mapped[list] = mapped_column(JSON)
+    served_by: Mapped[str] = mapped_column(String(40))
+    verified_by: Mapped[str] = mapped_column(String(40))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

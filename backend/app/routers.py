@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from datetime import date
 
-from app import jobs, llm, planner, questions
+from app import jobs, llm, node_flow, planner, questions
 from app.agents import curriculum as curriculum_agent
 from app.agents import orchestrator
 from app.llm import router as llm_router
@@ -82,7 +82,17 @@ def curriculum_out(db: Session, goal: Goal) -> dict:
     subs: dict[int, list[str]] = {n.id: [] for n in nodes}
     for s in db.scalars(select(Subtopic).where(Subtopic.node_id.in_(subs)).order_by(Subtopic.position)):
         subs[s.node_id].append(s.title)
-    out = [{"key": n.key, "title": n.title, "summary": n.summary, "est_hours": n.est_hours, "priority": n.priority,
+    states: dict[str, str] = {}
+    weak: dict[str, list] = {}
+    progress = None
+    if goal.kind == "roadmap":
+        tops, rows, _ = node_flow.ensure_states(db, goal)  # roadmaps built before M6 get their states here
+        db.commit()  # (their questions are prepared when a test starts)
+        states = {k: s.status for k, s in rows.items()}
+        weak = {k: list(s.weak_subtopics or []) for k, s in rows.items()}
+        progress = node_flow.progress(tops, rows)
+    out = [{"id": n.id, "status": states.get(n.key), "weak_subtopics": weak.get(n.key, []),
+            "key": n.key, "title": n.title, "summary": n.summary, "est_hours": n.est_hours, "priority": n.priority,
             "kind": n.kind, "subtopics": subs[n.id], "prereqs": view.prereqs(n.key),
             "week_start": n.week_start, "week_end": n.week_end, "evidence": _evidence_out(n.evidence)} for n in nodes]
     last = max((n["week_end"] or 0 for n in out), default=0)
@@ -94,7 +104,7 @@ def curriculum_out(db: Session, goal: Goal) -> dict:
             "fits": bool((goal.parsed or {}).get("fits", True)),
             "total_hours": round(sum(n["est_hours"] for n in out), 1), "nodes": out, "weeks": weeks,
             "sources": [{"url": x["url"], "title": x["title"]} for x in (cur.sources or [])],
-            "evidence_kind": cur.evidence_kind or "none"}
+            "evidence_kind": cur.evidence_kind or "none", "progress": progress}
 
 
 def _queue_build(db: Session, goal: Goal, background: BackgroundTasks, deadline: str | None) -> Job:

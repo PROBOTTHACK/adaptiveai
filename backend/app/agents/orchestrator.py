@@ -2,25 +2,28 @@
 
 `run_job(bind, job_id)` is what FastAPI BackgroundTasks calls: it opens its own session on the request's engine, runs the
 job type's handler, and records progress, success or a learner-safe failure. Handlers call agents; agents propose,
-the engine validates. Job types: `build_curriculum` (M4). More arrive with M6/M7 (questions, syllabus, lessons).
+the engine validates. Job types: `build_curriculum` (M4), `build_questions` (M6: a roadmap topic's question pool, live mode). A handler may
+return follow-up job ids, which run right after it in the same background task.
 """
 import logging
 from datetime import date
 
 from sqlalchemy.orm import Session
 
-from app import jobs
+from app import jobs, node_flow
+from app.agents import assessment
 from app.agents import curriculum as curriculum_agent
 from app.engine.graph_store import store_plan
 from app.llm import router as llm_router
-from app.models import Goal, Job
+from app.models import Goal, Job, Node
 
 log = logging.getLogger(__name__)
 CURRICULUM_STAGES = ("reading", "researching", "designing", "checking", "scheduling")
 GENERIC_FAILURE = "Something went wrong while building your roadmap. Try again."
+QUESTIONS_FAILED = "We couldn't prepare questions for this topic right now. Try again in a minute."
 
 
-def build_curriculum(db: Session, job: Job) -> None:
+def build_curriculum(db: Session, job: Job) -> list[int]:
     """Curriculum Architect for a roadmap goal, then validate (inside the agent), store and mark the goal ready."""
     goal = db.get(Goal, job.goal_id)
     if goal is None:
@@ -42,10 +45,29 @@ def build_curriculum(db: Session, job: Job) -> None:
     cur = store_plan(db, goal.id, res.data["plan"], res.source)
     cur.sources, cur.evidence_kind = res.data["sources"], res.data["evidence_kind"]
     goal.curriculum_status = "ready"
+    db.flush()
+    _, _, unlocked = node_flow.ensure_states(db, goal)
+    follow_ups = node_flow.queue_question_jobs(db, goal, unlocked)
     db.commit()
+    return follow_ups
 
 
-HANDLERS = {"build_curriculum": build_curriculum}
+def build_questions(db: Session, job: Job) -> list[int]:
+    """Assessment Agent: generate + verify one topic's question pool (FULL_SPEC 2.5)."""
+    node = db.get(Node, job.payload["node_id"])
+    if node is None:
+        raise ValueError("This topic no longer exists.")
+    topic = next(t for t in node_flow.topics(db, node_flow.db_curriculum(db, node)) if t["id"] == node.id)
+    jobs.set_progress(db, job, "writing", 1, 2, "Writing and checking questions")
+    with llm_router.log_to(db, job.goal_id):
+        result = assessment.warm_pool(db, job.payload["scope"], topic, job.payload["level"])
+    if result == "failed":
+        raise ValueError(QUESTIONS_FAILED)
+    jobs.set_progress(db, job, "ready", 2, 2, "Questions ready")
+    return []
+
+
+HANDLERS = {"build_curriculum": build_curriculum, "build_questions": build_questions}
 
 
 def _failed(db: Session, job_id: int, message: str) -> None:
@@ -66,11 +88,14 @@ def run_job(bind, job_id: int) -> None:
         if job is None or job.status != "queued":
             return
         jobs.start(db, job)
+        follow_ups: list[int] = []
         try:
-            HANDLERS[job.type](db, job)
+            follow_ups = HANDLERS[job.type](db, job) or []
             jobs.finish(db, job)
         except ValueError as e:  # a reason the learner can act on (e.g. no roadmap possible for this role)
             _failed(db, job_id, str(e))
         except Exception:  # anything else: log it, never show it
             log.exception("job %s (%s) crashed", job_id, job.type)
-            _failed(db, job_id, GENERIC_FAILURE)
+            _failed(db, job_id, GENERIC_FAILURE if job.type == "build_curriculum" else QUESTIONS_FAILED)
+    for follow_up in follow_ups:
+        run_job(bind, follow_up)

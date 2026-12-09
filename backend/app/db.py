@@ -36,6 +36,7 @@ REVISION_TABLES: list[tuple[str, set[str]]] = [
               "curricula.warnings", "nodes.kind"}),
     ("0005", {"jobs"}),
     ("0006", {"web_cache", "curricula.sources", "curricula.evidence_kind"}),
+    ("0007", {"node_states", "node_attempts", "node_question_pools"}),
 ]
 
 

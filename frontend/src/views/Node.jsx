@@ -1,0 +1,328 @@
+// Roadmap topic (M6): "Test out" (diagnostic) or "Start learning", the study checklist, the topic (gate) test, and its
+// result. The server grades and decides every status; answers and explanations arrive only with the result.
+// Lessons for roadmap topics arrive in M7; until then an open topic shows what to study and the gate test right away.
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { api } from "../api.js";
+import { useDocumentTitle, useLoad } from "../lib/hooks.js";
+import { pollJob } from "../lib/jobs.js";
+import { answeredCount, checklist, isDone, outcomeCopy, percent, statusChip } from "../lib/nodes.js";
+import { createSubmitter } from "../lib/submission.js";
+import * as I from "../ui/icons.jsx";
+import { OptionList, QuestionCard, QuestionChip } from "../ui/Question.jsx";
+import { Button, Callout, Card, Chip, ErrorState, Heading, InlineError, Kicker, Loading, Meter, Segments, Skeleton } from "../ui/kit.jsx";
+import { Page } from "../ui/Shell.jsx";
+
+const KIND_LABEL = { diagnostic: "Diagnostic", gate: "Topic test" };
+
+function Header({ node, onBack }) {
+  const chip = statusChip(node.status);
+  return (
+    <header className="flex flex-col gap-3 px-1 pt-2">
+      <div>
+        <Button variant="ghost" size="sm" icon={I.ArrowLeft} onClick={onBack}>
+          Roadmap
+        </Button>
+      </div>
+      <Kicker>{node.kind === "project" ? "Project" : "Topic"}</Kicker>
+      <Heading as="h1" size="xl">
+        {node.title}
+      </Heading>
+      <div className="flex flex-wrap gap-2">
+        {chip && <Chip tone={chip.tone}>{chip.label}</Chip>}
+        <Chip tone="outline">{node.priority === "must_have" ? "Core" : "Optional"}</Chip>
+      </div>
+      {node.summary && <p className="m-0 text-[15px] text-ink-soft">{node.summary}</p>}
+    </header>
+  );
+}
+
+function Checklist({ node }) {
+  const rows = checklist(node);
+  if (!rows.length) return null;
+  return (
+    <Card pad="md" className="flex flex-col gap-3">
+      <Heading as="h2" size="xs">
+        {node.status === "partial" ? "Left to learn" : "What to study"}
+      </Heading>
+      <ul className="m-0 flex list-none flex-col gap-2 p-0">
+        {rows.map((r) => (
+          <li key={r.key} className="flex items-center gap-2.5">
+            {r.weak ? <I.Flag className="size-4 shrink-0 text-detour-ink" /> : <I.Book className="size-4 shrink-0 text-ink-faint" />}
+            <span className="font-semibold text-ink">{r.title}</span>
+            {r.weak && (
+              <Chip tone="detourSoft" size="sm">
+                Weak spot
+              </Chip>
+            )}
+          </li>
+        ))}
+      </ul>
+      <p className="m-0 text-sm text-ink-faint">Lessons for this topic are coming next. For now, study these with your own material, then take the topic test.</p>
+    </Card>
+  );
+}
+
+function Detail({ node, onStart, onChanged, onBack }) {
+  const [busy, setBusy] = useState(null);
+  const [error, setError] = useState(null);
+  const act = (name, fn) => async () => {
+    setBusy(name);
+    setError(null);
+    try {
+      await fn();
+      onChanged();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <Page width="medium" gap="gap-6">
+      <Header node={node} onBack={onBack} />
+      {node.status === "locked" && (
+        <Callout icon={I.Lock} title="Not yet">
+          <p className="m-0 mt-1">Finish these first: {node.prereqs.filter((p) => !isDone(p.status)).map((p) => p.title).join(", ")}.</p>
+        </Callout>
+      )}
+      {isDone(node.status) && (
+        <Callout tone="mastery" icon={I.Check} title={node.status === "skipped" ? "You tested out of this topic" : "Topic passed"}>
+          {node.last?.diagnostic && <p className="m-0 mt-1">Diagnostic: {percent(node.last.diagnostic.score)}</p>}
+          {node.last?.gate && <p className="m-0 mt-1">Topic test: {percent(node.last.gate.score)}</p>}
+        </Callout>
+      )}
+      {node.needs_live && (
+        <Callout tone="detour" icon={I.Alert} title="No questions for this topic yet">
+          <p className="m-0 mt-1">Tests for this roadmap need live mode (LLM_MODE=live). The MERN and AI Engineer roadmaps work offline.</p>
+        </Callout>
+      )}
+      {node.can_diagnose && (
+        <Card pad="lg" className="flex flex-col gap-4">
+          <Heading as="h2" size="sm">
+            Already know this?
+          </Heading>
+          <p className="m-0 text-ink-soft">
+            Take a short diagnostic ({node.subtopics.length} subtopics). Score 75% or more and you skip the topic; do well on some parts and only the weak ones stay.
+          </p>
+          <div className="flex flex-wrap gap-2.5">
+            <Button icon={I.Target} disabled={node.needs_live || busy} onClick={() => onStart("diagnostic")}>
+              Test out
+            </Button>
+            <Button variant="outline" icon={I.Book} loading={busy === "learn"} disabled={Boolean(busy)} onClick={act("learn", () => api.learnNode(node.id))}>
+              Start learning
+            </Button>
+          </div>
+        </Card>
+      )}
+      {node.kind === "project" && node.status === "open" && (
+        <Card pad="lg" className="flex flex-col gap-4">
+          <Heading as="h2" size="sm">
+            Build it
+          </Heading>
+          <p className="m-0 text-ink-soft">Projects have no test. Build it using the checklist below, then mark it done.</p>
+          <div>
+            <Button icon={I.FinishFlag} loading={busy === "complete"} onClick={act("complete", () => api.completeNode(node.id))}>
+              Mark project done
+            </Button>
+          </div>
+        </Card>
+      )}
+      {(node.status === "open" || node.status === "partial") && <Checklist node={node} />}
+      {node.can_gate && (
+        <Card pad="lg" className="flex flex-col gap-4">
+          <Heading as="h2" size="sm">
+            Topic test
+          </Heading>
+          <p className="m-0 text-ink-soft">5 questions, mostly on your weak spots, plus one review question from an earlier topic that doesn't count. 70% passes and unlocks what comes next.</p>
+          {node.last?.gate && <p className="m-0 text-sm text-ink-faint">Last try: {percent(node.last.gate.score)}</p>}
+          <div>
+            <Button icon={I.Clipboard} disabled={node.needs_live} onClick={() => onStart("gate")}>
+              {node.last?.gate ? "Try again" : "Take the topic test"}
+            </Button>
+          </div>
+        </Card>
+      )}
+      <InlineError error={error} />
+    </Page>
+  );
+}
+
+function Preparing({ node, jobId, onReady, onBack }) {
+  const [error, setError] = useState(null);
+  useEffect(() => {
+    if (!jobId) return undefined;
+    const { promise, cancel } = pollJob(() => api.job(jobId));
+    promise.then(onReady, setError);
+    return cancel;
+  }, [jobId, onReady]);
+  return (
+    <Page width="medium" gap="gap-6">
+      <Header node={node} onBack={onBack} />
+      <Card pad="lg" className="flex flex-col gap-3" aria-live="polite">
+        <Heading as="h2" size="sm">
+          Preparing your questions…
+        </Heading>
+        <p className="m-0 text-ink-soft">Questions are written, then checked by a second AI model; only questions it answers the same way are kept. This usually takes under a minute.</p>
+        {!error && <Skeleton className="h-3 w-full" />}
+        <InlineError error={error} />
+      </Card>
+    </Page>
+  );
+}
+
+function Quiz({ node, kind, test, onResult, onBack }) {
+  const [i, setI] = useState(0);
+  const [answers, setAnswers] = useState({});
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const submit = useMemo(() => createSubmitter(), [test.attempt_id]);
+  const qs = test.questions;
+  const q = qs[i];
+  const answered = answeredCount(qs, answers);
+  async function send() {
+    setBusy(true);
+    setError(null);
+    const out = await submit((signal) => api.submitTest(node.id, kind, { attempt_id: test.attempt_id, answers }, { signal }));
+    setBusy(false);
+    if (out.kind === "graded") onResult(out.result);
+    else setError(new Error(out.message || "The answers couldn't be submitted. Try again."));
+  }
+  return (
+    <Page width="medium" gap="gap-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-1 pt-2">
+        <Button variant="ghost" size="sm" icon={I.ArrowLeft} onClick={onBack}>
+          Leave
+        </Button>
+        <Kicker>
+          {KIND_LABEL[kind]} · {node.title}
+        </Kicker>
+      </div>
+      <Segments total={qs.length} current={i} isDone={(k) => answers[qs[k].id] !== undefined} onJump={setI} label="Questions" />
+      <QuestionCard q={q} index={i} total={qs.length} chip={<QuestionChip>{q.subtopic || node.title}</QuestionChip>}>
+        <OptionList q={q} value={answers[q.id]} onChange={(v) => setAnswers((a) => ({ ...a, [q.id]: v }))} />
+      </QuestionCard>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Button variant="outline" size="md" icon={I.ArrowLeft} disabled={i === 0} onClick={() => setI(i - 1)}>
+          Back
+        </Button>
+        {i < qs.length - 1 ? (
+          <Button size="md" icon={I.ArrowRight} onClick={() => setI(i + 1)}>
+            Next
+          </Button>
+        ) : (
+          <Button size="md" icon={I.Check} loading={busy} disabled={answered < qs.length} onClick={send}>
+            {answered < qs.length ? `${qs.length - answered} unanswered` : "Submit"}
+          </Button>
+        )}
+      </div>
+      <InlineError error={error} />
+    </Page>
+  );
+}
+
+function Result({ node, test, result, onDone }) {
+  const copy = outcomeCopy(result);
+  const byId = Object.fromEntries(test.questions.map((q) => [q.id, q]));
+  return (
+    <Page width="medium" gap="gap-6">
+      <header className="flex flex-col gap-2 px-1 pt-2">
+        <Kicker>
+          {KIND_LABEL[result.kind]} · {node.title}
+        </Kicker>
+        <Heading as="h1" size="xl">
+          {percent(result.score)}
+        </Heading>
+      </header>
+      <Callout tone={copy.tone} icon={result.passed ? I.Check : I.Info} title={copy.title}>
+        <p className="m-0 mt-1">{copy.body}</p>
+      </Callout>
+      <Card pad="md" className="flex flex-col gap-3">
+        <Heading as="h2" size="xs">
+          By subtopic
+        </Heading>
+        {result.per_subtopic.map((s) => (
+          <div key={s.key} className="flex flex-col gap-1">
+            <span className="flex justify-between text-sm font-semibold">
+              <span>{s.title}</span>
+              <span className="tabular-nums">{percent(s.score)}</span>
+            </span>
+            <Meter value={s.score} tone={s.score >= 0.75 ? "mastery" : "accent"} label={s.title} />
+          </div>
+        ))}
+        {result.review && <p className="m-0 text-sm text-ink-faint">Review question (not counted): {result.review.correct ? "correct" : "missed"}.</p>}
+      </Card>
+      <Card pad="md" className="flex flex-col gap-4">
+        <Heading as="h2" size="xs">
+          Answers
+        </Heading>
+        <ol className="m-0 flex list-decimal flex-col gap-4 pl-5">
+          {result.per_question.map((r) => {
+            const q = byId[r.question_id];
+            return (
+              <li key={r.question_id} className="text-sm">
+                <p className="m-0 font-semibold text-ink">{q?.question}</p>
+                <p className={r.correct ? "m-0 mt-1 text-mastery-deep" : "m-0 mt-1 text-detour-ink"}>
+                  {r.correct ? "Correct" : "Missed"}: {q?.options[r.correct_index]}
+                </p>
+                <p className="m-0 mt-1 text-ink-soft">{r.explanation}</p>
+              </li>
+            );
+          })}
+        </ol>
+      </Card>
+      <div>
+        <Button icon={I.ArrowRight} onClick={onDone}>
+          Continue
+        </Button>
+      </div>
+    </Page>
+  );
+}
+
+export default function NodeView({ nodeId, onBack }) {
+  const { data: node, error, reload } = useLoad(() => api.node(nodeId), [nodeId]);
+  const [phase, setPhase] = useState({ name: "detail" });
+  const [startError, setStartError] = useState(null);
+  useDocumentTitle(`${node?.title ?? "Topic"} · AdaptiveAI`);
+  const start = useCallback(
+    async (kind) => {
+      setStartError(null);
+      try {
+        const out = await api.startTest(nodeId, kind);
+        if (out.status === "preparing") setPhase({ name: "preparing", kind, jobId: out.job_id });
+        else setPhase({ name: "quiz", kind, test: out });
+      } catch (e) {
+        setStartError(e);
+      }
+    },
+    [nodeId]
+  );
+  const back = () => {
+    setPhase({ name: "detail" });
+    reload();
+  };
+  if (error) return <ErrorState error={error} onRetry={reload} />;
+  if (!node)
+    return (
+      <Loading>
+        <Page width="medium">
+          <Skeleton className="h-40 w-full" />
+        </Page>
+      </Loading>
+    );
+  if (phase.name === "preparing")
+    return <Preparing node={node} jobId={phase.jobId} onReady={() => start(phase.kind)} onBack={back} />;
+  if (phase.name === "quiz")
+    return <Quiz node={node} kind={phase.kind} test={phase.test} onResult={(result) => setPhase({ ...phase, name: "result", result })} onBack={back} />;
+  if (phase.name === "result") return <Result node={node} test={phase.test} result={phase.result} onDone={back} />;
+  return (
+    <>
+      <Detail node={node} onStart={start} onChanged={reload} onBack={onBack} />
+      {startError && (
+        <Page width="medium">
+          <InlineError error={startError} />
+        </Page>
+      )}
+    </>
+  );
+}

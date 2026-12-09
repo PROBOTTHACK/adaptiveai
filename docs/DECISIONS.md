@@ -165,3 +165,34 @@ Appended per milestone. Newest at the bottom.
    (logged), never a failed build. Searches are cached 7 days per provider+query in `web_cache` (Alembic `0006`, which
    also adds `curricula.sources` and `curricula.evidence_kind`). Searches don't count against the daily LLM ceiling.
 7. **Build stages are now five** (reading, researching, designing, checking, scheduling).
+
+## M6: Assessment Agent (2026-12-09)
+
+1. **Mock banks (user decision):** the MERN roadmap reuses the 80 Lite questions (same ids) tagged by subtopic, plus 6
+   new ones for subtopics the Lite bank didn't cover; a new AI Engineer bank has 84 questions (7 per topic). Data
+   Analyst and Backend roadmaps answer 409 "Tests for this roadmap need live mode" in mock mode. Banks live in
+   `data/node_banks/<template>.json`, keyed by node key and subtopic key (`s0`, `s1`, ... in template order), and are
+   used for any roadmap whose `cluster_id` is that template (also LLM-designed ones, when node keys match).
+2. **Before M7 (user decision):** an opened topic shows its subtopics as a study checklist (weak ones first and
+   flagged; after a partial skip only the weak ones) and the gate test is available at once. M7 adds lessons and the
+   80%-of-lessons rule.
+3. **Thresholds** (FULL_SPEC §3): diagnostic skip >= 0.75 with no subtopic < 0.4; partial >= 0.5; weak subtopic < 0.75;
+   gate pass >= `PASS_OVERALL` (0.7). A failed gate keeps the topic open/partial with updated weak subtopics; the retry
+   draws unseen questions, weak subtopics first. Remedial branches are M8.
+4. **Spaced review:** each gate test adds one question from a random earlier passed/skipped topic, labelled "Review",
+   reported in the result and stored on the attempt, never counted. Acting on a missed review (reopen as a review
+   lesson) and the anti-gaming hard pool after 3 skips in a row are deferred to M8 (they need the Monitor and
+   difficulty tags).
+5. **Separate router tasks** `node_questions` / `node_verify` instead of extending Lite's `question_generate` /
+   `question_verify`, so the Lite MERN track keeps its prompts and schemas. Verification is **one** blind call for the
+   whole set (`BlindAnswers`), on a provider other than the generator (`exclude_generator`); a wrong-length answer
+   list discards everything. A pool needs >= 6 verified questions covering every subtopic.
+6. **Pool scope:** `template:<name>` for template-sourced roadmaps (shared by all learners on it), `cur:<id>` for
+   LLM-designed ones. Pools are built lazily: a background job per topic when it becomes ready (live mode), and on
+   demand when a test starts without one ("Preparing your questions…", polled). `jobs.enqueue_next` reuses a queued,
+   running or done job and retries after a failure with the next attempt number.
+7. **Separate tables** `node_states`, `node_attempts`, `node_question_pools` (Alembic `0007`) instead of extending Lite's
+   `path_items`/`test_attempts`, so the Lite MERN track flow and its tests are untouched. Endpoints use node ids of the
+   active curriculum (`/nodes/{id}/...`), owner-checked through curriculum and goal; a topic of an older curriculum
+   version is a 404.
+8. **Certificates for roadmaps** are not part of M6: a finished roadmap shows "Roadmap complete".
