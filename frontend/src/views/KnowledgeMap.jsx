@@ -3,7 +3,7 @@
 // (atlasView.js), positions from lib/atlas.js (deterministic, viewport-independent), colours from ui/status.js.
 import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { GOAL_ID, atlasLayout, fitTransform, revealTransform, routeEdges, withGoal, zoomAt } from "../lib/atlas.js";
-import { ancestors, conceptName, prereqs, unlocks } from "../lib/graph.js";
+import { STATIC_GRAPH } from "../lib/graph.js";
 import { AppContext, useSize } from "../lib/hooks.js";
 import * as I from "../ui/icons.jsx";
 import { Dot, EDGE, IconDisc, STATUS, Sticker, ZoomControls, cx } from "../ui/kit.jsx";
@@ -151,7 +151,8 @@ function usePanZoom(setView, markTouched) {
 export function KnowledgeMap({ model, onOpenItem, onCredentials, initialSelected, inspector = true, label = "Learning atlas", className }) {
   const { user } = useContext(AppContext);
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
-  const base = useMemo(() => atlasLayout(model.targets, prereqs, conceptName), [model.targets]);
+  const g = model.graph ?? STATIC_GRAPH;
+  const base = useMemo(() => atlasLayout(model.targets, g.prereqs, g.name), [model.targets, g]);
   const { layout: L, edges: goalEdges } = useMemo(() => withGoal(base), [base]);
   const routes = useMemo(() => routeEdges(base, model.edges), [base, model.edges]);
   const lastRow = base.rows.at(-1) ?? [];
@@ -246,10 +247,10 @@ export function KnowledgeMap({ model, onOpenItem, onCredentials, initialSelected
   // Hover/focus tracing: the concept, its whole prerequisite chain and what it directly unlocks.
   const lit = useMemo(() => {
     if (!hover || hover === GOAL_ID) return null;
-    const anc = ancestors(hover, model.targets);
+    const anc = g.ancestors(hover, model.targets);
     anc.add(hover);
-    return { anc, un: new Set(unlocks(hover, model.targets)) };
-  }, [hover, model.targets]);
+    return { anc, un: new Set(g.unlocks(hover, model.targets)) };
+  }, [hover, model.targets, g]);
   const nodeLit = (id) => !lit || lit.anc.has(id) || lit.un.has(id);
   const edgeLit = (e) => !lit || (lit.anc.has(e.from) && lit.anc.has(e.to)) || (e.from === hover && lit.un.has(e.to));
 

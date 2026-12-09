@@ -127,7 +127,22 @@ for bf in sorted((D / "node_banks").glob("*.json")):
         if len(assessment.lint(qs, keys)) != len(qs):
             errs.append(f"node_banks/{bf.name}: {n['key']} has duplicate questions")
 
+# Role packs (runtime data, gitignored): a broken one is only reported, the app skips it.
+from app import role_packs  # noqa: E402
+
+pack_dirs = sorted(p for p in role_packs.folder().iterdir() if p.is_dir()) if role_packs.folder().is_dir() else []
+learned_ok = role_packs.load_all()
+for d in pack_dirs:
+    if d.name not in learned_ok:
+        print(f"warning: role pack {d.name} is broken and skipped by the app")
+for name in learned_ok:
+    keys = {n["key"]: [st if isinstance(st, str) else st.get("key") for st in n.get("subtopics", [])]
+            for n in learned_ok[name]["nodes"]}
+    for key, qs in role_packs.bank(name).items():
+        if key not in keys:
+            print(f"warning: role pack {name}: bank topic {key} is not in its template")
+
 print("\n".join(errs) or f"OK: {len(ids)} concepts, {sum(map(len, bank.values()))} questions, "
       f"{len(templates)} role templates, {len(known)} skills, {samples} sample sources, "
-      f"{node_questions} topic questions")
+      f"{node_questions} topic questions, {len(learned_ok)} role packs")
 sys.exit(1 if errs else 0)

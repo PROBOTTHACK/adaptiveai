@@ -100,7 +100,7 @@ def test_bad_output_is_repaired_once_then_falls_back(db, task):
     assert res == AgentResult("FALLBACK", "template")
     assert calls == ["a.test", "a.test", "b.test", "b.test"]  # first try + one repair per provider
     [run] = runs(db)
-    assert (run.task, run.provider, run.ok, run.fallback_used, run.error) == (task, "none", False, True, "all_failed")
+    assert (run.task, run.provider, run.ok, run.fallback_used, run.error) == (task, "none", False, True, "invalid:b/m")
     assert run.tokens_in == 28 and run.tokens_out == 12
 
 
@@ -142,7 +142,8 @@ def test_always_failing_provider_every_feature_falls_back_and_logs(db, monkeypat
     assert db.get(QuestionPool, ("node_basics", "beginner")) is None
     logged = runs(db)
     assert [r.task for r in logged] == ["lesson", "path_plan", "path_review", "question_generate"]
-    assert all(not r.ok and r.fallback_used and r.error == "all_failed" for r in logged)
+    assert all(not r.ok and r.fallback_used for r in logged)
+    assert [r.error for r in logged] == ["http_5xx:a/m"] + ["cooldown"] * 3  # the model cools down after a 5xx
     assert not any("secret" in (r.error or "") for r in logged)  # provider messages are never stored or shown
 
 

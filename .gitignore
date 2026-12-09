@@ -6,3 +6,6 @@ node_modules/
 dist/
 *.pdf
 .venv/
+backend/logs/
+backend/learned/
+backend/learned_templates/

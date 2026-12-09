@@ -1,5 +1,5 @@
 // "Up next": the one action the learner should take now, as the dashboard's dark hero and the atlas page's strip.
-import { conceptName, resumeReason } from "../lib/graph.js";
+import { STATIC_GRAPH, goalCertificate, resumeReason } from "../lib/graph.js";
 import { hours } from "../lib/format.js";
 import { TEST_SIZE } from "../lib/rules.js";
 import { JourneyArt } from "../ui/art.jsx";
@@ -11,7 +11,7 @@ const stopNo = (item) => String(item.position + 1).padStart(2, "0");
 export function nextUp(model) {
   const { resume, path } = model;
   if (!resume) {
-    const cert = path.certificates.find((c) => c.cluster_id === path.goal.cluster_id);
+    const cert = goalCertificate(path);
     return {
       tone: "done",
       kicker: "Path complete",
@@ -22,9 +22,9 @@ export function nextUp(model) {
     };
   }
   const facts = [
-    ["Concept", conceptName(resume.concept_id)],
+    [model.kind === "roadmap" ? "Topic" : "Concept", (model.graph ?? STATIC_GRAPH).name(resume.concept_id)],
     ...(model.perItemHours != null ? [["Estimated effort", `≈ ${hours(model.perItemHours)}`]] : []),
-    ["Assessment", `Up to ${TEST_SIZE} questions`],
+    ["Assessment", model.kind === "roadmap" && resume.status === "available" ? "Test out, or start learning" : `Up to ${TEST_SIZE} questions`],
   ];
   if (resume.lane)
     return {

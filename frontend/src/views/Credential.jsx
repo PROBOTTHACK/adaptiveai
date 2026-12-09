@@ -2,13 +2,17 @@
 // (earned certificates or the locked state with progress) and the verify page (public at /verify/<id>, or in-app).
 import { useContext, useMemo, useState } from "react";
 import { api, pdfUrl, verifyUrl } from "../api.js";
-import { CLUSTERS, buildModel, conceptName, isDone } from "../lib/graph.js";
+import { CLUSTERS, buildModel, conceptName, goalCertificate } from "../lib/graph.js";
+import { progress } from "../lib/stats.js";
 import { fmtDate, plural } from "../lib/format.js";
 import { AppContext, useCopy, useDocumentTitle, useLoad } from "../lib/hooks.js";
 import { BadgeArt, Confetti } from "../ui/art.jsx";
 import * as I from "../ui/icons.jsx";
 import { Button, Card, Chip, ErrorState, Heading, IconDisc, Loading, Meter, Skeleton, TextField } from "../ui/kit.jsx";
 import { Logo, Page } from "../ui/Shell.jsx";
+
+/** A roadmap certificate (M8c) names its role; a MERN one lists its cluster's concepts. */
+const isRoadmapCert = (cert) => cert.cluster_id?.startsWith("roadmap:");
 
 export function CertificateCard({ cert, holder }) {
   const concepts = CLUSTERS[cert.cluster_id]?.concepts ?? [];
@@ -28,7 +32,15 @@ export function CertificateCard({ cert, holder }) {
         {holder}
       </Heading>
       <p className="m-0 max-w-[500px] text-pretty text-[17px] text-ink-soft">
-        finished the <strong>{cert.cluster_name}</strong> path: {plural(concepts.length, "concept")} mastered.
+        {isRoadmapCert(cert) ? (
+          <>
+            finished the <strong>{cert.cluster_name}</strong> roadmap: every core topic passed or tested out.
+          </>
+        ) : (
+          <>
+            finished the <strong>{cert.cluster_name}</strong> path: {plural(concepts.length, "concept")} mastered.
+          </>
+        )}
       </p>
       <ul className="m-0 flex list-none flex-wrap justify-center gap-1.5 p-0">
         {concepts.map((c) => (
@@ -83,8 +95,8 @@ export function CertificateActions({ cert, onVerify, showVerify = true }) {
 
 /** No certificate yet: progress toward the closest goal. */
 function LockedCertificate({ model, onOpenGoal }) {
-  const cl = model && CLUSTERS[model.path.goal.cluster_id];
-  const done = cl ? cl.concepts.filter((c) => isDone(model.nodes[c]?.state)).length : 0;
+  const p = model ? progress(model) : null;
+  const name = model?.path.goal.cluster_name;
   return (
     <Card tone="butter" radius="hero" pad="none" className="flex flex-col items-center gap-3.5 p-[clamp(28px,5vw,60px)] text-center">
       <IconDisc icon={I.Lock} size="xxl" className="border-2 border-ink bg-white text-ink" />
@@ -92,18 +104,11 @@ function LockedCertificate({ model, onOpenGoal }) {
         Your certificate waits at the end of the map
       </Heading>
       <p className="m-0 max-w-[440px] text-ink-soft">Clear every stop on your atlas to get a certificate with a public ID anyone can verify.</p>
-      {cl && (
+      {p && (
         <>
-          <Meter
-            className="mt-1.5 w-full max-w-[360px]"
-            size="lg"
-            tone="ink"
-            track="bg-ink-wash"
-            value={done / cl.concepts.length}
-            label={`${cl.name} progress`}
-          />
+          <Meter className="mt-1.5 w-full max-w-[360px]" size="lg" tone="ink" track="bg-ink-wash" value={p.ratio} label={`${name} progress`} />
           <p className="m-0 font-bold">
-            {done} of {plural(cl.concepts.length, "concept")} in {cl.name}
+            {p.done} of {plural(p.total, model.kind === "roadmap" ? "topic" : "concept")} in {name}
           </p>
           <Button className="mt-1.5" onClick={() => onOpenGoal(model.path.goal.id)}>
             Back to my map
@@ -117,13 +122,13 @@ function LockedCertificate({ model, onOpenGoal }) {
 /** Logged-in certificate page: earned certificates plus real progress toward each started goal's cluster. */
 export function Credentials({ goals, onOpenGoal, onVerify }) {
   const { user } = useContext(AppContext);
-  const started = (goals ?? []).filter((g) => g.diagnostic_done);
+  const started = (goals ?? []).filter((g) => g.diagnostic_done || (g.kind === "roadmap" && g.curriculum_status === "ready"));
   const ids = started.map((g) => g.id).join(",");
   const paths = useLoad(() => Promise.all(started.map((g) => api.path(g.id))), [ids]);
   const models = useMemo(() => (paths.data ? paths.data.map(buildModel) : []), [paths.data]);
   useDocumentTitle("Certificate · AdaptiveAI");
   const certs = paths.data?.[0]?.certificates ?? [];
-  const pending = models.filter((m) => !m.path.certificates.some((c) => c.cluster_id === m.path.goal.cluster_id));
+  const pending = models.filter((m) => !goalCertificate(m.path));
 
   if (goals === null || (started.length > 0 && paths.loading))
     return (
@@ -157,16 +162,16 @@ export function Credentials({ goals, onOpenGoal, onVerify }) {
             Working towards
           </Heading>
           {(certs.length > 0 ? pending : pending.slice(1)).map((m) => {
-            const cl = CLUSTERS[m.path.goal.cluster_id];
-            const done = cl.concepts.filter((c) => isDone(m.nodes[c]?.state)).length;
+            const p = progress(m);
+            const name = m.path.goal.cluster_name;
             return (
               <div key={m.path.goal.id} className="flex flex-wrap items-center gap-4 rounded-[18px] bg-canvas px-4 py-3">
                 <div className="min-w-0 flex-1">
-                  <p className="m-0 font-bold">{cl.name}</p>
+                  <p className="m-0 font-bold">{name}</p>
                   <p className="m-0 text-[13px] text-ink-faint">
-                    {done} of {plural(cl.concepts.length, "concept")} mastered
+                    {p.done} of {plural(p.total, m.kind === "roadmap" ? "topic" : "concept")} done
                   </p>
-                  <Meter className="mt-2 max-w-sm" value={done / cl.concepts.length} label={`${cl.name} progress`} />
+                  <Meter className="mt-2 max-w-sm" value={p.ratio} label={`${name} progress`} />
                 </div>
                 <Button size="sm" variant="outline" arrow onClick={() => onOpenGoal(m.path.goal.id)}>
                   Open map
@@ -210,7 +215,7 @@ function VerifyResult({ publicId }) {
     );
   const rows = [
     ["Learner", data.holder],
-    ["Path", `${data.cluster_name} · ${plural(CLUSTERS[data.cluster_id]?.concepts.length ?? 0, "concept")}`],
+    ["Path", isRoadmapCert(data) ? `${data.cluster_name} roadmap` : `${data.cluster_name} · ${plural(CLUSTERS[data.cluster_id]?.concepts.length ?? 0, "concept")}`],
     ["Issued", fmtDate(data.issued_at, "long")],
     ["ID", data.public_id],
   ];

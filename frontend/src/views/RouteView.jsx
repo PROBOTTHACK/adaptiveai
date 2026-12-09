@@ -1,7 +1,7 @@
 // The path as a vertical route: main stops in order, refresher detours indented under the module they paused, and the
 // certificate at the end. Built from GET /path items (with nested branches).
 import { useEffect, useRef } from "react";
-import { ACTIONABLE, conceptName } from "../lib/graph.js";
+import { ACTIONABLE, STATIC_GRAPH } from "../lib/graph.js";
 import { pct } from "../lib/format.js";
 import { prefersReducedMotion } from "../lib/hooks.js";
 import { planNote } from "../lib/plan.js";
@@ -27,7 +27,7 @@ function stopView(item, model) {
   if (item.status === "paused") return { kind: "paused", sub: "Paused · on detour" };
   if (ACTIONABLE.includes(item.status)) {
     if (refresher)
-      return { kind: "detour", sub: `Refresher · closes a gap in ${conceptName(item.concept_id)}`, ring: "border-[3px] border-dashed border-detour" };
+      return { kind: "detour", sub: `Refresher · closes a gap in ${(model.graph ?? STATIC_GRAPH).name(item.concept_id)}`, ring: "border-[3px] border-dashed border-detour" };
     const merged = item.branches.some((b) => b.status === "resolved");
     return {
       kind: isResume ? "current" : item.status,

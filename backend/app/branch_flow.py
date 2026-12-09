@@ -19,6 +19,7 @@ from app import config, jobs, node_flow, questions
 from app.agents import assessment, content, path_controller
 from app.engine import node_assessment as arules
 from app.engine import path_control as rules
+from app.engine import placeholder_questions
 from app.engine.graph_store import active_curriculum
 from app.llm import router
 from app.models import Decision, Goal, Node, NodeAttempt, NodeQuestionPool, NodeState, RemedialItem, RemedialLink
@@ -223,6 +224,8 @@ def _scope(db: Session, goal: Goal) -> str:
 def _pool(db: Session, goal: Goal, item: RemedialItem) -> list[dict]:
     template = None if item.kind == "new" else node_flow._template(goal)
     pool, _ = assessment.pool_for(db, _scope(db, goal), template, item.node_key, questions.level_of(goal.profile))
+    if not pool and not _live():  # mock mode: placeholder questions keep the refresher playable
+        pool = placeholder_questions.for_topic(_lesson_topic(item))
     return pool
 
 

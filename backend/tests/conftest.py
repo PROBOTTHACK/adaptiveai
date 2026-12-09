@@ -27,6 +27,14 @@ def no_real_provider_keys(monkeypatch, request):
         monkeypatch.delenv(p["key_env"], raising=False)
 
 
+@pytest.fixture(autouse=True)
+def private_trace_and_templates(monkeypatch, tmp_path):
+    """Every test writes its LLM trace and role packs under its own tmp dir, never the dev ones."""
+    from app import config
+    monkeypatch.setattr(config, "LLM_TRACE_FILE", str(tmp_path / "llm_trace.jsonl"))
+    monkeypatch.setattr(config, "LEARNED_DIR", str(tmp_path / "learned"))
+
+
 @pytest.fixture
 def db():
     engine = create_engine("sqlite://")

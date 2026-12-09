@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app import role_packs
 from app.agents import AgentResult
 from app.llm import router
 from app.models import NodeQuestionPool
@@ -100,12 +101,18 @@ def bank_templates() -> list[str]:
 
 
 def bank_for(template: str | None, node_key: str) -> list[dict]:
-    return list(_bank(template).get(node_key, [])) if template else []
+    """Hand-written bank (`data/node_banks/<template>.json`) or, for `learned:<name>`, the role pack's bank."""
+    if not template:
+        return []
+    if (pack := role_packs.name_of(template)) is not None:
+        return list(role_packs.bank(pack).get(node_key, []))
+    return list(_bank(template).get(node_key, []))
 
 
 def scope_for(goal, curriculum) -> str:
-    """Pools of template-sourced roadmaps are shared by everyone on that template; others belong to one curriculum."""
-    return curriculum.source if curriculum.source.startswith("template:") else f"cur:{curriculum.id}"
+    """Pools of template-sourced roadmaps (hand-written `template:` or AI-designed and saved `learned:`) are shared by
+    everyone on that template; others belong to one curriculum."""
+    return curriculum.source if curriculum.source.startswith(("template:", "learned:")) else f"cur:{curriculum.id}"
 
 
 def pool_for(db: Session, scope: str, template: str | None, node_key: str, level: str) -> tuple[list[dict], str]:
@@ -178,4 +185,6 @@ def warm_pool(db: Session, scope: str, node: dict, level: str) -> str:
     except IntegrityError:  # another job stored it first
         db.rollback()
         return "cached"
+    if (pack := role_packs.name_of(scope)) is not None:  # verified questions join the role's pack
+        role_packs.add_questions(pack, node["key"], res.data)
     return res.source

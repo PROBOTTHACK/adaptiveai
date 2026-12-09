@@ -1,6 +1,6 @@
 // Atlas view model: how a concept node (or the certificate goal) reads on the map and in the side panel.
 // Keys of `kind` are ui/status.js STATUS keys. Display only; the backend decides every state.
-import { ACTIONABLE, actionInBranch, conceptName, prereqs, unlocks } from "../lib/graph.js";
+import { ACTIONABLE, STATIC_GRAPH, actionInBranch, goalCertificate } from "../lib/graph.js";
 import { pct } from "../lib/format.js";
 
 export const GOAL = { name: "Certificate", group: "Path goal" };
@@ -24,18 +24,20 @@ export function nodeView(node, model) {
 }
 
 export function goalView(model) {
-  const cert = model.path.certificates.find((c) => c.cluster_id === model.path.goal.cluster_id);
+  const cert = goalCertificate(model.path);
   return cert ? { kind: "mastered", sub: "Unlocked", cert } : { kind: "locked", sub: "Finish every stop", cert: null };
 }
 
 export function describeNode(node, model) {
   const parts = [node.name, nodeView(node, model).sub];
   if (model.resume?.concept_id === node.id) parts.push("your current module");
-  const req = prereqs(node.id)
+  const g = model.graph ?? STATIC_GRAPH;
+  const req = g
+    .prereqs(node.id)
     .filter((p) => model.nodes[p])
-    .map(conceptName);
+    .map(g.name);
   if (req.length) parts.push(`requires ${req.join(", ")}`);
-  const un = unlocks(node.id, model.targets).map(conceptName);
+  const un = g.unlocks(node.id, model.targets).map(g.name);
   if (un.length) parts.push(`unlocks ${un.join(", ")}`);
   return parts.join(". ");
 }
@@ -45,7 +47,7 @@ export function narrative(node) {
     return "Paused: an assessment found a prerequisite gap. Finish the refresher and this module resumes where you left off.";
   if (node.gap)
     return `A recent assessment found a gap here. Pass this refresher (depth ${node.gap.depth}) and “${node.gap.branch.parentItem.title}” resumes.`;
-  if (node.state === "known") return "You answered this correctly in the diagnostic, so it was skipped from your path.";
+  if (node.state === "known") return "You answered this correctly in a diagnostic, so it was skipped from your path.";
   if (node.state === "mastered") return node.remediated ? "Mastered in a refresher after a gap was found." : "Mastered: you passed its assessment.";
   if (node.state === "in_progress") return "Your current module. Its assessment isn't passed yet.";
   if (node.state === "available") return "Unlocked and ready to start.";

@@ -7,7 +7,6 @@ from sqlalchemy import select
 from app import config, llm
 from app.agents import assessment
 from app.models import AgentRun, NodeAttempt, NodeQuestionPool, NodeState
-from app.node_flow import NEEDS_LIVE
 from test_roadmap import fake_llm, login, roadmap
 
 MERN = "MERN full stack developer in 4 months"
@@ -155,7 +154,7 @@ def test_projects_are_marked_done_and_finish_the_roadmap(api):
     assert client.get(f"/goals/{goal_id}/curriculum", headers=h).json()["progress"]["complete"]
 
 
-def test_ai_engineer_is_playable_offline_and_other_roadmaps_say_why_not(api):
+def test_ai_engineer_is_playable_offline_and_others_get_labelled_placeholders(api):
     client, make = api
     h = login(client)
     _, ai = build(client, h, "AI Engineer in 12 weeks")
@@ -165,9 +164,10 @@ def test_ai_engineer_is_playable_offline_and_other_roadmaps_say_why_not(api):
     _, da = build(client, h, "data analyst in 12 weeks")
     first = next(n for n in da["nodes"] if n["status"] == "pending_diagnostic")
     detail = client.get(f"/nodes/{first['id']}", headers=h).json()
-    assert detail["needs_live"] and not detail["has_questions"]
-    blocked = client.post(f"/nodes/{first['id']}/diagnostic/start", headers=h)
-    assert blocked.status_code == 409 and blocked.json()["detail"] == NEEDS_LIVE
+    assert detail["has_questions"] and detail["placeholder"] and not detail["needs_live"]
+    started = client.post(f"/nodes/{first['id']}/diagnostic/start", headers=h).json()
+    assert started["placeholder"] and started["questions"]
+    assert all("correct_index" not in q and "explanation" not in q for q in started["questions"])
 
 
 def test_track_goals_have_no_topic_states(api):

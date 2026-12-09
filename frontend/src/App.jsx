@@ -36,10 +36,10 @@ const NAV_OF = {
   path: "path",
   goals: "goals",
   diagnostic: "goals",
-  roadmap: "goals",
-  node: "goals",
-  nodeLesson: "goals",
-  remedial: "goals",
+  roadmap: "dashboard",
+  node: "lesson",
+  nodeLesson: "lesson",
+  remedial: "lesson",
   lesson: "lesson",
   assessment: "lesson",
   result: "path",
@@ -84,10 +84,11 @@ export default function App() {
     };
   }, [user, view.name, logout]);
 
-  // Landing: the most recent started goal's dashboard, or the goals page for a new learner.
+  // Landing: the most recent started goal's dashboard (a MERN track after its diagnostic, or a built roadmap), or the
+  // goals page for a new learner.
   useEffect(() => {
     if (view.name !== "home" || goals === null) return;
-    const latest = goals.find((g) => g.diagnostic_done);
+    const latest = goals.find((g) => g.diagnostic_done || (g.kind === "roadmap" && g.curriculum_status === "ready"));
     if (latest) go("dashboard", { goalId: latest.id });
     else go("goals");
   }, [view.name, goals, go]);
@@ -102,9 +103,17 @@ export default function App() {
   }, [view.name, view.itemId, view.goalId]);
 
   const resumeId = view.name === "assessment" ? view.itemId : activeModel?.resume?.id;
+  // Same screens for both kinds of goal (M8c): a roadmap's items are topics (node ids) and refreshers ("rem<id>").
+  const isRoadmap = (goalId) => goals?.find((g) => g.id === goalId)?.kind === "roadmap";
+  const openGoalItem = (goalId, itemId) => {
+    if (!isRoadmap(goalId)) return go("lesson", { goalId, itemId });
+    const refresher = typeof itemId === "string" && itemId.startsWith("rem");
+    if (refresher) go("remedial", { goalId, itemId: Number(itemId.slice(3)) });
+    else go("node", { goalId, nodeId: itemId });
+  };
   const navigate = (key) => {
     if (key === "dashboard" || key === "path") go(key, { goalId: activeGoalId });
-    else if (key === "lesson") go("lesson", { goalId: activeGoalId, itemId: resumeId });
+    else if (key === "lesson") openGoalItem(activeGoalId, resumeId);
     else go(key);
   };
   const enabled = (key) => (key === "dashboard" || key === "path" ? !!activeGoalId : key === "lesson" ? !!(activeGoalId && resumeId) : true);
@@ -130,7 +139,8 @@ export default function App() {
     );
   } else {
     const dash = (goalId, highlightItemId) => go("dashboard", { goalId, highlightItemId });
-    const openItem = (itemId) => go("lesson", { goalId: view.goalId, itemId });
+    const openItem = (itemId) => openGoalItem(view.goalId, itemId);
+    const toGoal = (goalId) => (goalId ? dash(goalId) : go("goals"));
     let content;
     switch (view.name) {
       case "dashboard":
@@ -143,6 +153,7 @@ export default function App() {
             onCredentials={() => go("credentials")}
             onOpenPath={() => go("path", { goalId: view.goalId })}
             onClearHighlight={() => dash(view.goalId)}
+            onOpenSchedule={() => go("roadmap", { roadmapId: view.goalId, goalId: view.goalId })}
           />
         );
         break;
@@ -214,30 +225,38 @@ export default function App() {
           <Goals
             goals={goals}
             onOpen={(goalId) => dash(goalId)}
-            onOpenRoadmap={(roadmapId) => go("roadmap", { roadmapId })}
+            onOpenRoadmap={(roadmapId) =>
+              goals?.find((g) => g.id === roadmapId)?.curriculum_status === "ready" ? dash(roadmapId) : go("roadmap", { roadmapId })
+            }
             onCreated={({ goal, diagnostic }) => go("diagnostic", { goal, questions: diagnostic })}
             onRoadmapCreated={({ goal }) => go("roadmap", { roadmapId: goal.id })}
           />
         );
         break;
       case "roadmap":
-        // roadmapId, not goalId: a roadmap goal has no path, so it must not become the nav's active goal
+        // While a roadmap builds it has no path yet, so `roadmapId` (not goalId) until it is ready; built, it is the
+        // weekly schedule reached from the dashboard (goalId set).
         content = (
           <Roadmap
+            key={view.roadmapId}
             goalId={view.roadmapId}
             onBack={() => go("goals")}
-            onOpenNode={(nodeId) => go("node", { nodeId, roadmapId: view.roadmapId })}
-            onOpenItem={(itemId) => go("remedial", { itemId, roadmapId: view.roadmapId })}
+            onReady={() => dash(view.roadmapId)}
+            onDashboard={view.goalId ? () => dash(view.goalId) : undefined}
+            onOpenNode={(nodeId) => go("node", { nodeId, goalId: view.roadmapId })}
+            onOpenItem={(itemId) => go("remedial", { itemId, goalId: view.roadmapId })}
           />
         );
         break;
       case "node":
         content = (
           <NodeView
+            key={view.nodeId}
             nodeId={view.nodeId}
-            onBack={() => go("roadmap", { roadmapId: view.roadmapId })}
-            onOpenLesson={(lessonKey) => go("nodeLesson", { nodeId: view.nodeId, roadmapId: view.roadmapId, lessonKey })}
-            onOpenItem={(itemId) => go("remedial", { itemId, roadmapId: view.roadmapId, fromNodeId: view.nodeId })}
+            onBack={() => toGoal(view.goalId)}
+            onOpenLesson={(lessonKey) => go("nodeLesson", { nodeId: view.nodeId, goalId: view.goalId, lessonKey })}
+            onOpenItem={(itemId) => go("remedial", { itemId, goalId: view.goalId, fromNodeId: view.nodeId })}
+            onCredentials={() => go("credentials")}
           />
         );
         break;
@@ -246,10 +265,8 @@ export default function App() {
           <Remedial
             key={view.itemId}
             itemId={view.itemId}
-            onBack={() =>
-              view.fromNodeId ? go("node", { nodeId: view.fromNodeId, roadmapId: view.roadmapId }) : go("roadmap", { roadmapId: view.roadmapId })
-            }
-            onOpenNode={(nodeId) => go("node", { nodeId, roadmapId: view.roadmapId })}
+            onBack={() => (view.fromNodeId ? go("node", { nodeId: view.fromNodeId, goalId: view.goalId }) : toGoal(view.goalId))}
+            onOpenNode={(nodeId) => go("node", { nodeId, goalId: view.goalId })}
           />
         );
         break;
@@ -259,8 +276,8 @@ export default function App() {
             key={view.lessonKey}
             nodeId={view.nodeId}
             lessonKey={view.lessonKey}
-            onBack={() => go("node", { nodeId: view.nodeId, roadmapId: view.roadmapId })}
-            onOpenLesson={(lessonKey) => go("nodeLesson", { nodeId: view.nodeId, roadmapId: view.roadmapId, lessonKey })}
+            onBack={() => go("node", { nodeId: view.nodeId, goalId: view.goalId })}
+            onOpenLesson={(lessonKey) => go("nodeLesson", { nodeId: view.nodeId, goalId: view.goalId, lessonKey })}
           />
         );
         break;

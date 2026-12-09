@@ -14,7 +14,7 @@ from datetime import date
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from app import config, role_templates
+from app import config, role_packs, role_templates
 from app.agents import AgentResult
 from app.engine import skills
 from app.engine.curriculum import (DEFAULT_WEEKS, MAX_WEEKS, MIN_NODES, parse_goal_heuristic, slugify,
@@ -124,12 +124,12 @@ def synthesize(parsed: dict, goal_text: str, weekly_hours: float, profile: dict 
     """`skill_synthesis` proposal (data None when no provider returned a valid plan)."""
     user = (f"Goal: {goal_text[:300]}\nRole: {parsed['role']}\nTime: {parsed['horizon_weeks']} weeks at "
             f"{weekly_hours:g} hours/week\n{_profile(profile)}\n{market}"
-            f"Write {MIN_NODES}-20 main topics in learning order. Mark what every job posting for this role expects as "
+            f"Write {MIN_NODES}-16 main topics in learning order. Mark what every job posting for this role expects as "
             "must_have, the rest nice_to_have; end with one capstone project (kind \"project\"). est_hours = realistic "
-            "hours for a learner at this level. prereqs use keys from your own list. rationale: 1-3 sentences to the "
-            "learner.\n"
+            "hours for a learner at this level. prereqs use keys from your own list. Keep it compact: rationale 1-2 "
+            "sentences to the learner, each summary one sentence, subtopics of a few words.\n"
             'Shape: {"role": str, "rationale": str, "nodes": [{"key": snake_case str, "title": str, "summary": str '
-            '(<= 300 chars), "prereqs": [key], "est_hours": number, "priority": "must_have"|"nice_to_have", '
+            '(<= 200 chars), "prereqs": [key], "est_hours": number, "priority": "must_have"|"nice_to_have", '
             '"kind": "topic"|"project", "subtopics": [3-5 str]}]}')
     return router.generate("skill_synthesis", router.messages(SYNTH_SYSTEM, user), CurriculumPlan, mode="live",
                            agent="curriculum")
@@ -140,12 +140,27 @@ def _no_template(role: str) -> ValueError:
                       f"{', '.join(role_templates.role_names())}.")
 
 
+_REASONS = (("timeout", "the AI took too long"), ("budget", "the AI took too long"),
+            ("http_429", "the AI providers are at their rate limit"), ("cooldown", "the AI providers are at their rate limit"),
+            ("busy", "the AI is busy with other requests"), ("goal_budget", "this goal used today's AI calls"),
+            ("network", "the AI providers could not be reached"), ("http_5xx", "the AI providers had an error"),
+            ("no_provider", "no AI provider key is set"), ("invalid", "the AI's plan was not usable"),
+            ("rejected", "the AI's plan was not usable"))
+
+
+def _planner_failed(role: str, error: str | None) -> ValueError:
+    """Live mode, no template: say why the AI could not plan (from the router's short error code)."""
+    reason = next((text for code, text in _REASONS if (error or "").startswith(code)), "the AI did not answer")
+    return ValueError(f"Our AI planner couldn't design a roadmap for \"{role}\" right now ({reason}). "
+                      "Try again in a minute.")
+
+
 def precheck(goal_text: str, deadline: date | None = None, mode: str | None = None,
              today: date | None = None) -> dict:
     """Fast checks before a build is queued (no LLM): a past deadline, or a role without a template in mock mode
     (where nothing else could build it). Returns the heuristic parse; raises ValueError for the learner."""
     parsed = parse_goal_heuristic(goal_text, deadline, today or date.today())
-    if (mode or config.LLM_MODE) != "live" and not parsed["template"]:
+    if (mode or config.LLM_MODE) != "live" and not parsed["template"] and not role_packs.find(parsed["role"]):
         raise _no_template(parsed["role"])
     return parsed
 
@@ -163,27 +178,44 @@ def run(goal_text: str, weekly_hours: float, deadline: date | None = None, profi
     parsed = parse_goal(goal_text, deadline, profile, mode, today)
     weeks = int(parsed.get("horizon_weeks") or DEFAULT_WEEKS)
     template = parsed.get("template")
+    learned = None if template else role_packs.find(parsed["role"])
     job_ready = role_templates.role_templates()[template]["job_ready"] if template else True
     report_progress("researching", "Looking at job descriptions and roadmaps for this role")
     found = web.research(parsed["role"], template, mode, db, search)
+    if found["kind"] == "none" and learned is not None and (saved := role_packs.sources(learned["name"])):
+        found = {"docs": saved, "kind": "sample"}  # the sources this role's pack was designed from
     docs = found["docs"]
     extra = {"sources": [{"url": d["url"], "title": d["title"]} for d in docs], "evidence_kind": found["kind"]}
     report_progress("designing", "Choosing the topics for your roadmap")
+    if learned is not None:  # an AI roadmap saved for this role earlier: no LLM call, fitted to this learner
+        report_progress("checking", "Checking the plan against your time")
+        plan, report = validate_curriculum(skills.attach_evidence(role_packs.plan_of(learned), docs), weeks,
+                                           weekly_hours, job_ready)
+        role_packs.used(learned["name"])
+        parsed["learned"] = learned["name"]
+        return AgentResult({"plan": plan, "report": report, "parsed": parsed, **extra}, f"learned:{learned['name']}",
+                           plan["rationale"])
+    error = None
     if mode == "live":
         try:
             res = synthesize(parsed, goal_text, weekly_hours, profile, market_summary(docs))
+            error = router.last_error()
             if res.data:
                 report_progress("checking", "Checking the plan against your time")
                 plan, report = validate_curriculum(skills.attach_evidence(res.data, docs), weeks, weekly_hours,
                                                    job_ready)
+                if not template and (name := role_packs.create(parsed["role"], res.data, res.source, docs)):
+                    parsed["learned"] = name
                 return AgentResult({"plan": plan, "report": report, "parsed": parsed, **extra}, res.source,
                                    plan["rationale"])
         except ValueError as e:  # the validator rejected the proposal: use the template
             log.warning("skill_synthesis proposal rejected: %s", e)
+            error = "rejected"
         except Exception:  # never surface raw LLM errors
             log.exception("skill_synthesis crashed")
+            error = "crash"
     if not template:
-        raise _no_template(parsed["role"])
+        raise _planner_failed(parsed["role"], error) if mode == "live" else _no_template(parsed["role"])
     report_progress("checking", "Checking the plan against your time")
     plan, report = validate_curriculum(skills.attach_evidence(role_templates.role_plan(template), docs), weeks,
                                        weekly_hours, job_ready)

@@ -60,6 +60,7 @@ function GoalCard({ goal, onOpen }) {
   const { data, error } = useLoad(() => api.path(goal.id), [goal.id]);
   const model = useMemo(() => (data ? buildModel(data) : null), [data]);
   const p = model && progress(model);
+  const unit = goal.kind === "roadmap" ? "topics" : "concepts";
   return (
     <Card as="button" type="button" onClick={() => onOpen(goal.id)} className="lift flex w-full cursor-pointer flex-col gap-4 text-left">
       <div className="flex w-full items-start justify-between gap-3">
@@ -72,7 +73,7 @@ function GoalCard({ goal, onOpen }) {
           </p>
         </div>
         {p ? (
-          <ConicRing value={p.ratio} size={64} thickness={8} label={`${p.done} of ${p.total} concepts done`}>
+          <ConicRing value={p.ratio} size={64} thickness={8} label={`${p.done} of ${p.total} ${unit} done`}>
             <span className="font-display text-sm font-extrabold">{Math.round(p.ratio * 100)}%</span>
           </ConicRing>
         ) : (
@@ -83,6 +84,7 @@ function GoalCard({ goal, onOpen }) {
         {model ? (
           <MiniMap
             ids={model.targets}
+            graph={model.graph}
             stateOf={(id) => model.nodes[id].state}
             gapOf={(id) => !!model.nodes[id].gap}
             label={`${goal.cluster_name} map`}
@@ -98,7 +100,7 @@ function GoalCard({ goal, onOpen }) {
         <GoalChips goal={goal} path={data} />
         {p && (
           <span className="text-[13px] font-semibold text-ink-faint">
-            {p.done}/{p.total} concepts done
+            {p.done}/{p.total} {unit} done
           </span>
         )}
         <I.ArrowRight className="ml-auto size-[18px] text-ink-faint" />
@@ -273,7 +275,8 @@ function NewGoal({ onCreated, onRoadmapCreated, first }) {
   );
 }
 
-/** A free-text goal's card: its roadmap is static until node learning arrives, so no path is loaded. */
+/** A free-text goal's card while its roadmap is building (or its build failed): no path exists yet. Once built it gets
+ * the same GoalCard as a MERN track (progress ring + mini-map). */
 function RoadmapGoalCard({ goal, onOpen }) {
   return (
     <Card as="button" type="button" onClick={() => onOpen(goal.id)} className="lift flex w-full cursor-pointer flex-col gap-4 text-left">
@@ -398,7 +401,7 @@ export function Goals({ goals, onOpen, onOpenRoadmap, onCreated, onRoadmapCreate
       ) : started.length ? (
         <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
           {started.map((g) =>
-            g.kind === "roadmap" ? (
+            g.kind === "roadmap" && g.curriculum_status !== "ready" ? (
               <RoadmapGoalCard key={g.id} goal={g} onOpen={onOpenRoadmap} />
             ) : (
               <GoalCard key={g.id} goal={g} onOpen={onOpen} />

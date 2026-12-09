@@ -22,7 +22,7 @@ function Header({ node, onBack }) {
     <header className="flex flex-col gap-3 px-1 pt-2">
       <div>
         <Button variant="ghost" size="sm" icon={I.ArrowLeft} onClick={onBack}>
-          Roadmap
+          Dashboard
         </Button>
       </div>
       <Kicker>{node.kind === "project" ? "Project" : "Topic"}</Kicker>
@@ -129,7 +129,23 @@ function Lessons({ node, onOpenLesson }) {
   );
 }
 
-function Detail({ node, onStart, onChanged, onBack, onOpenLesson, onOpenItem }) {
+/** Roadmap finished: every must-have topic is passed or tested out, and Python issued the certificate. */
+function CompleteCallout({ onCredentials }) {
+  return (
+    <Callout tone="mastery" icon={I.FinishFlag} title="Roadmap complete: certificate issued">
+      <p className="m-0 mt-1">Every core topic is done. Your certificate has a public ID anyone can verify.</p>
+      {onCredentials && (
+        <div className="mt-3">
+          <Button size="sm" icon={I.Check} onClick={onCredentials}>
+            View certificate
+          </Button>
+        </div>
+      )}
+    </Callout>
+  );
+}
+
+function Detail({ node, onStart, onChanged, onBack, onOpenLesson, onOpenItem, onCredentials }) {
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
   const act = (name, fn) => async () => {
@@ -162,6 +178,15 @@ function Detail({ node, onStart, onChanged, onBack, onOpenLesson, onOpenItem }) 
         <Callout tone="mastery" icon={I.Check} title={node.status === "skipped" ? "You tested out of this topic" : "Topic passed"}>
           {node.last?.diagnostic && <p className="m-0 mt-1">Diagnostic: {percent(node.last.diagnostic.score)}</p>}
           {node.last?.gate && <p className="m-0 mt-1">Topic test: {percent(node.last.gate.score)}</p>}
+        </Callout>
+      )}
+      {node.goal_complete && <CompleteCallout onCredentials={onCredentials} />}
+      {node.placeholder && !isDone(node.status) && (
+        <Callout tone="accent" icon={I.Info} title="Practice questions (mock mode)">
+          <p className="m-0 mt-1">
+            No real questions exist for this topic yet, so its tests use simple placeholder questions about what the topic covers. In live mode the AI
+            writes real questions, a second AI checks them, and they are saved for this role.
+          </p>
         </Callout>
       )}
       {node.needs_live && (
@@ -259,7 +284,7 @@ export function Quiz({ node, kind, test, onResult, onBack, send: sendFn }) {
     setBusy(true);
     setError(null);
     const body = { attempt_id: test.attempt_id, answers };
-    const out = await submit((signal) => (sendFn ? sendFn(body, { signal }) : api.submitTest(node.id, kind, body, { signal })));
+    const out = await submit((signal) => (sendFn ? sendFn(body, { signal }) : api.submitNodeTest(node.id, kind, body, { signal })));
     setBusy(false);
     if (out.kind === "graded") onResult(out.result);
     else setError(new Error(out.message || "The answers couldn't be submitted. Try again."));
@@ -275,6 +300,7 @@ export function Quiz({ node, kind, test, onResult, onBack, send: sendFn }) {
         </Kicker>
       </div>
       <Segments total={qs.length} current={i} isDone={(k) => answers[qs[k].id] !== undefined} onJump={setI} label="Questions" />
+      {test.placeholder && <p className="m-0 px-1 text-sm text-ink-faint">Practice placeholder questions (mock mode): real questions come from live mode.</p>}
       <QuestionCard q={q} index={i} total={qs.length} chip={<QuestionChip>{q.subtopic || node.title}</QuestionChip>}>
         <OptionList q={q} value={answers[q.id]} onChange={(v) => setAnswers((a) => ({ ...a, [q.id]: v }))} />
       </QuestionCard>
@@ -335,7 +361,7 @@ function ItemButtons({ items, onOpenItem }) {
   );
 }
 
-function Result({ node, test, result, onDone, onOpenItem }) {
+function Result({ node, test, result, onDone, onOpenItem, onCredentials }) {
   const copy = outcomeCopy(result);
   const action = actionCopy(result);
   return (
@@ -358,6 +384,7 @@ function Result({ node, test, result, onDone, onOpenItem }) {
           <p className="m-0 mt-1">{copy.body}</p>
         </Callout>
       )}
+      {result.new_certificates?.length > 0 && <CompleteCallout onCredentials={onCredentials} />}
       <Card pad="md" className="flex flex-col gap-3">
         <Heading as="h2" size="xs">
           By subtopic
@@ -383,7 +410,7 @@ function Result({ node, test, result, onDone, onOpenItem }) {
   );
 }
 
-export default function NodeView({ nodeId, onBack, onOpenLesson, onOpenItem }) {
+export default function NodeView({ nodeId, onBack, onOpenLesson, onOpenItem, onCredentials }) {
   const { data: node, error, reload } = useLoad(() => api.node(nodeId), [nodeId]);
   const [phase, setPhase] = useState({ name: "detail" });
   const [startError, setStartError] = useState(null);
@@ -392,7 +419,7 @@ export default function NodeView({ nodeId, onBack, onOpenLesson, onOpenItem }) {
     async (kind) => {
       setStartError(null);
       try {
-        const out = await api.startTest(nodeId, kind);
+        const out = await api.startNodeTest(nodeId, kind);
         if (out.status === "preparing") setPhase({ name: "preparing", kind, jobId: out.job_id });
         else setPhase({ name: "quiz", kind, test: out });
       } catch (e) {
@@ -418,10 +445,11 @@ export default function NodeView({ nodeId, onBack, onOpenLesson, onOpenItem }) {
     return <Preparing node={node} jobId={phase.jobId} onReady={() => start(phase.kind)} onBack={back} />;
   if (phase.name === "quiz")
     return <Quiz node={node} kind={phase.kind} test={phase.test} onResult={(result) => setPhase({ ...phase, name: "result", result })} onBack={back} />;
-  if (phase.name === "result") return <Result node={node} test={phase.test} result={phase.result} onDone={back} onOpenItem={onOpenItem} />;
+  if (phase.name === "result")
+    return <Result node={node} test={phase.test} result={phase.result} onDone={back} onOpenItem={onOpenItem} onCredentials={onCredentials} />;
   return (
     <>
-      <Detail node={node} onStart={start} onChanged={reload} onBack={onBack} onOpenLesson={onOpenLesson} onOpenItem={onOpenItem} />
+      <Detail node={node} onStart={start} onChanged={reload} onBack={onBack} onOpenLesson={onOpenLesson} onOpenItem={onOpenItem} onCredentials={onCredentials} />
       {startError && (
         <Page width="medium">
           <InlineError error={startError} />
