@@ -115,11 +115,15 @@ Windows without Make: `.venv\Scripts\python scripts\test_all.py` (see README for
     (`ui/IntentBox.jsx`) on roadmaps -> `POST /goals/{id}/intent` proposes ONE action (`engine/intent.py` rules,
     `agents/intent.py`, router task `intent_route`; mock = keywords), `.../intent/{decision}/confirm` carries it out
     (open / test-out / Why drawer / weekly hours / forced re-plan). Decisions kind `intent`. No new table.
-    Automated: 673 backend + 129 frontend tests, data check, build green. Not browser-verified. Next: per-provider
-    daily caps (`docs/NEXT.md`).
+    Automated: 673 backend + 129 frontend tests, data check, build green. Not browser-verified.
+  - [x] Daily caps (branch `feature/full-daily-caps`, on top of M9b; PR pending): `llm/caps.py` skips a model whose
+    free daily quota is used up (`daily_caps` in `providers.yaml`, or a 429 naming a daily quota) until its reset;
+    "Daily limits" card on the usage page. Automated: 681 backend + 131 frontend tests, data check, build green.
+    Not browser-verified. Next: anti-gaming hard pool (`docs/NEXT.md`).
 - Gotchas: `make` not installed on Windows -> `.venv\Scripts\python scripts\test_all.py`. Only the newest attempt
   is submittable (409 otherwise). SPEC §7 notes: 100-350-word summary tolerance, only LLM lessons cached, live calls are synchronous
   (90s budget). Debug a live build with `scripts/llm_trace.py --goal N --failed`. `.env` lives at the repo root, values unquoted, read at API start. `DATABASE_URL` is relative to the API's cwd
   (`backend/`). PowerShell has no `git commit -F -`: write the message to a file.
   SQLite runs in WAL with a 30s busy timeout: never hold a write (flush/add) across an LLM call, commit first.
-  Count of LLM calls: `scripts/llm_trace.py --stats`. Restart the API after pulling a new migration. Browser checks are done by the user, not Claude.
+  Count of LLM calls: `scripts/llm_trace.py --stats`. Restart the API after pulling a new migration.
+  Free-tier daily limits: `daily_caps` / `reset_utc_offset` in `providers.yaml` (`llm/caps.py`). Browser checks are done by the user, not Claude.

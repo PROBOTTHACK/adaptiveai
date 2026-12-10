@@ -3,9 +3,9 @@
 import { useMemo, useState } from "react";
 import { api } from "../api.js";
 import { useDocumentTitle, useLoad } from "../lib/hooks.js";
-import { RESULT, daySeries, flagInfo, fmtCount, fmtMs, fmtPct, modelLabel, outcomeText, sortRows, startSteps, tiles, usageState } from "../lib/usage.js";
+import { RESULT, daySeries, flagInfo, fmtCount, fmtMs, fmtPct, limitRow, modelLabel, outcomeText, resetText, sortRows, startSteps, tiles, usageState } from "../lib/usage.js";
 import * as I from "../ui/icons.jsx";
-import { Button, Card, Chip, EmptyState, Heading, Kicker, SelectField, Skeleton, ToggleGroup, cx } from "../ui/kit.jsx";
+import { Button, Card, Chip, EmptyState, Heading, Kicker, Meter, SelectField, Skeleton, ToggleGroup, cx } from "../ui/kit.jsx";
 import { Page } from "../ui/Shell.jsx";
 
 const goalLabel = (g) => g.goal_text || g.cluster_name || `Goal ${g.id}`;
@@ -222,6 +222,44 @@ function ProviderTiles({ providers }) {
   );
 }
 
+// Free-tier daily limits per model (llm/caps.py): used today vs the configured cap, or "limit reached" after a
+// daily-quota 429. A reached model is skipped until its reset; the next model in its chain answers instead.
+function DailyLimits({ limits }) {
+  if (!limits?.length) return null;
+  return (
+    <Card pad="md" className="flex flex-col gap-3" aria-label="Daily limits">
+      <div className="flex flex-col gap-1">
+        <Heading as="h2" size="xs">
+          Daily limits
+        </Heading>
+        <p className="m-0 text-sm text-ink-faint">
+          Free tiers allow a number of requests per model per day. A model that reaches its limit is skipped until it resets.
+        </p>
+      </div>
+      <ul className="m-0 flex list-none flex-col gap-3 p-0">
+        {limits.map((l) => {
+          const row = limitRow(l);
+          return (
+            <li key={`${l.provider}|${l.model}`} className="flex flex-col gap-1.5">
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <span className="font-bold">{modelLabel(l)}</span>
+                {row.reached && (
+                  <Chip size="sm" tone="detour" icon={I.Alert}>
+                    Daily limit reached
+                  </Chip>
+                )}
+                <span className="ml-auto tabular-nums text-ink-soft">{row.value}</span>
+                <span className="text-ink-faint">· {resetText(l.resets_at)}</span>
+              </div>
+              {row.share !== null && <Meter value={row.share} tone={row.tone} label={`${modelLabel(l)}: ${row.value}`} />}
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
+  );
+}
+
 function Tiles({ items, ghost = false }) {
   return (
     <dl className="m-0 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6" aria-hidden={ghost || undefined}>
@@ -325,6 +363,7 @@ export default function Usage({ goals }) {
         <>
           <Tiles items={tiles(req.totals, data.tasks.totals)} />
           <ProviderTiles providers={req.by_provider} />
+          <DailyLimits limits={data.limits} />
           <RequestsChart series={series} />
           <SortTable
             title="By model"

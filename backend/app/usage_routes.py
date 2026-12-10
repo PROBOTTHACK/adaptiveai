@@ -1,6 +1,7 @@
 """AI usage dashboard (M9a): every provider request per model, per provider and in total (`llm_requests`), plus calls
 per task (`agent_runs`). Read-only. Scope "mine" = the caller's goals; "all" = the whole app, including calls with no
 goal (MERN-track lessons, shared role packs): name-only login, so nothing here is private to another learner."""
+import os
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -8,9 +9,10 @@ from sqlalchemy import select
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
+from app import llm
 from app.db import get_db
 from app.engine import usage
-from app.llm import counter, router as llm_router
+from app.llm import caps, counter, router as llm_router
 from app.models import AgentRun, Goal, LlmRequest, User
 from app.routers import current_user
 
@@ -78,6 +80,7 @@ def get_usage(days: int = 7, goal: int | None = None, scope: str = "mine", user:
     runs = _safe(load_runs, db, after, ids) or []
     rows = _safe(load_requests, db, after, ids)
     tasks = usage.summarize(runs, budgets(r["task"] for r in runs))
-    requests = usage.requests_summary(rows or [])
+    limits = caps.status([p for p in llm.load_providers() if os.getenv(p["key_env"])])
+    requests = usage.requests_summary(rows or [], limits)
     return {"days": days, "goal": goal, "scope": "goal" if goal is not None else scope, "today": counter.today_counts(),
-            "recording": rows is not None, "requests": requests, "tasks": tasks}
+            "recording": rows is not None, "requests": requests, "limits": limits, "tasks": tasks}

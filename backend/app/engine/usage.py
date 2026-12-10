@@ -93,13 +93,15 @@ def model_flags(g: dict) -> list[str]:
     out = []
     if g["requests"] >= FAILING_MIN_CALLS and g["failed"] / g["requests"] >= FAILING_RATE:
         out.append("failing")
-    if g["requests"] and all(k.startswith("http_4") and k != "http_429" for k in g["outcomes"]):
+    if g["requests"] and all(k.startswith("http_4") and not k.startswith("http_429") for k in g["outcomes"]):
         out.append("rejected")  # only 4xx answers: bad key, no free access or unknown model
     return out
 
 
-def requests_summary(rows: list[dict]) -> dict:
-    """`llm_requests` rows: each provider/model on its own, each provider in total, everything together, per day."""
+def requests_summary(rows: list[dict], limits: list[dict] | None = None) -> dict:
+    """`llm_requests` rows: each provider/model on its own, each provider in total, everything together, per day.
+    `limits` (llm/caps.status): models whose daily quota is used up get the `cap_reached` flag."""
+    capped = {(x["provider"], x["model"]) for x in limits or [] if x.get("reached")}
     by_model: dict[tuple, list] = defaultdict(list)
     by_provider: dict[str, list] = defaultdict(list)
     by_day: dict[str, list] = defaultdict(list)
@@ -110,7 +112,8 @@ def requests_summary(rows: list[dict]) -> dict:
     models = []
     for (provider, model), rs in sorted(by_model.items()):
         g = _req_group(rs)
-        models.append({"provider": provider, "model": model, **g, "flags": model_flags(g)})
+        flags = model_flags(g) + (["cap_reached"] if (provider, model) in capped else [])
+        models.append({"provider": provider, "model": model, **g, "flags": flags})
     providers = [{"provider": p, **_req_group(rs), "models": len({r.get("model") for r in rs})}
                  for p, rs in sorted(by_provider.items())]
     days = [{"day": d, "requests": len(rs), "ok": sum(1 for r in rs if r.get("outcome") == "ok"),
