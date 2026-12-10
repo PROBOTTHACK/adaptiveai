@@ -220,7 +220,7 @@ def test_live_first_topics_get_verified_pools_after_the_build(api, monkeypatch):
         pools = list(s.scalars(select(NodeQuestionPool)))
         runs = [(r.task, r.provider) for r in s.scalars(select(AgentRun).where(AgentRun.task.like("node_%")))]
     assert pools and all(p.scope.startswith("cur:") for p in pools)
-    assert ("node_questions", "groq") in runs and ("node_verify", "openrouter") in runs
+    assert ("node_questions", "groq") in runs and ("node_verify", "gemini") in runs
     assert not any("Zelda" in prompt for prompt in sent)
 
 

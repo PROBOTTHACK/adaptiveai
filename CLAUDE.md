@@ -108,7 +108,7 @@ Windows without Make: `.venv\Scripts\python scripts\test_all.py` (see README for
     page (`engine/usage.py`, `GET /usage`, `views/Usage.jsx`, shared with `llm_trace.py --stats`). Read-only, no new
     table. Same branch: per-model tracking `llm_requests` (Alembic `0012`, `llm/requests_log.py`, every provider HTTP
     request with its status), usage page by model/provider/total, `scripts/check_providers.py`, providers refreshed
-    (Mistral disabled, OpenRouter key expired); `/usage` answers `recording: false` instead of a 500 on an unmigrated
+    (Mistral and OpenRouter disabled: live = Groq + Gemini; Gemini is the blind verifier); `/usage` answers `recording: false` instead of a 500 on an unmigrated
     DB and the page shows a "No AI usage recorded yet" template. Automated: 640 backend + 125 frontend tests, data check, build green.
     Not browser-verified. Next: M9b intent router (`docs/NEXT.md`).
 - Gotchas: `make` not installed on Windows -> `.venv\Scripts\python scripts\test_all.py`. Only the newest attempt

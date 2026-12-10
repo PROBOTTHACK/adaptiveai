@@ -362,3 +362,6 @@ branches, certificate) in the same screens, and what the AI designs is saved lik
    that answered 200 or exist but were overloaded (503). Removed: Groq `llama-3.1-8b-instant` (404), Gemini
    `gemini-2.5-flash-lite` (404, retired). OpenRouter: new free JSON-mode IDs; its key had expired (user renews).
    Mistral disabled (401 everywhere) and removed from `llm_tasks.yaml` preferences.
+5. **OpenRouter removed** (same day, user decision; its key had expired): live = Groq + Gemini only. Blind
+   verification (`question_verify`, `node_verify`) prefers Gemini.
+   Both entries stay commented in `providers.yaml` to re-enable with a key.

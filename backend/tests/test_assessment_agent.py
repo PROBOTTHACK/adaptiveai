@@ -61,7 +61,7 @@ def test_generated_questions_are_verified_blind_by_another_provider(monkeypatch)
     calls = []
     fake(monkeypatch, calls=calls)
     res = assessment.generate_pool(TOPIC, "beginner")
-    assert res.source == "groq" and len(res.data) == 8 and "verified by openrouter" in res.rationale
+    assert res.source == "groq" and len(res.data) == 8 and "verified by gemini" in res.rationale
     assert {q["subtopic"] for q in res.data} == {"s0", "s1", "s2"}
     assert all(q["options"][q["correct_index"]].startswith("Right answer") for q in res.data)
     (gen_schema, gen_prompt, _), (ver_schema, ver_prompt, ver_providers) = calls
@@ -115,9 +115,9 @@ def test_warm_pool_stores_once_and_logs_both_steps(db, monkeypatch):
         assert assessment.warm_pool(db, "cur:1", TOPIC, "beginner") == "groq"
         assert assessment.warm_pool(db, "cur:1", TOPIC, "beginner") == "cached"
     row = db.scalar(select(NodeQuestionPool))
-    assert (row.served_by, row.verified_by, len(row.questions)) == ("groq", "openrouter", 8)
+    assert (row.served_by, row.verified_by, len(row.questions)) == ("groq", "gemini", 8)
     assert [(r.task, r.provider) for r in db.scalars(select(AgentRun))] == [("node_questions", "groq"),
-                                                                           ("node_verify", "openrouter")]
+                                                                           ("node_verify", "gemini")]
 
 
 # --- pools and banks ---

@@ -185,9 +185,9 @@ def test_profile_order_puts_preferred_providers_first(monkeypatch):
     client, calls = transport(lambda req: reply('{"answer_index": 1}'))
     router.generate("question_verify", MSGS, questions.BlindAnswer, mode="live", client=client, sleep=no_sleep,
                     generator="groq")
-    assert calls == [httpx.URL(next(p for p in providers if p["name"] == "openrouter")["base_url"]).host]
+    assert calls == [httpx.URL(next(p for p in providers if p["name"] == "gemini")["base_url"]).host]
     four = [*providers, {"name": "extra", "base_url": "https://x.test/v1", "key_env": "X_KEY", "model": "m"}]
-    assert [p["name"] for p in router.order_providers(four, ["extra"], {"gemini"})] == ["extra", "groq", "openrouter"]
+    assert [p["name"] for p in router.order_providers(four, ["extra"], {"gemini"})] == ["extra", "groq"]
 
 
 def test_profile_sets_budget_and_temperature(monkeypatch):
