@@ -3,9 +3,9 @@
 import { useMemo, useState } from "react";
 import { api } from "../api.js";
 import { useDocumentTitle, useLoad } from "../lib/hooks.js";
-import { RESULT, daySeries, flagInfo, fmtCount, fmtMs, fmtPct, modelLabel, outcomeText, sortRows, tiles } from "../lib/usage.js";
+import { RESULT, daySeries, flagInfo, fmtCount, fmtMs, fmtPct, modelLabel, outcomeText, sortRows, startSteps, tiles, usageState } from "../lib/usage.js";
 import * as I from "../ui/icons.jsx";
-import { Card, Chip, ErrorState, Heading, Kicker, SelectField, Skeleton, ToggleGroup, cx } from "../ui/kit.jsx";
+import { Button, Card, Chip, EmptyState, Heading, Kicker, SelectField, Skeleton, ToggleGroup, cx } from "../ui/kit.jsx";
 import { Page } from "../ui/Shell.jsx";
 
 const goalLabel = (g) => g.goal_text || g.cluster_name || `Goal ${g.id}`;
@@ -222,6 +222,58 @@ function ProviderTiles({ providers }) {
   );
 }
 
+function Tiles({ items, ghost = false }) {
+  return (
+    <dl className="m-0 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6" aria-hidden={ghost || undefined}>
+      {items.map((t) => (
+        <Card key={t.label} pad="sm" radius="tile" className={cx("flex flex-col gap-1", ghost && "opacity-50")}>
+          <dt className="text-sm font-bold text-ink-faint">{t.label}</dt>
+          <dd className={cx("m-0 font-display text-[26px] font-extrabold tabular-nums", ghost && "text-ink-faint")}>{t.value}</dd>
+        </Card>
+      ))}
+    </dl>
+  );
+}
+
+// Shown instead of the dashboard when nothing has been recorded (or the numbers can't be read): same place, same shape.
+function NoUsage({ state, error, onRetry }) {
+  const failed = state === "error";
+  return (
+    <>
+      <Tiles items={tiles()} ghost />
+      <EmptyState
+        icon={I.Database}
+        title={failed ? "AI usage isn't available right now" : "No AI usage recorded yet"}
+        className="py-12"
+        action={
+          <Button variant="primary" size="sm" icon={I.Refresh} onClick={onRetry}>
+            Check again
+          </Button>
+        }
+      >
+        <p className="m-0">
+          As soon as the app asks a model for something (a roadmap, a lesson, questions), each request shows up here, model by
+          model.
+        </p>
+        <ol className="m-0 mt-5 flex list-none flex-col gap-3 p-0 text-left">
+          {startSteps(state).map((s, i) => (
+            <li key={s.key} className="flex items-start gap-3">
+              <span className="grid size-7 shrink-0 place-items-center rounded-full bg-canvas-deep text-xs font-extrabold text-ink-soft">
+                {i + 1}
+              </span>
+              <span>
+                <span className="block font-bold text-ink-soft">{s.title}</span>
+                <span className="block">{s.text}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+        {failed && error?.message && <p className="m-0 mt-4 text-xs text-ink-faint">Details: {error.message}</p>}
+      </EmptyState>
+    </>
+  );
+}
+
 export default function Usage({ goals }) {
   useDocumentTitle("AI usage · AdaptiveAI");
   const [days, setDays] = useState(7);
@@ -229,6 +281,7 @@ export default function Usage({ goals }) {
   const [goalId, setGoalId] = useState("");
   const { data, error, loading, reload } = useLoad(() => api.usage(days, goalId || undefined, scope), [days, goalId, scope]);
   const req = data?.requests;
+  const state = loading ? null : usageState(data, error);
   const series = useMemo(() => daySeries(req?.by_day, days), [req, days]);
   const goalOptions = [{ value: "", label: "All goals" }, ...(goals ?? []).map((g) => ({ value: String(g.id), label: goalLabel(g) }))];
   return (
@@ -264,20 +317,13 @@ export default function Usage({ goals }) {
         />
         <SelectField label="Goal" options={goalOptions} value={goalId} onChange={(e) => setGoalId(e.target.value)} className="min-w-[240px]" />
       </div>
-      {error ? (
-        <ErrorState error={error} onRetry={reload} title="Couldn't load the AI usage" />
-      ) : !data || loading ? (
+      {state === null ? (
         <Skeleton className="h-[420px] rounded-hero" />
+      ) : state !== "ready" ? (
+        <NoUsage state={state} error={error} onRetry={reload} />
       ) : (
         <>
-          <dl className="m-0 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-            {tiles(req.totals, data.tasks.totals).map((t) => (
-              <Card key={t.label} pad="sm" radius="tile" className="flex flex-col gap-1">
-                <dt className="text-sm font-bold text-ink-faint">{t.label}</dt>
-                <dd className="m-0 font-display text-[26px] font-extrabold tabular-nums">{t.value}</dd>
-              </Card>
-            ))}
-          </dl>
+          <Tiles items={tiles(req.totals, data.tasks.totals)} />
           <ProviderTiles providers={req.by_provider} />
           <RequestsChart series={series} />
           <SortTable

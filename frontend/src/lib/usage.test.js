@@ -1,7 +1,7 @@
 // AI usage dashboard view model (M9a).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { daySeries, flagInfo, fmtCount, fmtMs, fmtPct, modelLabel, outcomeText, sortRows, tiles } from "./usage.js";
+import { daySeries, flagInfo, fmtCount, fmtMs, fmtPct, modelLabel, outcomeText, sortRows, startSteps, tiles, usageState } from "./usage.js";
 
 test("formatting", () => {
   assert.equal(fmtMs(0), "–");
@@ -37,4 +37,20 @@ test("tiles, sorting and outcomes", () => {
   assert.deepEqual(sortRows(rows).map((r) => r.task), ["a", "b"]);
   assert.deepEqual(sortRows(rows, "task").map((r) => r.task), ["a", "b"]);
   assert.equal(outcomeText({ ok: 15, invalid: 1, http_5xx: 3 }), "http_5xx 3 · invalid 1 · ok 15");
+});
+
+test("usageState picks error, not recording, empty or ready", () => {
+  const totals = (requests, calls) => ({ recording: true, requests: { totals: { requests } }, tasks: { totals: { calls } } });
+  assert.equal(usageState(null, new Error("x")), "error");
+  assert.equal(usageState(null, null), null);
+  assert.equal(usageState({ recording: false }, null), "not_recording");
+  assert.equal(usageState(totals(0, 0), null), "empty");
+  assert.equal(usageState(totals(3, 0), null), "ready");
+  assert.equal(usageState(totals(0, 2), null), "ready");
+});
+
+test("startSteps puts the API restart first when nothing can be recorded yet", () => {
+  assert.equal(startSteps("not_recording")[0].key, "restart");
+  assert.equal(startSteps("error")[0].key, "restart");
+  assert.deepEqual(startSteps("empty").map((s) => s.key), ["live", "restart", "use"]);
 });

@@ -40,7 +40,7 @@ Debug tools: `scripts/llm_trace.py --goal N --failed [--full]` (prompts, respons
 - **OpenRouter key expired (401)**: create a new key at openrouter.ai and put it in `.env` (`OPENROUTER_API_KEY`);
   then `.venv\Scripts\python scripts\check_providers.py --provider openrouter` should show 200s.
 - Mistral is disabled (401 on every model; free API plan closed). Remove `MISTRAL_API_KEY` or re-enable with a paid key.
-- Restart the API (migrates to `0012`), build a roadmap live, open "AI usage" -> "Whole app": every model on its own
+- Restart the API (migrates to `0012`; until then the usage page shows "No AI usage recorded yet" with the restart step first), build a roadmap live, open "AI usage" -> "Whole app": every model on its own
   with its HTTP outcomes, per provider, and all together. Same numbers in `scripts/llm_trace.py --stats`.
 
 ### 1. M9b: intent router (next session)

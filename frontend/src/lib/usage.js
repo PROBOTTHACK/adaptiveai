@@ -74,3 +74,20 @@ export function outcomeText(outcomes = {}) {
     .map(([k, v]) => `${k} ${v}`)
     .join(" · ");
 }
+
+/** Which screen the usage page shows: "error" | "not_recording" | "empty" | "ready" (null while loading). */
+export function usageState(data, error) {
+  if (error) return "error";
+  if (!data) return null;
+  if (data.recording === false) return "not_recording";
+  const none = !data.requests?.totals?.requests && !data.tasks?.totals?.calls;
+  return none ? "empty" : "ready";
+}
+
+/** The "how to start recording" steps for the empty template; the restart comes first when the table is missing. */
+export function startSteps(state) {
+  const live = { key: "live", title: "Use live mode", text: "Set LLM_MODE=live in .env. Mock mode never calls a model, so nothing is recorded." };
+  const restart = { key: "restart", title: "Restart the API", text: "It updates the database on start, then records every model request." };
+  const use = { key: "use", title: "Use the app", text: "Build a roadmap, open a lesson or a topic test: each request shows up here." };
+  return state === "not_recording" || state === "error" ? [restart, live, use] : [live, restart, use];
+}
