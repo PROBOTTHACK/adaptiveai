@@ -29,6 +29,7 @@ no answer keys before submission.
 | M8c (#13) | Live-build timeout fix, LLM trace, role packs, mock placeholder questions, roadmap certificates (Alembic `0011`), `/goals/{id}/path` for roadmaps, same screens for both goal kinds, `api.js` duplicate-key fix | `role_packs.py`, `roadmap_path.py`, `llm/trace.py`, `engine/placeholder_questions.py`, `frontend/src/lib/model.js` |
 | Fix + M9a (branch `feature/full-m9a-why-usage`, PR pending) | Lesson 500 under a busy SQLite (WAL, 30s busy timeout, commit before LLM calls, 503 + retry), LLM call counter + `--stats`; "Why?" drawer (`GET /goals/{id}/decisions?node=`), AI usage page (`GET /usage`) | `why.py`, `engine/usage.py`, `usage_routes.py`, `llm/counter.py`, `ui/WhyDrawer.jsx`, `views/Usage.jsx` |
 | Tracking + providers (same branch) | `llm_requests` (Alembic `0012`): one row per provider HTTP request with its HTTP status, MERN-track calls included; usage page by model / by provider / total, scope mine or whole app; `scripts/check_providers.py`; providers refreshed (Groq llama-3.1-8b removed, Gemini order by live answers, OpenRouter and Mistral disabled) | `llm/requests_log.py`, `engine/usage.py`, `scripts/check_providers.py`, `providers.yaml` |
+| M9b (branch `feature/full-m9b-intent`, PR pending) | "Ask AdaptiveAI" box on a roadmap: typed request -> ONE action (open, test out, explain, weekly hours, re-plan) proposed by router task `intent_route` (live) or keywords (mock/fallback), validated by Python, carried out only after the learner confirms; stored as `decisions` kind `intent` (shown in the Why drawer); a requested re-plan skips the "behind N days" wait | `engine/intent.py`, `agents/intent.py`, `intent_routes.py`, `ui/IntentBox.jsx`, `lib/intent.js` |
 
 Debug tools: `scripts/llm_trace.py --goal N --failed [--full]` (prompts, responses, outcomes per provider request),
 `scripts/llm_trace.py --stats [--goal N] [--days N]`, `scripts/role_packs.py --list|--delete`, `scripts/seed_demo.py [--behind]`, `scripts/test_all.py`.
@@ -36,23 +37,17 @@ Debug tools: `scripts/llm_trace.py --goal N --failed [--full]` (prompts, respons
 ## Next, in order
 
 ### 0. Now (user)
-- Open the PR for `feature/full-m9a-why-usage` (lesson fix + M9a + per-model tracking + provider refresh).
+- Open the PRs: `feature/full-m9a-why-usage` (lesson fix + M9a + tracking + providers), then `feature/full-m9b-intent`
+  (built on top of it). Browser check M9b: on a roadmap type "I already know <topic>", "5 hours a week", "why am I
+  on this detour?", "redo my plan" and some nonsense; each shows one proposal and acts only on the button.
 - OpenRouter removed (user decision, key expired): live mode uses Groq + Gemini; Gemini verifies Groq's questions blind.
 - Mistral is disabled (401 on every model; free API plan closed). Remove `MISTRAL_API_KEY` or re-enable with a paid key.
 - Restart the API (migrates to `0012`; until then the usage page shows "No AI usage recorded yet" with the restart step first), build a roadmap live, open "AI usage" -> "Whole app": every model on its own
   with its HTTP outcomes, per provider, and all together. Same numbers in `scripts/llm_trace.py --stats`.
 
-### 1. M9b: intent router (next session)
-A free-text box on the dashboard ("I only have 5 hours a week now", "skip SQL, I know it", "why am I on this
-detour?") -> router task `intent_route` (FULL_SPEC llm_tasks: groq fast, temperature 0, 8s) proposes ONE action
-from a fixed enum; mock = keyword heuristic. Python resolves the topic by title/key and validates it; the reply is a
-proposal the learner confirms. Planned actions (each reuses existing logic, none grades or unlocks):
-- `open(topic)` / `test_out(topic)` -> open the topic screen (test-out only if its diagnostic is still allowed)
-- `explain(topic?)` -> open the "Why?" drawer (M9a)
-- `set_weekly_hours(n)` -> new small `PATCH /goals/{id}` (pace + future syllabi use it), confirmed first
-- `replan` -> ask the re-planner for an offer now (reuse `replanner.offer`), shown as the usual re-plan card
-- `unknown` -> "Try: ..." examples
-Decision row `kind=intent` for the drawer; `agent_runs` as always.
+### 1. Next session: per-provider daily caps (backlog item 1)
+Free tiers cap requests per day per model. Count today's requests per provider/model from `llm_requests`, skip a
+model that reached its cap (a `daily_cap` per model in `providers.yaml`), and show "cap reached" on the usage page.
 
 ### 2. Backlog (ordered by value; each is a small milestone or a PR)
 1. **Per-provider daily caps** from `llm_requests` (free-tier RPD: e.g. Gemini Flash ~20-500/day, Groq gpt-oss

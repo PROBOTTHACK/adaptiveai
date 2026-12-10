@@ -30,3 +30,5 @@ tasks:
   # M8b: Learner Monitor coach note (cheap, once a day) and re-plan order, both synchronous in GET /monitor.
   coach_note:        {prefer: [groq, gemini], temperature: 0.5, budget_s: 10}
   replan_order:      {prefer: [gemini, groq], temperature: 0.2, budget_s: 20}
+  # M9b: intent router (agents/intent.py), synchronous in POST /goals/{id}/intent: fast and deterministic.
+  intent_route:      {prefer: [groq, gemini], temperature: 0.0, budget_s: 8}

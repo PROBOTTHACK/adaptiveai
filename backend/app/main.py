@@ -14,6 +14,7 @@ from app.monitor_routes import router as monitor_router
 from app.node_routes import router as node_router
 from app.routers import router
 from app.usage_routes import router as usage_router
+from app.intent_routes import router as intent_router
 
 
 @asynccontextmanager
@@ -29,6 +30,7 @@ app.include_router(node_router)
 app.include_router(branch_router)
 app.include_router(monitor_router)
 app.include_router(usage_router)
+app.include_router(intent_router)
 log = logging.getLogger(__name__)
 BUSY = "The server is busy preparing content. Retrying…"
 

@@ -110,7 +110,13 @@ Windows without Make: `.venv\Scripts\python scripts\test_all.py` (see README for
     request with its status), usage page by model/provider/total, `scripts/check_providers.py`, providers refreshed
     (Mistral and OpenRouter disabled: live = Groq + Gemini; Gemini is the blind verifier); `/usage` answers `recording: false` instead of a 500 on an unmigrated
     DB and the page shows a "No AI usage recorded yet" template. Automated: 640 backend + 125 frontend tests, data check, build green.
-    Not browser-verified. Next: M9b intent router (`docs/NEXT.md`).
+    Not browser-verified.
+  - [x] M9b (branch `feature/full-m9b-intent`, on top of M9a; PR pending): intent router. "Ask AdaptiveAI" box
+    (`ui/IntentBox.jsx`) on roadmaps -> `POST /goals/{id}/intent` proposes ONE action (`engine/intent.py` rules,
+    `agents/intent.py`, router task `intent_route`; mock = keywords), `.../intent/{decision}/confirm` carries it out
+    (open / test-out / Why drawer / weekly hours / forced re-plan). Decisions kind `intent`. No new table.
+    Automated: 673 backend + 129 frontend tests, data check, build green. Not browser-verified. Next: per-provider
+    daily caps (`docs/NEXT.md`).
 - Gotchas: `make` not installed on Windows -> `.venv\Scripts\python scripts\test_all.py`. Only the newest attempt
   is submittable (409 otherwise). SPEC §7 notes: 100-350-word summary tolerance, only LLM lessons cached, live calls are synchronous
   (90s budget). Debug a live build with `scripts/llm_trace.py --goal N --failed`. `.env` lives at the repo root, values unquoted, read at API start. `DATABASE_URL` is relative to the API's cwd

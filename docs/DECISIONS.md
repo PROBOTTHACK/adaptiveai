@@ -365,3 +365,18 @@ branches, certificate) in the same screens, and what the AI designs is saved lik
 5. **OpenRouter removed** (same day, user decision; its key had expired): live = Groq + Gemini only. Blind
    verification (`question_verify`, `node_verify`) prefers Gemini.
    Both entries stay commented in `providers.yaml` to re-enable with a key.
+
+## M9b intent router (2026-12-11)
+1. **Propose, then confirm.** A typed request becomes ONE action from a fixed list (`engine/intent.ACTIONS`); the
+   proposal is stored as a `decision` (kind `intent`, accepted=false) and nothing changes until the learner presses
+   the button. Confirming twice is refused (409). The LLM never grades, unlocks or edits the roadmap.
+2. **Python checks every proposal** (`engine/intent.validate`): topic keys must exist (a made-up key -> the keyword
+   rules), a test-out is only offered while the topic is `pending_diagnostic` (else "open" with the reason), weekly
+   hours 1-80 like `validate_curriculum`. If the model says "unknown" but the keywords found an action, the keywords
+   win. Mock mode uses the keyword rules only (a fixed fixture would answer every request the same).
+3. **Prompt** = the typed text + topic keys and titles. No learner name, scores or answers.
+4. **"Redo my plan" forces a re-plan offer** (`replanner.offer(force=True)`) without the "behind N days" wait. A pending
+   offer for the current roadmap state is now shown on the Monitor panel whatever the pace (so a requested offer
+   stays visible); "Not now" still dismisses and snoozes as before.
+5. **Weekly hours** change only `goals.weekly_hours`: lessons not built yet are sized to it; the schedule shown uses it.
+
