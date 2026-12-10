@@ -12,7 +12,7 @@ globalThis.fetch = async (url, init) => {
 };
 const json = (status, body) => () => ({ ok: status < 400, status, statusText: `HTTP ${status}`, json: async () => body });
 globalThis.window = { location: { origin: "http://localhost:5173" } };
-const { api, session, verifyUrl } = await import("../api.js");
+const { api, busyRetry, session, verifyUrl } = await import("../api.js");
 
 beforeEach(() => {
   calls = [];
@@ -76,4 +76,19 @@ test("api has no duplicate keys (a later key would silently replace an earlier c
   const keys = [...body.matchAll(/^ {2}(\w+):/gm)].map((m) => m[1]);
   assert.deepEqual(keys.filter((k, i) => keys.indexOf(k) !== i), []);
   assert.ok(keys.includes("startNodeTest") && keys.includes("startTest"));
+});
+
+test("a GET answered 503 (database busy) is retried; a POST is not", async () => {
+  busyRetry.waitMs = 0;
+  const replies = [json(503, { detail: "busy" }), json(200, { status: "ready" })];
+  reply = () => replies.shift()();
+  assert.deepEqual(await api.nodeLesson(3, "intro"), { status: "ready" });
+  assert.equal(calls.length, 2);
+  calls = [];
+  reply = json(503, { detail: "busy" });
+  await assert.rejects(api.nodeLesson(3, "intro"), (e) => e.status === 503);
+  assert.equal(calls.length, 1 + busyRetry.tries);
+  calls = [];
+  await assert.rejects(api.submitTest(1, 2, {}), (e) => e.status === 503);
+  assert.equal(calls.length, 1);
 });

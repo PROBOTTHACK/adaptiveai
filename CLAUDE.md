@@ -100,8 +100,12 @@ Windows without Make: `.venv\Scripts\python scripts\test_all.py` (see README for
     (`llm/trace.py`, `scripts/llm_trace.py`), role packs (`role_packs.py`, `backend/learned/`, `scripts/role_packs.py`),
     mock placeholder questions, roadmap certificates (Alembic `0011`), `GET /goals/{id}/path` for roadmaps
     (`roadmap_path.py`), same screens for both goal kinds (`lib/model.js`), `api.js` duplicate-key fix. Automated:
-    616 backend + 117 frontend tests, data check, build green. Not browser-verified; no live call by Claude. Next: browser check, then M9 (`docs/NEXT.md`).
+    616 backend + 117 frontend tests, data check, build green. Browser check found a lesson 500 (SQLite lock), fixed
+    with LLM call counting (`llm/counter.py`, `llm_trace.py --stats`): 624 backend + 118 frontend tests green. Next:
+    re-check lessons live, then M9 (`docs/NEXT.md`).
 - Gotchas: `make` not installed on Windows -> `.venv\Scripts\python scripts\test_all.py`. Only the newest attempt
   is submittable (409 otherwise). SPEC §7 notes: 100-350-word summary tolerance, only LLM lessons cached, live calls are synchronous
   (90s budget). Debug a live build with `scripts/llm_trace.py --goal N --failed`. `.env` lives at the repo root, values unquoted, read at API start. `DATABASE_URL` is relative to the API's cwd
-  (`backend/`). PowerShell has no `git commit -F -`: write the message to a file. Browser checks are done by the user, not Claude.
+  (`backend/`). PowerShell has no `git commit -F -`: write the message to a file.
+  SQLite runs in WAL with a 30s busy timeout: never hold a write (flush/add) across an LLM call, commit first.
+  Count of LLM calls: `scripts/llm_trace.py --stats`. Browser checks are done by the user, not Claude.

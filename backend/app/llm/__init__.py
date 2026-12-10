@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field, ValidationError, field_validator
 from sqlalchemy.orm import Session
 
 from app import config
-from app.llm import trace
+from app.llm import counter, trace
 from app.engine import graph
 from app.models import ModuleContent
 
@@ -115,15 +115,19 @@ def _call(client: httpx.Client, p: dict, key: str, messages: list[dict], sleep, 
     if wait > 0:
         sleep(wait)
     _last_call[p["name"]] = clock()
+    n, sent = counter.bump("llm"), time.monotonic()
     try:
         r = client.post(f"{p['base_url'].rstrip('/')}/chat/completions", timeout=timeout,
                         headers={"Authorization": f"Bearer {key}"},
                         json={"model": p["model"], "messages": messages, "temperature": temperature,
                               "response_format": {"type": "json_object"}})
     except httpx.TimeoutException as e:
+        counter.note("llm", n, p["slot"], "timeout", time.monotonic() - sent)
         raise _Unavailable("timeout") from e
     except httpx.HTTPError as e:
+        counter.note("llm", n, p["slot"], "network", time.monotonic() - sent)
         raise _Unavailable("network") from e
+    counter.note("llm", n, p["slot"], str(r.status_code), time.monotonic() - sent)
     if r.status_code == 429:
         raise _Unavailable("http_429")
     if r.status_code >= 500:

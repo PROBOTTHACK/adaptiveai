@@ -1,7 +1,11 @@
 """FastAPI entrypoint."""
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+import logging
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import OperationalError
 
 from app import jobs
 from app.db import engine, migrate
@@ -23,6 +27,17 @@ app.include_router(router)
 app.include_router(node_router)
 app.include_router(branch_router)
 app.include_router(monitor_router)
+log = logging.getLogger(__name__)
+BUSY = "The server is busy preparing content. Retrying…"
+
+
+@app.exception_handler(OperationalError)
+def db_busy(_request: Request, exc: OperationalError) -> JSONResponse:
+    """SQLite still locked after the busy timeout (a long background write): 503, the client retries."""
+    if "locked" not in str(exc).lower():
+        raise exc
+    log.warning("database busy: %s", str(exc.orig)[:120])
+    return JSONResponse({"detail": BUSY}, status_code=503, headers={"Retry-After": "2"})
 
 
 @app.get("/health")

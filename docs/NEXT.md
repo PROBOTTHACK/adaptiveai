@@ -42,6 +42,13 @@ Mock mode, restart the API (migrates to `0011`):
 4. Live: "data science in 3 months" reuses the saved pack (no `skill_synthesis` in `llm_trace.py`).
 Fix whatever this finds first (small follow-up PR).
 
+Found + fixed (2026-12-10): a 500 while lessons were generating. A background `build_lesson` held SQLite's write lock
+during the 24-47s `lesson_compose` call, so the lesson request's commit failed after 5s. Fix: WAL + 30s busy timeout
+(`db.make_engine`), commit before LLM calls (`web.cached_search`, `content.get_lesson`, `deepdive.warm`), 503 + GET retry
+as last resort (`main.py`, `api.js`). Also: every provider request logs `LLM call #N today | task | provider/model |
+status | s` (`llm/counter.py`, searches too), and `scripts/llm_trace.py --stats [--goal N] [--days 7]` prints the
+totals. Re-check step 2 in live mode (click through lessons while the next one prefetches).
+
 ### 1. M9 (FULL_SPEC §13): orchestrator intent router, "why?" drawer, cost/latency dashboard
 - **Intent router:** a free-text box ("I'm busy next week", "skip SQL, I know it", "explain why I'm on this
   detour") -> router task proposes one action from a fixed enum (`pause_week`, `test_out(node)`, `replan`,
