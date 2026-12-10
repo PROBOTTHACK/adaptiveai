@@ -44,41 +44,45 @@ function Timeline({ goalId, nodeId }) {
   );
 }
 
+/** The side panel itself (also opened by the intent box). `nodeId` optional: without it, the whole roadmap. */
+export function WhyDrawer({ goalId, nodeId, title = "Why is this here?", onClose }) {
+  useEffect(() => {
+    const onKey = (ev) => ev.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-40 flex justify-end bg-ink/30" onClick={onClose}>
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="flex h-full w-full max-w-[440px] animate-rise flex-col gap-5 overflow-y-auto bg-white p-6 shadow-lift"
+        onClick={(ev) => ev.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex flex-col gap-1">
+            <Kicker>Why?</Kicker>
+            <Heading size="xs">{title}</Heading>
+          </div>
+          <Button autoFocus size="sm" variant="muted" round icon={I.X} aria-label="Close" onClick={onClose} />
+        </div>
+        <Timeline goalId={goalId} nodeId={nodeId} />
+      </aside>
+    </div>
+  );
+}
+
 /** `nodeId` optional: without it, the whole roadmap's decisions. `label` is the link text. */
 export function WhyLink({ goalId, nodeId, title = "Why is this here?", label = "Why?", className }) {
   const [open, setOpen] = useState(false);
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKey = (ev) => ev.key === "Escape" && setOpen(false);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
   if (!goalId) return null;
   return (
     <>
       <Button size="sm" variant="ghost" icon={I.Info} className={className} onClick={() => setOpen(true)} aria-haspopup="dialog">
         {label}
       </Button>
-      {open && (
-        <div className="fixed inset-0 z-40 flex justify-end bg-ink/30" onClick={() => setOpen(false)}>
-          <aside
-            role="dialog"
-            aria-modal="true"
-            aria-label={title}
-            className="flex h-full w-full max-w-[440px] animate-rise flex-col gap-5 overflow-y-auto bg-white p-6 shadow-lift"
-            onClick={(ev) => ev.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex flex-col gap-1">
-                <Kicker>Why?</Kicker>
-                <Heading size="xs">{title}</Heading>
-              </div>
-              <Button autoFocus size="sm" variant="muted" round icon={I.X} aria-label="Close" onClick={() => setOpen(false)} />
-            </div>
-            <Timeline goalId={goalId} nodeId={nodeId} />
-          </aside>
-        </div>
-      )}
+      {open && <WhyDrawer goalId={goalId} nodeId={nodeId} title={title} onClose={() => setOpen(false)} />}
     </>
   );
 }

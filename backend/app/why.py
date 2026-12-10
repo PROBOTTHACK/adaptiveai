@@ -25,8 +25,11 @@ KIND_TEXT: dict[str, tuple[str, str]] = {
     "merge": ("Back to the topic", "When every refresher of a paused topic is done, the topic continues."),
     "struggling": ("Marked as struggling", "Several failed tries on a refresher flag it for the Monitor."),
     "replan": ("Re-plan offered", "Being behind your pace for several days offers a re-ordered roadmap."),
+    "intent": ("You asked AdaptiveAI", "A typed request becomes one action from a fixed list; nothing happens until you "
+                                       "confirm it."),
 }
 REPLAN_STATE = {True: "Re-plan accepted"}
+INTENT_STATE = {True: "Your request was carried out"}
 
 
 def _at(value: datetime | None) -> str | None:
@@ -41,6 +44,8 @@ def decision_entry(d: Decision, titles: dict[str, str] | None = None) -> dict:
     title, rule = KIND_TEXT.get(d.kind, (d.kind.replace("_", " ").capitalize(), ""))
     if d.kind == "replan":
         title = REPLAN_STATE.get(d.accepted, "Re-plan offered")
+    if d.kind == "intent":
+        title = INTENT_STATE.get(d.accepted, "You asked AdaptiveAI")
     out = d.output or {}
     items = [titles.get(r, r) for r in out.get("items", [])] if titles else out.get("items", [])
     inputs = {k: v for k, v in {"topic": out.get("node"), "refreshers": items or None,

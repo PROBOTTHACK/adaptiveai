@@ -1,0 +1,18 @@
+[
+ {
+  "why": "not JSON",
+  "output": "Sure, I'll skip it for you!"
+ },
+ {
+  "why": "unknown action",
+  "output": "{\"action\": \"delete_goal\", \"topic\": null, \"hours\": null}"
+ },
+ {
+  "why": "negative hours",
+  "output": "{\"action\": \"set_weekly_hours\", \"topic\": null, \"hours\": -3}"
+ },
+ {
+  "why": "no action",
+  "output": "{\"topic\": \"html_basics\"}"
+ }
+]

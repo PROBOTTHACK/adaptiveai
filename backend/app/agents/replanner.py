@@ -83,19 +83,20 @@ def _offer_out(d: Decision) -> dict:
     return {"decision_id": d.id, "source": d.source, "rationale": d.rationale, **d.output["summary"]}
 
 
-def offer(db: Session, goal: Goal, numbers: dict, day: date) -> dict | None:
-    """The pending re-plan offer, creating one when the learner has been behind long enough. Flushes."""
+def offer(db: Session, goal: Goal, numbers: dict, day: date, force: bool = False) -> dict | None:
+    """The pending re-plan offer, creating one when the learner has been behind long enough (or now, with `force`:
+    the learner asked for it through the intent box). Flushes."""
     cur, tops, statuses = _state(db, goal)
     digest = _digest(cur.id, statuses)
     rows = list(db.scalars(select(Decision).where(Decision.goal_id == goal.id, Decision.kind == "replan",
                                                   Decision.accepted.is_(False)).order_by(Decision.id.desc())))
     snoozed = any(r.rationale == DISMISSED and r.created_at.date() > day - timedelta(days=config.REPLAN_SNOOZE_DAYS)
                   for r in rows)
-    if numbers["pace"]["behind_days"] < config.REPLAN_BEHIND_DAYS or snoozed:
-        return None
     pending = next((r for r in rows if r.rationale != DISMISSED and r.input_digest == digest), None)
-    if pending is not None:
+    if pending is not None:  # still valid for this roadmap state, also when the learner asked for it
         return _offer_out(pending)
+    if not force and (numbers["pace"]["behind_days"] < config.REPLAN_BEHIND_DAYS or snoozed):
+        return None
     weeks = rules.weeks_left(day, goal.deadline)
     with router.log_to(db, goal.id):
         res = propose(tops, statuses, numbers["week"], weeks, goal.weekly_hours, cur.role)

@@ -26,6 +26,7 @@ import {
   StatRows,
 } from "../ui/kit.jsx";
 import { Page } from "../ui/Shell.jsx";
+import { IntentBox } from "../ui/IntentBox.jsx";
 import { WhyLink } from "../ui/WhyDrawer.jsx";
 
 /** Detour lane under a paused topic (M8a): the refreshers it waits on. */
@@ -344,6 +345,7 @@ function FailedBuild({ goal, job, onRetried, onBack }) {
  * (optional): back to that dashboard from the schedule. */
 export default function Roadmap({ goalId, onBack, onOpenNode, onOpenItem, onReady, onDashboard }) {
   const { data, error, reload } = useLoad(() => api.curriculum(goalId), [goalId]);
+  const [asked, setAsked] = useState(0); // bumped by the intent box so the Monitor panel re-reads (re-plan offer)
   useDocumentTitle(`${data?.role ?? "Roadmap"} · AdaptiveAI`);
   if (error)
     return (
@@ -400,7 +402,16 @@ export default function Roadmap({ goalId, onBack, onOpenNode, onOpenItem, onRead
 
       <Sources curriculum={data} />
 
-      {data.progress && <MonitorPanel goalId={goalId} version={data.version} onChanged={reload} />}
+      {data.progress && !data.progress.complete && <IntentBox
+          goalId={goalId}
+          onOpenNode={onOpenNode}
+          onChanged={() => {
+            setAsked((n) => n + 1);
+            reload();
+          }}
+        />}
+
+      {data.progress && <MonitorPanel goalId={goalId} version={`${data.version}.${asked}`} onChanged={reload} />}
 
       {data.progress?.complete ? (
         <Callout tone="mastery" icon={I.Award} title="Roadmap complete">
