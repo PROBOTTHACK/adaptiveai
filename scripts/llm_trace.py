@@ -9,12 +9,12 @@ Usage: .venv\\Scripts\\python scripts\\llm_trace.py [--goal N] [--job N] [--task
 """
 import argparse
 import sys
-from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "backend"))
 from app import config  # noqa: E402
+from app.engine import usage  # noqa: E402
 from app.llm import trace  # noqa: E402
 
 
@@ -32,36 +32,15 @@ def line(r: dict) -> str:
     return f"{when} CALL  {r.get('task')} [{r.get('outcome')}] {who} {stats} {where}{detail}"
 
 
-def stats(runs: list[dict]) -> list[dict]:
-    """Group agent_runs rows (dicts: created_at, task, provider, ok, fallback_used, latency_ms, tokens_in, tokens_out)
-    by day x task x provider. Sorted by day, task, provider."""
-    groups: dict[tuple, dict] = defaultdict(lambda: {"calls": 0, "ok": 0, "fallback": 0, "failed": 0, "latency_ms": 0,
-                                                       "tokens_in": 0, "tokens_out": 0})
-    for r in runs:
-        g = groups[(str(r["created_at"])[:10], r["task"], r["provider"] or "-")]
-        g["calls"] += 1
-        g["ok"] += 1 if r["ok"] else 0
-        g["fallback"] += 1 if r["fallback_used"] else 0
-        g["failed"] += 0 if r["ok"] or r["fallback_used"] else 1
-        g["latency_ms"] += r["latency_ms"] or 0
-        g["tokens_in"] += r["tokens_in"] or 0
-        g["tokens_out"] += r["tokens_out"] or 0
-    return [{"day": d, "task": t, "provider": p, **g, "avg_s": round(g["latency_ms"] / g["calls"] / 1000, 1)}
-            for (d, t, p), g in sorted(groups.items())]
+stats = usage.stats  # the same numbers as the AI usage page (GET /usage)
 
 
 def print_stats(goal: int | None, days: int, trace_file: str | None) -> None:
     from app.db import SessionLocal
-    from app.models import AgentRun
+    from app.usage_routes import load_runs, since
 
-    since = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=days)
     with SessionLocal() as db:
-        q = db.query(AgentRun).filter(AgentRun.created_at >= since)
-        if goal is not None:
-            q = q.filter(AgentRun.goal_id == goal)
-        runs = [{c: getattr(r, c) for c in ("created_at", "task", "provider", "ok", "fallback_used", "latency_ms",
-                                              "tokens_in", "tokens_out")} for r in q]
-    rows = stats(runs)
+        rows = stats(load_runs(db, since(days), None if goal is None else [goal]))
     scope = f"goal {goal}" if goal is not None else "all goals"
     print(f"Agent calls (agent_runs), last {days} days, {scope}:")
     print(f"{'day':10} {'task':18} {'provider':10} {'calls':>5} {'ok':>4} {'fallbk':>6} {'fail':>4} {'avg s':>6} "
@@ -72,15 +51,17 @@ def print_stats(goal: int | None, days: int, trace_file: str | None) -> None:
     print(f"Total: {sum(r['calls'] for r in rows)} agent calls, {sum(r['tokens_in'] for r in rows)} tokens in, "
           f"{sum(r['tokens_out'] for r in rows)} tokens out")
     cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
-    reqs = [r for r in trace.read(trace_file) if r["event"] == "llm_call" and r.get("provider")
-            and r.get("at", "") >= cutoff and (goal is None or r.get("goal_id") == goal)]
-    if reqs:
-        print(f"Provider HTTP requests in the trace: {len(reqs)} "
-              f"({sum(1 for r in reqs if r.get('outcome') == 'ok')} ok)")
+    reqs = [r for r in trace.read(trace_file) if r.get("at", "") >= cutoff and (goal is None or r.get("goal_id") == goal)]
+    slots = usage.slots(reqs)
+    if slots:
+        print(f"Provider HTTP requests in the trace: {sum(x['requests'] for x in slots)}")
+        for x in slots:
+            outcomes = ", ".join(f"{k} {v}" for k, v in sorted(x["outcomes"].items()))
+            print(f"  {x['slot']:40} {x['requests']:>4}  {outcomes}{'  FAILING' if x['failing'] else ''}")
 
 
 def main() -> int:
-    ap =argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--goal", type=int)
     ap.add_argument("--job", type=int)
     ap.add_argument("--task")

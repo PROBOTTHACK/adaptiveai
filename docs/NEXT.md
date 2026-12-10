@@ -26,40 +26,25 @@ no answer keys before submission.
 | M7 (#10) | Daily lessons with cited sources | `lesson_flow.py`, `agents/deepdive.py`, `agents/content.py` |
 | M8a (#11) | Path Controller: refreshers, shared branches, prune, reopen | `branch_flow.py`, `engine/path_control.py` |
 | M8b (#12) | Monitor (pace, struggle, coach note), re-plan | `agents/monitor.py`, `agents/replanner.py` |
-| M8c (PR pending, branch `feature/full-m8c-unified`) | Live-build timeout fix, LLM trace, role packs, mock placeholder questions, roadmap certificates (Alembic `0011`), `/goals/{id}/path` for roadmaps, same screens for both goal kinds, `api.js` duplicate-key fix | `role_packs.py`, `roadmap_path.py`, `llm/trace.py`, `engine/placeholder_questions.py`, `frontend/src/lib/model.js` |
+| M8c (#13) | Live-build timeout fix, LLM trace, role packs, mock placeholder questions, roadmap certificates (Alembic `0011`), `/goals/{id}/path` for roadmaps, same screens for both goal kinds, `api.js` duplicate-key fix | `role_packs.py`, `roadmap_path.py`, `llm/trace.py`, `engine/placeholder_questions.py`, `frontend/src/lib/model.js` |
+| Fix + M9a (branch `feature/full-m9a-why-usage`, PR pending) | Lesson 500 under a busy SQLite (WAL, 30s busy timeout, commit before LLM calls, 503 + retry), LLM call counter + `--stats`; "Why?" drawer (`GET /goals/{id}/decisions?node=`), AI usage page (`GET /usage`) | `why.py`, `engine/usage.py`, `usage_routes.py`, `llm/counter.py`, `ui/WhyDrawer.jsx`, `views/Usage.jsx` |
 
 Debug tools: `scripts/llm_trace.py --goal N --failed [--full]` (prompts, responses, outcomes per provider request),
-`scripts/role_packs.py --list|--delete`, `scripts/seed_demo.py [--behind]`, `scripts/test_all.py`.
+`scripts/llm_trace.py --stats [--goal N] [--days N]`, `scripts/role_packs.py --list|--delete`, `scripts/seed_demo.py [--behind]`, `scripts/test_all.py`.
 
 ## Next, in order
 
-### 0. Verify M8c in the browser (user; before M9)
-Mock mode, restart the API (migrates to `0011`):
-1. Create "data analyst in 3 months" -> build screen -> dashboard opens with map, route, pace, Monitor.
-2. Test out of SQL basics; take SQL analytics' lessons, fail its topic test on purpose -> refresher on the map
-   (detour), topic paused -> finish the refresher -> merges back -> pass the topic test.
-3. Finish the rest -> certificate in Credentials (PDF + verify link). Goal card shows ring + mini-map.
-4. Live: "data science in 3 months" reuses the saved pack (no `skill_synthesis` in `llm_trace.py`).
-Fix whatever this finds first (small follow-up PR).
-
-Found + fixed (2026-12-10): a 500 while lessons were generating. A background `build_lesson` held SQLite's write lock
-during the 24-47s `lesson_compose` call, so the lesson request's commit failed after 5s. Fix: WAL + 30s busy timeout
-(`db.make_engine`), commit before LLM calls (`web.cached_search`, `content.get_lesson`, `deepdive.warm`), 503 + GET retry
-as last resort (`main.py`, `api.js`). Also: every provider request logs `LLM call #N today | task | provider/model |
-status | s` (`llm/counter.py`, searches too), and `scripts/llm_trace.py --stats [--goal N] [--days 7]` prints the
-totals. Re-check step 2 in live mode (click through lessons while the next one prefetches).
-
-### 1. M9 (FULL_SPEC §13): orchestrator intent router, "why?" drawer, cost/latency dashboard
-- **Intent router:** a free-text box ("I'm busy next week", "skip SQL, I know it", "explain why I'm on this
-  detour") -> router task proposes one action from a fixed enum (`pause_week`, `test_out(node)`, `replan`,
-  `explain(decision)`, `open(node)` ...); Python validates the target and runs the existing endpoint logic; mock =
-  keyword heuristic. Never grades or unlocks by itself.
-- **"Why?" drawer:** on every topic, refresher, merge and re-plan, read `decisions` (+ `agent_runs` source) and show
-  rule, inputs and the AI rationale ("Opened a refresher on Event Loop because you missed 3/4 async questions").
-  Endpoint `GET /goals/{id}/decisions?node=`.
-- **Cost/latency dashboard:** from `agent_runs` (+ trace): calls, failures, fallbacks, p50/p95 latency, tokens per
-  task and provider, per goal and per day; flags slow/failing models (e.g. the Gemini models that 4xx/5xx in the
-  live trace of 2026-12-09). Read-only page, no new tables.
+### 1. M9b: intent router (next session)
+A free-text box on the dashboard ("I only have 5 hours a week now", "skip SQL, I know it", "why am I on this
+detour?") -> router task `intent_route` (FULL_SPEC llm_tasks: groq fast, temperature 0, 8s) proposes ONE action
+from a fixed enum; mock = keyword heuristic. Python resolves the topic by title/key and validates it; the reply is a
+proposal the learner confirms. Planned actions (each reuses existing logic, none grades or unlocks):
+- `open(topic)` / `test_out(topic)` -> open the topic screen (test-out only if its diagnostic is still allowed)
+- `explain(topic?)` -> open the "Why?" drawer (M9a)
+- `set_weekly_hours(n)` -> new small `PATCH /goals/{id}` (pace + future syllabi use it), confirmed first
+- `replan` -> ask the re-planner for an offer now (reuse `replanner.offer`), shown as the usual re-plan card
+- `unknown` -> "Try: ..." examples
+Decision row `kind=intent` for the drawer; `agent_runs` as always.
 
 ### 2. Backlog (pick per user priority; each is a small milestone or a PR)
 - **Anti-gaming hard pool** (FULL_SPEC §3, deferred since M6): after 3 tested-out topics in a row, the next

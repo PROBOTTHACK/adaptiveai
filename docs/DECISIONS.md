@@ -336,3 +336,15 @@ branches, certificate) in the same screens, and what the AI designs is saved lik
 6. **Monitor dates are UTC** (`agents.monitor.today`), like the stored timestamps: a roadmap created just after local
    midnight is no longer counted as a day old.
 
+## M9a: "Why?" drawer + AI usage page (2026-12-10)
+1. **Split M9** (user's choice): M9a = drawer + usage page (read-only), M9b = intent router.
+2. **The drawer reads what exists**: `decisions` (Path Controller, re-plans) plus the topic's submitted
+   `node_attempts`, explained with the engine's own thresholds (`engine/node_assessment.py`, imported, not copied).
+   Titles and rules come from one table (`why.KIND_TEXT`); `ai` = the source is a provider, not `heuristic`. Never
+   prompts, questions or answer keys. Track (MERN) goals return `[]`.
+3. **Usage page = `agent_runs` + the trace, no new table.** `engine/usage.py` (pure) is shared by `GET /usage` and
+   `scripts/llm_trace.py --stats`, so both show the same numbers. Flags: failing (>= 3 calls, >= 30% not ok), slow
+   (p95 over the task's `budget_s`), fallback-heavy (>= 50%). Trace slots show models that fail even when a fallback
+   answered. Only the caller's own goals are counted.
+4. **Chart colours** (ok / fallback / failed: `#0e8a63`, `#e0a019`, `#c2334f`) pass the dataviz palette checks; amber is
+   under 3:1 on white, so the chart has a legend, hover/focus tooltips and a table view.

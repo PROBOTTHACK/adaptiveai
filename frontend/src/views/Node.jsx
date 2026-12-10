@@ -13,6 +13,7 @@ import * as I from "../ui/icons.jsx";
 import { OptionList, QuestionCard, QuestionChip } from "../ui/Question.jsx";
 import { Button, Callout, Card, Chip, ErrorState, Heading, InlineError, Kicker, Loading, Meter, Segments, Skeleton } from "../ui/kit.jsx";
 import { Page } from "../ui/Shell.jsx";
+import { WhyLink } from "../ui/WhyDrawer.jsx";
 
 const KIND_LABEL = { diagnostic: "Diagnostic", gate: "Topic test", branch: "Refresher test" };
 
@@ -29,9 +30,10 @@ function Header({ node, onBack }) {
       <Heading as="h1" size="xl">
         {node.title}
       </Heading>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {chip && <Chip tone={chip.tone}>{chip.label}</Chip>}
         <Chip tone="outline">{node.priority === "must_have" ? "Core" : "Optional"}</Chip>
+        <WhyLink goalId={node.goal_id} nodeId={node.id} title={`Why is ${node.title} here?`} />
       </div>
       {node.summary && <p className="m-0 text-[15px] text-ink-soft">{node.summary}</p>}
     </header>

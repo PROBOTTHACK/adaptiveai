@@ -5,9 +5,10 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from app import why
 from app.agents import monitor, replanner
 from app.db import get_db
-from app.models import Goal, User
+from app.models import Curriculum, Goal, Node, User
 from app.routers import current_user
 from app.schemas import ReplanIn
 
@@ -46,6 +47,22 @@ def get_monitor(goal_id: int, user: User = Depends(current_user), db: Session = 
     db.commit()
     return {**numbers, "struggle": numbers["struggle"][:5], "retention": numbers["retention"][:5], "coach": note,
             "replan": offer}
+
+
+@router.get("/goals/{goal_id}/decisions")
+def decisions(goal_id: int, node: int | None = None, limit: int = 20, user: User = Depends(current_user),
+              db: Session = Depends(get_db)) -> list[dict]:
+    """The "Why?" drawer: why a topic (or the roadmap) is where it is. Track goals have none: []."""
+    goal = db.get(Goal, goal_id)
+    if goal is None or goal.user_id != user.id:
+        raise HTTPException(404, "goal not found")
+    target = None
+    if node is not None:
+        target = db.get(Node, node)
+        cur = db.get(Curriculum, target.curriculum_id) if target is not None else None
+        if cur is None or cur.goal_id != goal.id:
+            raise HTTPException(404, "topic not found")
+    return why.for_goal(db, goal, target, max(1, min(limit, 100)))
 
 
 @router.post("/goals/{goal_id}/replan/accept")
