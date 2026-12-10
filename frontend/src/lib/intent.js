@@ -33,3 +33,8 @@ export function afterConfirm(resp) {
 
 /** Who understood the request: a model (by provider) or the keyword rules. */
 export const understoodBy = (source) => (!source || source === "heuristic" ? "Matched by keywords" : `Understood by ${source}`);
+
+/** The example chips: the server's list for this roadmap, else `fallback`, else the generic ones. */
+export function examplesFor(list, fallback = DEFAULT_EXAMPLES) {
+  return Array.isArray(list) && list.length ? list.slice(0, 4) : fallback;
+}

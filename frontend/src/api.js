@@ -60,6 +60,7 @@ export const api = {
   decisions: (goalId, nodeId) => request(`/goals/${goalId}/decisions${nodeId ? `?node=${nodeId}` : ""}`),
   /** AI usage dashboard (M9a). */
   usage: (days = 7, goalId, scope = "mine") => request(`/usage?days=${days}&scope=${scope}${goalId ? `&goal=${goalId}` : ""}`),
+  intentExamples: (goalId) => request(`/goals/${goalId}/intent/examples`),
   intent: (goalId, text) => request(`/goals/${goalId}/intent`, { method: "POST", body: { text } }),
   confirmIntent: (goalId, decisionId) => request(`/goals/${goalId}/intent/${decisionId}/confirm`, { method: "POST" }),
   acceptReplan: (goalId, decisionId) => request(`/goals/${goalId}/replan/accept`, { method: "POST", body: { decision_id: decisionId } }),

@@ -1,6 +1,6 @@
 // "Why?" drawer (M9a): a link that opens a side panel explaining a topic's (or the roadmap's) decisions:
 // what happened, the fixed rule, the reason, and whether the AI or a rule decided. Read-only.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { useLoad } from "../lib/hooks.js";
 import { entryTone, inputLines, shortDate, sourceBadge } from "../lib/why.js";
@@ -76,13 +76,18 @@ export function WhyDrawer({ goalId, nodeId, title = "Why is this here?", onClose
 /** `nodeId` optional: without it, the whole roadmap's decisions. `label` is the link text. */
 export function WhyLink({ goalId, nodeId, title = "Why is this here?", label = "Why?", className }) {
   const [open, setOpen] = useState(false);
+  const wrap = useRef(null); // Button does not forward refs: focus goes back to the link through its wrapper
   if (!goalId) return null;
+  const close = () => {
+    setOpen(false);
+    requestAnimationFrame(() => wrap.current?.querySelector("button")?.focus());
+  };
   return (
-    <>
+    <span ref={wrap} className="contents">
       <Button size="sm" variant="ghost" icon={I.Info} className={className} onClick={() => setOpen(true)} aria-haspopup="dialog">
         {label}
       </Button>
-      {open && <WhyDrawer goalId={goalId} nodeId={nodeId} title={title} onClose={() => setOpen(false)} />}
-    </>
+      {open && <WhyDrawer goalId={goalId} nodeId={nodeId} title={title} onClose={close} />}
+    </span>
   );
 }

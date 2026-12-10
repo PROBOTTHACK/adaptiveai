@@ -226,6 +226,23 @@ priority (`must_have` = core, `nice_to_have` = optional), `kind` (`topic` | `pro
 - A restart of the API marks unfinished builds failed ("interrupted"), so they can be retried. One worker only.
 - **Daily LLM ceiling:** at most `GOAL_DAILY_LLM_CALLS` (default 60) real LLM calls per goal per UTC day; past it the
   template/fallback is used and the call is logged in `agent_runs` with error `goal_budget`.
+- **"Why?"** on a topic, a refresher, a paused topic or the re-plan card opens a side panel: what was decided, the fixed
+  rule, the reason, and whether a rule or the AI decided (`GET /goals/{id}/decisions?node=`).
+- **"Ask AdaptiveAI"** (on a roadmap): type a request ("I already know SQL", "I only have 5 hours a week now", "why am
+  I on this detour?", "redo my plan"). It proposes ONE action from a fixed list; nothing happens until you press its
+  button. Live: router task `intent_route`; mock: keyword rules.
+
+### AI usage, daily limits and the provider check
+- **AI usage** (sidebar): every request sent to a model (`llm_requests`, also retries and models that failed before a
+  fallback answered), by model, by provider and in total, with HTTP outcomes (401 bad key, 404 unknown model, 429
+  limit), latency and tokens. "Whole app" or "My goals"; 7 or 30 days. Same numbers in the terminal:
+  `.venv\Scripts\python scripts\llm_trace.py --stats`.
+- **Daily limits:** a model whose free daily quota is used up is skipped until it resets: `daily_caps` per model in
+  `backend/providers.yaml` (Groq: 1,000/day), or any 429 that names a daily quota. `reset_utc_offset` = the provider's
+  midnight (Groq UTC, Gemini Pacific). Shown in the "Daily limits" card.
+- **Provider check:** `.venv\Scripts\python scripts\check_providers.py` lists which configured models exist and sends one
+  tiny JSON request to each (`--provider groq`, `--no-probe`, `--free` for OpenRouter's free JSON models). Run it when a
+  model starts failing, then update `providers.yaml`.
 
 ## Demo script (acceptance A-E, mock mode)
 To keep your normal database untouched, use a separate demo database in **both** terminals before starting:

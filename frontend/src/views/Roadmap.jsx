@@ -87,8 +87,17 @@ function ReplanCard({ goalId, offer, onDone }) {
 
 /** Learner Monitor (M8b): pace, engagement, the coach's note, the hardest topics; the re-plan offer. */
 export function MonitorPanel({ goalId, version, onChanged }) {
-  const { data, error, reload } = useLoad(() => api.monitor(goalId), [goalId, version]);
-  if (error) return <InlineError error={error} />;
+  const { data, error, loading, reload } = useLoad(() => api.monitor(goalId), [goalId, version]);
+  if (error)
+    return (
+      <div className="flex flex-wrap items-center gap-3 rounded-panel border-[1.5px] border-dashed border-line bg-white/60 px-5 py-4" role="status">
+        <I.Info className="size-5 shrink-0 text-ink-faint" />
+        <p className="m-0 flex-1 text-sm text-ink-soft">Your pace isn't available right now. Your roadmap and topics still work.</p>
+        <Button size="sm" variant="outline" icon={I.Refresh} loading={loading} onClick={reload}>
+          Try again
+        </Button>
+      </div>
+    );
   if (!data) return <Skeleton className="h-28 w-full" />;
   const badge = paceBadge(data.pace);
   const hard = data.struggle.filter((s) => s.score >= 0.3).slice(0, 3);

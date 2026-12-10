@@ -113,3 +113,10 @@ def confirm(db: Session, goal: Goal, decision_id: int) -> dict:
     d.accepted = True
     db.commit()
     return result
+
+
+def examples(db: Session, goal: Goal) -> list[str]:
+    """Example requests for this roadmap (topic names from its own topics)."""
+    tops, statuses = _state(db, goal)
+    db.commit()
+    return rules.examples(tops, statuses)
