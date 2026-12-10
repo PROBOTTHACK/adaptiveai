@@ -1,6 +1,6 @@
 # Where we are and what to build next
 
-Read this first when asked "what do we build next" / "plan next". Then follow the process in CLAUDE.md (plan mode,
+Read this first when asked "what do we build next" / "plan next" (short version + PR order: `docs/HANDOFF.md`). Then follow the process in CLAUDE.md (plan mode,
 one milestone, tests, docs, summary). Specs: `docs/FULL_SPEC.md` (§13 milestones), decisions: `docs/DECISIONS.md`.
 
 ## The product (the user's vision)
@@ -38,8 +38,8 @@ Debug tools: `scripts/llm_trace.py --goal N --failed [--full]` (prompts, respons
 ## Next, in order
 
 ### 0. Now (user)
-- Open the PRs: `feature/full-m9a-why-usage` (lesson fix + M9a + tracking + providers), then `feature/full-m9b-intent`
-  (built on top of it). Browser check M9b: on a roadmap type "I already know <topic>", "5 hours a week", "why am I
+- Open + merge the PRs in order: `feature/full-m9a-why-usage`, `feature/full-m9b-intent`, `feature/full-daily-caps`,
+  `feature/polish-1` (each built on the previous). Browser check M9b: on a roadmap type "I already know <topic>", "5 hours a week", "why am I
   on this detour?", "redo my plan" and some nonsense; each shows one proposal and acts only on the button.
 - OpenRouter removed (user decision, key expired): live mode uses Groq + Gemini; Gemini verifies Groq's questions blind.
 - Mistral is disabled (401 on every model; free API plan closed). Remove `MISTRAL_API_KEY` or re-enable with a paid key.

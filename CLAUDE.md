@@ -96,30 +96,13 @@ Windows without Make: `.venv\Scripts\python scripts\test_all.py` (see README for
     accept carries progress by key), `monitor_routes.py`, Alembic `0010` (`learner_signals`), Monitor panel +
     re-plan card in `Roadmap.jsx`, `lib/monitor.js`, `seed_demo.py --behind`. Automated: 594 backend + 113
     frontend tests, data check, build green. Not browser-verified; no live call.
-  - [x] Fix + M8c (branch `feature/full-m8c-unified`, PR pending): live-build timeouts, LLM trace
-    (`llm/trace.py`, `scripts/llm_trace.py`), role packs (`role_packs.py`, `backend/learned/`, `scripts/role_packs.py`),
-    mock placeholder questions, roadmap certificates (Alembic `0011`), `GET /goals/{id}/path` for roadmaps
-    (`roadmap_path.py`), same screens for both goal kinds (`lib/model.js`), `api.js` duplicate-key fix. Automated:
-    616 backend + 117 frontend tests, data check, build green. Browser check found a lesson 500 (SQLite lock), fixed
-    with LLM call counting (`llm/counter.py`, `llm_trace.py --stats`): 624 backend + 118 frontend tests green. Next:
-    re-check lessons live, then M9 (`docs/NEXT.md`).
-  - [x] M9a (branch `feature/full-m9a-why-usage`, PR pending; carries the lesson fix): "Why?" drawer (`why.py`,
-    `GET /goals/{id}/decisions?node=`, `ui/WhyDrawer.jsx` on topic, refresher, paused topics, re-plan card) and AI usage
-    page (`engine/usage.py`, `GET /usage`, `views/Usage.jsx`, shared with `llm_trace.py --stats`). Read-only, no new
-    table. Same branch: per-model tracking `llm_requests` (Alembic `0012`, `llm/requests_log.py`, every provider HTTP
-    request with its status), usage page by model/provider/total, `scripts/check_providers.py`, providers refreshed
-    (Mistral and OpenRouter disabled: live = Groq + Gemini; Gemini is the blind verifier); `/usage` answers `recording: false` instead of a 500 on an unmigrated
-    DB and the page shows a "No AI usage recorded yet" template. Automated: 640 backend + 125 frontend tests, data check, build green.
-    Not browser-verified.
-  - [x] M9b (branch `feature/full-m9b-intent`, on top of M9a; PR pending): intent router. "Ask AdaptiveAI" box
-    (`ui/IntentBox.jsx`) on roadmaps -> `POST /goals/{id}/intent` proposes ONE action (`engine/intent.py` rules,
-    `agents/intent.py`, router task `intent_route`; mock = keywords), `.../intent/{decision}/confirm` carries it out
-    (open / test-out / Why drawer / weekly hours / forced re-plan). Decisions kind `intent`. No new table.
-    Automated: 673 backend + 129 frontend tests, data check, build green. Not browser-verified.
-  - [x] Daily caps (branch `feature/full-daily-caps`, on top of M9b; PR pending): `llm/caps.py` skips a model whose
-    free daily quota is used up (`daily_caps` in `providers.yaml`, or a 429 naming a daily quota) until its reset;
-    "Daily limits" card on the usage page. Automated: 681 backend + 131 frontend tests, data check, build green.
-    Not browser-verified. Next: anti-gaming hard pool (`docs/NEXT.md`).
+  - [x] M8c (merged, PR #13): LLM trace, role packs, roadmap certificates (Alembic `0011`), same screens for both kinds.
+  - [x] Branches to merge in order (details + files: **`docs/HANDOFF.md`**):
+    `feature/full-m9a-why-usage` (lesson lock fix, "Why?" drawer, AI usage page, `llm_requests` Alembic `0012`,
+    `check_providers.py`, live = Groq + Gemini) -> `feature/full-m9b-intent` ("Ask AdaptiveAI" intent router) ->
+    `feature/full-daily-caps` (`llm/caps.py` free-tier daily limits) -> `feature/polish-1` (small UI polish + handoff).
+    Automated: 682 backend + 132 frontend tests, data check, build green. Not browser-verified.
+    Next: M10a anti-gaming hard pool (`docs/NEXT.md`).
 - Gotchas: `make` not installed on Windows -> `.venv\Scripts\python scripts\test_all.py`. Only the newest attempt
   is submittable (409 otherwise). SPEC §7 notes: 100-350-word summary tolerance, only LLM lessons cached, live calls are synchronous
   (90s budget). Debug a live build with `scripts/llm_trace.py --goal N --failed`. `.env` lives at the repo root, values unquoted, read at API start. `DATABASE_URL` is relative to the API's cwd

@@ -2,7 +2,8 @@
 // (open, test out, explain, change weekly hours, re-plan); nothing happens until the learner presses the button.
 import { useState } from "react";
 import { api } from "../api.js";
-import { DEFAULT_EXAMPLES, MAX_TEXT, afterConfirm, canAsk, confirmAction, understoodBy } from "../lib/intent.js";
+import { useLoad } from "../lib/hooks.js";
+import { MAX_TEXT, afterConfirm, canAsk, confirmAction, examplesFor, understoodBy } from "../lib/intent.js";
 import { InlineError } from "./feedback.jsx";
 import * as I from "./icons.jsx";
 import { Button, Card, Chip, Kicker, cx } from "./primitives.jsx";
@@ -33,6 +34,8 @@ export function IntentBox({ goalId, onOpenNode, onChanged }) {
   const [why, setWhy] = useState(undefined); // undefined = closed; null = whole roadmap; number = a topic
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
+  const { data: loaded } = useLoad(() => api.intentExamples(goalId), [goalId]);
+  const examples = examplesFor(loaded);
 
   async function ask(value = text) {
     if (!canAsk(value)) return;
@@ -88,21 +91,21 @@ export function IntentBox({ goalId, onOpenNode, onChanged }) {
           value={text}
           maxLength={MAX_TEXT}
           onChange={(ev) => setText(ev.target.value)}
-          placeholder="Tell AdaptiveAI what you need, e.g. I already know HTML"
+          placeholder="Tell AdaptiveAI what you need…"
           className="h-12 min-w-0 flex-1 rounded-full border-[1.5px] border-ink bg-white px-5 text-ink placeholder:text-ink-ghost"
         />
         <Button type="submit" size="sm" icon={I.ArrowRight} loading={busy === "ask"} disabled={!canAsk(text) || Boolean(busy)}>
           Ask
         </Button>
       </form>
-      {!proposal && !done && <Examples items={DEFAULT_EXAMPLES} onPick={ask} />}
+      {!proposal && !done && <Examples items={examples} onPick={ask} />}
 
       {proposal && (
         <div className={cx("flex flex-col gap-3 rounded-card p-4", unknown ? "bg-canvas-deep" : "bg-sky")} role="status">
           <p className="m-0 font-semibold text-ink">{proposal.confirm_text}</p>
           {proposal.note && <p className="m-0 text-sm text-ink-soft">{proposal.note}</p>}
           {unknown ? (
-            <Examples items={proposal.examples?.length ? proposal.examples : DEFAULT_EXAMPLES} onPick={ask} />
+            <Examples items={examplesFor(proposal.examples, examples)} onPick={ask} />
           ) : (
             <div className="flex flex-wrap items-center gap-2">
               <Button size="sm" icon={ActIcon} loading={busy === "confirm"} disabled={Boolean(busy)} onClick={confirm}>

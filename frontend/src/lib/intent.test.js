@@ -1,7 +1,7 @@
 // node --test: intent box helpers (M9b).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { MAX_TEXT, afterConfirm, canAsk, confirmAction, understoodBy } from "./intent.js";
+import { DEFAULT_EXAMPLES, MAX_TEXT, afterConfirm, canAsk, confirmAction, examplesFor, understoodBy } from "./intent.js";
 
 test("canAsk refuses blank and too-long text", () => {
   assert.equal(canAsk("redo my plan"), true);
@@ -27,4 +27,10 @@ test("afterConfirm maps the server's answer to what the screen does", () => {
 test("understoodBy says who understood the request", () => {
   assert.equal(understoodBy("heuristic"), "Matched by keywords");
   assert.equal(understoodBy("groq"), "Understood by groq");
+});
+
+test("examplesFor prefers the roadmap's own examples", () => {
+  assert.deepEqual(examplesFor(["I already know SQL", "a", "b", "c", "d"]), ["I already know SQL", "a", "b", "c"]);
+  assert.deepEqual(examplesFor([], ["x"]), ["x"]);
+  assert.equal(examplesFor(undefined), DEFAULT_EXAMPLES);
 });

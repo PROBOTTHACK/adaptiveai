@@ -157,7 +157,7 @@ function SortTable({ title, hint, rows, columns, rowKey, extra, extraLabel, empt
           <thead className="text-ink-faint">
             <tr>
               {columns.map(([k, label]) => (
-                <th key={k} aria-sort={key === k ? "descending" : "none"} className="py-1.5 pr-3 font-bold">
+                <th key={k} aria-sort={key === k ? "descending" : "none"} className={cx("py-1.5 pr-3 font-bold", k === columns[0][0] && "sticky left-0 bg-white")}>
                   <button type="button" onClick={() => setKey(k)} className={cx("cursor-pointer", key === k && "text-ink underline")}>
                     {label}
                   </button>
@@ -170,7 +170,7 @@ function SortTable({ title, hint, rows, columns, rowKey, extra, extraLabel, empt
             {sorted.map((r) => (
               <tr key={rowKey(r)} className="border-t border-canvas-deep">
                 {columns.map(([k, , fmt], i) => (
-                  <td key={k} className={cx("py-2 pr-3", i === 0 && "font-bold")}>
+                  <td key={k} className={cx("py-2 pr-3", i === 0 && "sticky left-0 bg-white font-bold")}>
                     {fmt ? fmt(r) : r[k]}
                   </td>
                 ))}
@@ -274,7 +274,7 @@ function Tiles({ items, ghost = false }) {
 }
 
 // Shown instead of the dashboard when nothing has been recorded (or the numbers can't be read): same place, same shape.
-function NoUsage({ state, error, onRetry }) {
+function NoUsage({ state, error, onRetry, limits }) {
   const failed = state === "error";
   return (
     <>
@@ -308,6 +308,7 @@ function NoUsage({ state, error, onRetry }) {
         </ol>
         {failed && error?.message && <p className="m-0 mt-4 text-xs text-ink-faint">Details: {error.message}</p>}
       </EmptyState>
+      <DailyLimits limits={limits} />
     </>
   );
 }
@@ -358,7 +359,7 @@ export default function Usage({ goals }) {
       {state === null ? (
         <Skeleton className="h-[420px] rounded-hero" />
       ) : state !== "ready" ? (
-        <NoUsage state={state} error={error} onRetry={reload} />
+        <NoUsage state={state} error={error} onRetry={reload} limits={data?.limits} />
       ) : (
         <>
           <Tiles items={tiles(req.totals, data.tasks.totals)} />

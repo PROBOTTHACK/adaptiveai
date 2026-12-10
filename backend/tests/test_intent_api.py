@@ -157,3 +157,14 @@ def test_a_made_up_topic_from_the_model_falls_back(db, monkeypatch, roadmap_stat
     provider_replying(monkeypatch, lambda body: (200, json.dumps({"action": "open", "topic": "kubernetes"})))
     out = intent.route(db, goal, "open javascript basics", mode="live")
     assert (out["action"], out["source"], out["topic"]["key"]) == ("open", "heuristic", "js_basics")
+
+
+def test_examples_use_this_roadmaps_topics(api, monkeypatch):
+    client, make = api
+    at(monkeypatch, DAY)
+    h = login(client)
+    goal_id, cur = mern(client, h)
+    first = next(n for n in cur["nodes"] if n["status"] == "pending_diagnostic" and n["kind"] != "project")
+    out = client.get(f"/goals/{goal_id}/intent/examples", headers=h).json()
+    assert out[0] == f"I already know {first['title']}" and len(out) == 4
+    assert client.get(f"/goals/{goal_id}/intent/examples", headers=login(client, "bob")).status_code == 404

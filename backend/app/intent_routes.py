@@ -20,6 +20,12 @@ class IntentIn(BaseModel):
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=rules.MAX_TEXT)]
 
 
+@router.get("/goals/{goal_id}/intent/examples")
+def examples(goal_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)) -> list[str]:
+    """Example requests built from this roadmap's topics (shown as chips under the box)."""
+    return intent.examples(db, _own_goal(db, goal_id, user))
+
+
 @router.post("/goals/{goal_id}/intent")
 def propose(goal_id: int, body: IntentIn, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
     goal = _own_goal(db, goal_id, user)
