@@ -108,11 +108,12 @@ Windows without Make: `.venv\Scripts\python scripts\test_all.py` (see README for
     page (`engine/usage.py`, `GET /usage`, `views/Usage.jsx`, shared with `llm_trace.py --stats`). Read-only, no new
     table. Same branch: per-model tracking `llm_requests` (Alembic `0012`, `llm/requests_log.py`, every provider HTTP
     request with its status), usage page by model/provider/total, `scripts/check_providers.py`, providers refreshed
-    (Mistral disabled, OpenRouter key expired). Automated: 639 backend + 123 frontend tests, data check, build green.
+    (Mistral and OpenRouter disabled: live = Groq + Gemini; Gemini is the blind verifier); `/usage` answers `recording: false` instead of a 500 on an unmigrated
+    DB and the page shows a "No AI usage recorded yet" template. Automated: 640 backend + 125 frontend tests, data check, build green.
     Not browser-verified. Next: M9b intent router (`docs/NEXT.md`).
 - Gotchas: `make` not installed on Windows -> `.venv\Scripts\python scripts\test_all.py`. Only the newest attempt
   is submittable (409 otherwise). SPEC §7 notes: 100-350-word summary tolerance, only LLM lessons cached, live calls are synchronous
   (90s budget). Debug a live build with `scripts/llm_trace.py --goal N --failed`. `.env` lives at the repo root, values unquoted, read at API start. `DATABASE_URL` is relative to the API's cwd
   (`backend/`). PowerShell has no `git commit -F -`: write the message to a file.
   SQLite runs in WAL with a 30s busy timeout: never hold a write (flush/add) across an LLM call, commit first.
-  Count of LLM calls: `scripts/llm_trace.py --stats`. Browser checks are done by the user, not Claude.
+  Count of LLM calls: `scripts/llm_trace.py --stats`. Restart the API after pulling a new migration. Browser checks are done by the user, not Claude.

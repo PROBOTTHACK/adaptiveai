@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.db import get_db
@@ -40,6 +41,16 @@ def load_requests(db: Session, after: datetime, goal_ids: list[int] | None = Non
     return [{c: getattr(r, c) for c in REQUEST_COLUMNS} for r in db.scalars(q)]
 
 
+def _safe(load, *args) -> list[dict] | None:
+    """Rows, or None when the table does not exist yet (the API has not migrated this database: restart it)."""
+    try:
+        return load(*args)
+    except OperationalError as exc:
+        if "no such table" not in str(exc).lower():
+            raise
+        return None
+
+
 def budgets(tasks) -> dict[str, float]:
     out = {}
     for t in set(tasks):
@@ -64,8 +75,9 @@ def get_usage(days: int = 7, goal: int | None = None, scope: str = "mine", user:
     elif scope == "all":
         ids = None
     after = since(days)
-    runs = load_runs(db, after, ids)
+    runs = _safe(load_runs, db, after, ids) or []
+    rows = _safe(load_requests, db, after, ids)
     tasks = usage.summarize(runs, budgets(r["task"] for r in runs))
-    requests = usage.requests_summary(load_requests(db, after, ids))
+    requests = usage.requests_summary(rows or [])
     return {"days": days, "goal": goal, "scope": "goal" if goal is not None else scope, "today": counter.today_counts(),
-            "requests": requests, "tasks": tasks}
+            "recording": rows is not None, "requests": requests, "tasks": tasks}

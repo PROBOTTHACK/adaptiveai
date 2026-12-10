@@ -98,3 +98,17 @@ def test_usage_endpoint_scopes_mine_goal_and_whole_app(api):
     assert client.get("/usage", headers=h, params={"goal": theirs}).status_code == 404
     assert client.get("/usage", headers=h, params={"scope": "nope"}).status_code == 422
     assert client.get("/usage", headers=h, params={"days": 30}).json()["days"] == 30
+
+
+def test_usage_without_the_requests_table_reports_not_recording(api):
+    """An API that has not migrated to 0012 yet: 200 with recording false, never a 500."""
+    from sqlalchemy import text
+    client, make = api
+    h = login(client)
+    with make() as s:
+        s.execute(text("DROP TABLE llm_requests"))
+        s.commit()
+    out = client.get("/usage", headers=h, params={"scope": "all"})
+    assert out.status_code == 200
+    body = out.json()
+    assert body["recording"] is False and body["requests"]["totals"]["requests"] == 0

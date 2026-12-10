@@ -1,5 +1,5 @@
 # LLM task profiles for llm/router.py (FULL_SPEC section 7). Model IDs and rate limits stay in providers.yaml.
-# mistral was removed from every list on 2026-12-10 (disabled in providers.yaml).
+# mistral and openrouter were removed from every list on 2026-12-10 (disabled in providers.yaml).
 # prefer: provider names (from providers.yaml) tried first, in this order; every other provider with a key follows in
 #   providers.yaml order (wide fallback). Each provider still walks its own model + fallback_models chain.
 # budget_s: total seconds for the task (all providers + the one repair attempt). temperature: sent to the provider.
@@ -10,23 +10,23 @@ max_concurrency: 4  # global cap on LLM generations running at the same time (al
 
 tasks:
   # Lite features moved onto the router: provider order and budgets unchanged (config.py reads the budgets from here).
-  lesson:            {prefer: [groq, gemini, openrouter], temperature: 0.4, budget_s: 90}
-  path_plan:         {prefer: [groq, gemini, openrouter], temperature: 0.4, budget_s: 45}  # at diagnostic submit
-  path_review:       {prefer: [groq, gemini, openrouter], temperature: 0.4, budget_s: 12}  # inside test submit
-  question_generate: {prefer: [groq, gemini, openrouter], temperature: 0.4, budget_s: 90}  # background task
+  lesson:            {prefer: [groq, gemini], temperature: 0.4, budget_s: 90}
+  path_plan:         {prefer: [groq, gemini], temperature: 0.4, budget_s: 45}  # at diagnostic submit
+  path_review:       {prefer: [groq, gemini], temperature: 0.4, budget_s: 12}  # inside test submit
+  question_generate: {prefer: [groq, gemini], temperature: 0.4, budget_s: 90}  # background task
   # New: answers a generated question blind (used by M6's generate + verify pipeline).
-  question_verify:   {prefer: [openrouter, gemini, groq], temperature: 0.0, budget_s: 30, exclude_generator: true}
+  question_verify:   {prefer: [gemini, groq], temperature: 0.0, budget_s: 30, exclude_generator: true}
   # M3: Curriculum Architect (agents/curriculum.py). No web research yet (M5).
   goal_parse:        {prefer: [groq, gemini], temperature: 0.1, budget_s: 15}
   skill_synthesis:   {prefer: [groq, gemini], temperature: 0.3, budget_s: 150, call_s: 50}  # long output, background job
   # M6: Assessment Agent (agents/assessment.py): topic questions, then a blind check by another provider.
-  node_questions:    {prefer: [groq, gemini, openrouter], temperature: 0.4, budget_s: 90}  # background job
-  node_verify:       {prefer: [openrouter, gemini, groq], temperature: 0.0, budget_s: 30, exclude_generator: true}
+  node_questions:    {prefer: [groq, gemini], temperature: 0.4, budget_s: 90}  # background job
+  node_verify:       {prefer: [gemini, groq], temperature: 0.0, budget_s: 30, exclude_generator: true}
   # M7: DeepDive (agents/deepdive.py) and Content (agents/content.py) agents.
-  node_syllabus:     {prefer: [gemini, groq, openrouter], temperature: 0.3, budget_s: 45}
-  lesson_compose:    {prefer: [gemini, groq, openrouter], temperature: 0.4, budget_s: 90}  # long input
+  node_syllabus:     {prefer: [gemini, groq], temperature: 0.3, budget_s: 45}
+  lesson_compose:    {prefer: [gemini, groq], temperature: 0.4, budget_s: 90}  # long input
   # M8a: Path Controller (agents/path_controller.py), synchronous inside the topic-test submit.
-  root_cause:        {prefer: [groq, gemini, openrouter], temperature: 0.2, budget_s: 15}
+  root_cause:        {prefer: [groq, gemini], temperature: 0.2, budget_s: 15}
   # M8b: Learner Monitor coach note (cheap, once a day) and re-plan order, both synchronous in GET /monitor.
-  coach_note:        {prefer: [groq, gemini, openrouter], temperature: 0.5, budget_s: 10}
-  replan_order:      {prefer: [gemini, groq, openrouter], temperature: 0.2, budget_s: 20}
+  coach_note:        {prefer: [groq, gemini], temperature: 0.5, budget_s: 10}
+  replan_order:      {prefer: [gemini, groq], temperature: 0.2, budget_s: 20}
