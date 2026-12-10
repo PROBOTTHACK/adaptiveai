@@ -2,7 +2,7 @@
 from collections.abc import Iterator
 from pathlib import Path
 
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app import config
@@ -12,7 +12,29 @@ class Base(DeclarativeBase):
     pass
 
 
-engine = create_engine(config.DATABASE_URL, connect_args={"check_same_thread": False})
+BUSY_TIMEOUT_S = 30
+
+
+def sqlite_pragmas(dbapi_conn, _record) -> None:
+    """WAL (readers never wait for a writer) + wait up to 30s for another writer instead of failing after 5s:
+    a background job and a request often write at the same time (FastAPI runs routes in threads)."""
+    cur = dbapi_conn.cursor()
+    cur.execute("PRAGMA journal_mode=WAL")
+    cur.execute(f"PRAGMA busy_timeout={BUSY_TIMEOUT_S * 1000}")
+    cur.close()
+
+
+def make_engine(url: str, **kw):
+    """An engine; SQLite file databases get the pragmas above."""
+    if not url.startswith("sqlite"):
+        return create_engine(url, **kw)
+    eng = create_engine(url, connect_args={"check_same_thread": False, "timeout": BUSY_TIMEOUT_S}, **kw)
+    if ":memory:" not in url and url.rstrip("/") not in ("sqlite:", "sqlite:/"):
+        event.listen(eng, "connect", sqlite_pragmas)
+    return eng
+
+
+engine = make_engine(config.DATABASE_URL)
 SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
 
 
@@ -41,6 +63,7 @@ REVISION_TABLES: list[tuple[str, set[str]]] = [
     ("0009", {"remedial_items", "remedial_links", "decisions"}),
     ("0010", {"learner_signals"}),
     ("0011", {"certificates.title"}),
+    ("0012", {"llm_requests"}),
 ]
 
 

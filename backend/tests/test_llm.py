@@ -170,7 +170,7 @@ def test_providers_yaml_matches_env_example():
     providers = llm.load_providers()
     env_example = (llm.PROVIDERS_FILE.parents[1] / ".env.example").read_text(encoding="utf-8")
     env_keys = {line.split("=", 1)[0].strip() for line in env_example.splitlines() if "=" in line}
-    assert [p["name"] for p in providers] == ["groq", "gemini", "openrouter", "mistral"]
+    assert [p["name"] for p in providers] == ["groq", "gemini", "openrouter"]  # mistral disabled 2026-12-10 (401)
     for p in providers:
         assert {"name", "base_url", "key_env", "model"} <= set(p) <= {"name", "base_url", "key_env", "model",
                                                                      "fallback_models", "min_interval"}

@@ -7,11 +7,19 @@ export const session = {
   clear: () => localStorage.removeItem("user"),
 };
 
+/** How long a GET waits before retrying a 503 (the server's database was busy with a background build). */
+export const busyRetry = { waitMs: 2000, tries: 2 };
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+
 async function request(path, { method = "GET", body, signal } = {}) {
   const user = session.get();
   const headers = { "Content-Type": "application/json" };
   if (user) headers["X-User-Id"] = String(user.user_id);
-  const res = await fetch(BASE + path, { method, headers, body: body && JSON.stringify(body), signal });
+  let res = await fetch(BASE + path, { method, headers, body: body && JSON.stringify(body), signal });
+  for (let i = 0; method === "GET" && res.status === 503 && i < busyRetry.tries; i++) {
+    await pause(busyRetry.waitMs);
+    res = await fetch(BASE + path, { method, headers, signal });
+  }
   const data = await res.json().catch(() => null);
   if (!res.ok) {
     const d = data?.detail;
@@ -48,6 +56,10 @@ export const api = {
   syllabus: (nodeId) => request(`/nodes/${nodeId}/syllabus`),
   remedial: (id) => request(`/remedial/${id}`),
   monitor: (goalId) => request(`/goals/${goalId}/monitor`),
+  /** "Why?" drawer (M9a): decisions + submitted tests, newest first; nodeId optional. */
+  decisions: (goalId, nodeId) => request(`/goals/${goalId}/decisions${nodeId ? `?node=${nodeId}` : ""}`),
+  /** AI usage dashboard (M9a). */
+  usage: (days = 7, goalId, scope = "mine") => request(`/usage?days=${days}&scope=${scope}${goalId ? `&goal=${goalId}` : ""}`),
   acceptReplan: (goalId, decisionId) => request(`/goals/${goalId}/replan/accept`, { method: "POST", body: { decision_id: decisionId } }),
   dismissReplan: (goalId, decisionId) => request(`/goals/${goalId}/replan/dismiss`, { method: "POST", body: { decision_id: decisionId } }),
   remedialRead: (id) => request(`/remedial/${id}/lesson/complete`, { method: "POST" }),

@@ -134,6 +134,8 @@ def get_lesson(db: Session, scope: str, topic: dict, lesson: dict, level: str, m
     composed, by = None, "template"
     try:
         docs = gather(lesson, db, "live", search)
+        if db is not None:
+            db.commit()  # never hold SQLite's write lock across the LLM call
         composed, by = compose(topic, lesson, level, docs)
     except Exception:  # never surface raw LLM errors
         log.exception("lesson_compose crashed")

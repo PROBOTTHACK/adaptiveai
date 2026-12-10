@@ -20,6 +20,7 @@ import NodeLesson from "./views/NodeLesson.jsx";
 import Remedial from "./views/Remedial.jsx";
 import NodeView from "./views/Node.jsx";
 import Roadmap from "./views/Roadmap.jsx";
+import Usage from "./views/Usage.jsx";
 import Workspace from "./views/Workspace.jsx";
 
 const verifyMatch = window.location.pathname.match(/^\/verify\/([^/]+)/);
@@ -45,6 +46,7 @@ const NAV_OF = {
   result: "path",
   credentials: "credentials",
   verify: "verify",
+  usage: "usage",
 };
 
 export default function App() {
@@ -160,6 +162,9 @@ export default function App() {
       case "path":
         content = <PathView key={view.goalId} goalId={view.goalId} onOpenItem={openItem} onCredentials={() => go("credentials")} />;
         break;
+      case "usage":
+        content = <Usage goals={goals} />;
+        break;
       case "credentials":
         content = <Credentials goals={goals} onOpenGoal={(goalId) => go("path", { goalId })} onVerify={(id) => go("verify", { publicId: id })} />;
         break;
@@ -265,6 +270,7 @@ export default function App() {
           <Remedial
             key={view.itemId}
             itemId={view.itemId}
+            goalId={view.goalId}
             onBack={() => (view.fromNodeId ? go("node", { nodeId: view.fromNodeId, goalId: view.goalId }) : toGoal(view.goalId))}
             onOpenNode={(nodeId) => go("node", { nodeId, goalId: view.goalId })}
           />

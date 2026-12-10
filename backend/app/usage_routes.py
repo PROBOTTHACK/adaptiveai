@@ -1,0 +1,71 @@
+"""AI usage dashboard (M9a): every provider request per model, per provider and in total (`llm_requests`), plus calls
+per task (`agent_runs`). Read-only. Scope "mine" = the caller's goals; "all" = the whole app, including calls with no
+goal (MERN-track lessons, shared role packs): name-only login, so nothing here is private to another learner."""
+from datetime import datetime, timedelta, timezone
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.db import get_db
+from app.engine import usage
+from app.llm import counter, router as llm_router
+from app.models import AgentRun, Goal, LlmRequest, User
+from app.routers import current_user
+
+router = APIRouter()
+RUN_COLUMNS = ("created_at", "task", "provider", "model", "ok", "fallback_used", "latency_ms", "tokens_in", "tokens_out",
+               "error", "goal_id")
+REQUEST_COLUMNS = ("created_at", "provider", "model", "task", "goal_id", "attempt", "status", "outcome", "latency_ms",
+                   "tokens_in", "tokens_out")
+
+
+def since(days: int) -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=days)
+
+
+def load_runs(db: Session, after: datetime, goal_ids: list[int] | None = None) -> list[dict]:
+    """agent_runs rows as dicts (newer than `after`; only `goal_ids` when given)."""
+    q = select(AgentRun).where(AgentRun.created_at >= after)
+    if goal_ids is not None:
+        q = q.where(AgentRun.goal_id.in_(goal_ids))
+    return [{c: getattr(r, c) for c in RUN_COLUMNS} for r in db.scalars(q)]
+
+
+def load_requests(db: Session, after: datetime, goal_ids: list[int] | None = None) -> list[dict]:
+    """llm_requests rows as dicts (newer than `after`; only `goal_ids` when given, else every request)."""
+    q = select(LlmRequest).where(LlmRequest.created_at >= after)
+    if goal_ids is not None:
+        q = q.where(LlmRequest.goal_id.in_(goal_ids))
+    return [{c: getattr(r, c) for c in REQUEST_COLUMNS} for r in db.scalars(q)]
+
+
+def budgets(tasks) -> dict[str, float]:
+    out = {}
+    for t in set(tasks):
+        try:
+            out[t] = float(llm_router.profile(t).get("budget_s") or 0) or None
+        except (KeyError, ValueError):
+            out[t] = None
+    return out
+
+
+@router.get("/usage")
+def get_usage(days: int = 7, goal: int | None = None, scope: str = "mine", user: User = Depends(current_user),
+              db: Session = Depends(get_db)) -> dict:
+    days = max(1, min(days, 90))
+    if scope not in ("mine", "all"):
+        raise HTTPException(422, "scope must be mine or all")
+    ids: list[int] | None = list(db.scalars(select(Goal.id).where(Goal.user_id == user.id)))
+    if goal is not None:
+        if goal not in ids:
+            raise HTTPException(404, "goal not found")
+        ids = [goal]
+    elif scope == "all":
+        ids = None
+    after = since(days)
+    runs = load_runs(db, after, ids)
+    tasks = usage.summarize(runs, budgets(r["task"] for r in runs))
+    requests = usage.requests_summary(load_requests(db, after, ids))
+    return {"days": days, "goal": goal, "scope": "goal" if goal is not None else scope, "today": counter.today_counts(),
+            "requests": requests, "tasks": tasks}

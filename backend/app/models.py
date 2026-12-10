@@ -185,6 +185,26 @@ class AgentRun(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
+class LlmRequest(Base):
+    """One real HTTP request to a provider (each model on its own, fallbacks and repairs included). Written by
+    `llm/requests_log.py` in its own session; no prompt, response or learner data. `goal_id` is a plain number (no
+    foreign key): MERN-track lessons and shared role packs have none."""
+    __tablename__ = "llm_requests"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
+    provider: Mapped[str] = mapped_column(String(40))
+    model: Mapped[str] = mapped_column(String(120), default="")
+    task: Mapped[str] = mapped_column(String(40), default="")
+    agent: Mapped[str] = mapped_column(String(40), default="")
+    goal_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    attempt: Mapped[str] = mapped_column(String(10), default="first")  # first | repair
+    status: Mapped[int | None] = mapped_column(Integer, nullable=True)  # HTTP status, None when no answer came
+    outcome: Mapped[str] = mapped_column(String(30))  # ok | invalid | http_<code> | http_429 | http_5xx | timeout | network
+    latency_ms: Mapped[int] = mapped_column(Integer, default=0)
+    tokens_in: Mapped[int] = mapped_column(Integer, default=0)
+    tokens_out: Mapped[int] = mapped_column(Integer, default=0)
+
+
 # --- Background jobs (FULL_SPEC section 9, M4). Run by agents/orchestrator.run_job; polled via GET /jobs/{id}. ---
 
 class Job(Base):

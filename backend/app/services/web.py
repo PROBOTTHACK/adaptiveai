@@ -13,6 +13,7 @@ import json
 import logging
 import os
 import re
+import time
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -22,6 +23,7 @@ from urllib.parse import urlparse
 import httpx
 from sqlalchemy.orm import Session
 
+from app.llm import counter
 from app.models import WebCache
 
 log = logging.getLogger(__name__)
@@ -120,13 +122,22 @@ def cached_search(provider: SearchProvider, query: str, db: Session | None = Non
         created = row.created_at if row.created_at.tzinfo else row.created_at.replace(tzinfo=timezone.utc)
         if now - created < CACHE_TTL:
             return [SearchHit(**h) for h in row.hits]
-    hits = provider.search(query, n)
+    if provider.name == "sample":  # local files, not an API call
+        hits = provider.search(query, n)
+    else:
+        count, sent = counter.bump("search"), time.monotonic()
+        try:
+            hits = provider.search(query, n)
+        except Exception:
+            counter.note("search", count, provider.name, "error", time.monotonic() - sent)
+            raise
+        counter.note("search", count, provider.name, f"{len(hits)} hits", time.monotonic() - sent)
     if db is not None:
         if row is None:
             row = WebCache(key=key, provider=provider.name, query=query[:200])
             db.add(row)
         row.hits, row.created_at = [asdict(h) for h in hits], now
-        db.flush()
+        db.commit()  # release SQLite's write lock before the (long) LLM call that follows a search
     return hits
 
 

@@ -85,6 +85,7 @@ def warm(db: Session, goal_id: int, topic: dict, est_hours: float, weekly_hours:
     existing = stored(db, goal_id, topic["key"], level)
     if existing is not None:
         return existing
+    db.commit()  # never hold SQLite's write lock across the LLM call
     res = build(topic, est_hours, weekly_hours, level, mode)
     db.add(NodeSyllabus(scope=scope_for_goal(goal_id), node_key=topic["key"], level=level, lessons=res.data,
                         served_by=res.source[:40]))

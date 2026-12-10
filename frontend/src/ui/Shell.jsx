@@ -22,6 +22,7 @@ export const NAV = [
   { key: "lesson", label: "Lesson", icon: I.Book },
   { key: "credentials", label: "Certificate", icon: I.Award },
   { key: "verify", label: "Verify", icon: I.Shield },
+  { key: "usage", label: "AI usage", icon: I.Database },
 ];
 
 function NavBar({ active, enabled, onGo }) {

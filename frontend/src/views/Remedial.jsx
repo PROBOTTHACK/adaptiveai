@@ -9,6 +9,7 @@ import { pollJob } from "../lib/jobs.js";
 import * as I from "../ui/icons.jsx";
 import { Button, Callout, Card, Chip, ErrorState, Heading, InlineError, Kicker, Loading, Skeleton } from "../ui/kit.jsx";
 import { Page } from "../ui/Shell.jsx";
+import { WhyLink } from "../ui/WhyDrawer.jsx";
 import { Answers, Quiz } from "./Node.jsx";
 import { LessonBody } from "./NodeLesson.jsx";
 
@@ -23,7 +24,7 @@ function usePoll(jobId, onDone) {
   return error;
 }
 
-export default function Remedial({ itemId, onBack, onOpenNode }) {
+export default function Remedial({ itemId, goalId, onBack, onOpenNode }) {
   const { data: item, error, reload } = useLoad(() => api.remedial(itemId), [itemId]);
   const [phase, setPhase] = useState({ name: "lesson" });
   const [actionError, setActionError] = useState(null);
@@ -138,6 +139,12 @@ export default function Remedial({ itemId, onBack, onOpenNode }) {
                 {p.title}
               </Chip>
             ))}
+            <WhyLink goalId={goalId} nodeId={item.parents[0].id} title={`Why was ${item.parents[0].title} paused?`} />
+          </div>
+        )}
+        {item.parents.length === 0 && goalId && (
+          <div>
+            <WhyLink goalId={goalId} title="Why this refresher?" />
           </div>
         )}
       </header>

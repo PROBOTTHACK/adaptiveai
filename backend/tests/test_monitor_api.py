@@ -151,7 +151,7 @@ def test_ownership_and_track_goals(api, monkeypatch):
 
 def test_snapshots_events_and_struggle_after_failed_tests(api, monkeypatch):
     client, make = api
-    at(monkeypatch, DAY)
+    at(monkeypatch, date.today())  # activity rows carry the real time: engagement counts days up to "today"
     h = login(client)
     goal_id, cur = mern(client, h)
     html = node(cur, "html_basics")
