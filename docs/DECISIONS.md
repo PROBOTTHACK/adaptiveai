@@ -380,3 +380,15 @@ branches, certificate) in the same screens, and what the AI designs is saved lik
    stays visible); "Not now" still dismisses and snoozes as before.
 5. **Weekly hours** change only `goals.weekly_hours`: lessons not built yet are sized to it; the schedule shown uses it.
 
+## Daily caps (2026-12-11)
+1. **Two sources.** A configured `daily_caps` per model (Groq: 1,000/day per model from its rate-limits page,
+   per organisation) counted from `llm_requests`, and a learned one: a 429 whose body names a daily quota
+   (`per day`, `PerDay`, `RPD`, `daily`) is stored as outcome `http_429_day` and exhausts the model until its reset.
+   Gemini's per-model numbers are only in AI Studio, so Gemini relies on the learned cap.
+2. **Counted:** every request that reached the provider (also errors and 429s); not timeouts or network errors.
+   Seeded once per quota day from `llm_requests` (survives restarts), then counted in memory.
+3. **Reset time** = midnight at `reset_utc_offset` hours (Groq 0, Gemini -8). No timezone library (Windows has no tz
+   database without `tzdata`); daylight saving is ignored, so Gemini comes back at most an hour late.
+4. A capped model is skipped without a request; when every model is capped the task uses its fallback at once
+   (`meta.error = daily_cap`). A daily 429 is not flagged `rejected` on the usage page (it is a limit, not a bad key).
+

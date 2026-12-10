@@ -173,7 +173,8 @@ def test_providers_yaml_matches_env_example():
     assert [p["name"] for p in providers] == ["groq", "gemini"]  # mistral (401) and openrouter (expired) disabled 2026-12-10
     for p in providers:
         assert {"name", "base_url", "key_env", "model"} <= set(p) <= {"name", "base_url", "key_env", "model",
-                                                                     "fallback_models", "min_interval"}
+                                                                     "fallback_models", "min_interval",
+                                                                     "daily_caps", "reset_utc_offset"}
         assert p["base_url"].startswith("https://") and not p["base_url"].endswith("/chat/completions")
         assert p["key_env"] in env_keys and p["model"]
         assert all(isinstance(m, str) and m for m in p.get("fallback_models", []))

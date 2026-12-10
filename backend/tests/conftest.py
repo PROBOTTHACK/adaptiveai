@@ -44,6 +44,16 @@ def llm_requests(monkeypatch):
     return rows
 
 
+@pytest.fixture(autouse=True)
+def daily_caps(monkeypatch):
+    """Daily limits (llm/caps.py) start empty and never read the dev database."""
+    from app.llm import caps
+    caps.reset()
+    monkeypatch.setattr(caps, "SEED", lambda provider, model, since: (0, False))
+    yield caps
+    caps.reset()
+
+
 @pytest.fixture
 def db():
     engine = create_engine("sqlite://")

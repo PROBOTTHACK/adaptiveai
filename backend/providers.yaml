@@ -8,6 +8,10 @@
 #   gemini: 3.5-flash, 3.6-flash, 2.5-flash answer 200; 3.8-flash, 3.7-flash, 3.5-flash-lite exist but were overloaded
 #     (503) -> kept as later fallbacks; 2.5-flash-lite is retired (404) -> replaced by 3.5-flash-lite.
 #   openrouter: removed on request (key expired, 401); kept commented below with current free JSON-mode IDs.
+# Daily limits (llm/caps.py): `daily_caps: {model: requests}` skips a model once it made that many requests today;
+#   any provider's 429 that names a daily quota also skips the model until its reset. `reset_utc_offset`: hours from UTC
+#   of the provider's midnight reset (Groq 0; Gemini -8 = Pacific). Groq's 1,000/day per model is from its rate-limits
+#   page (per organisation); Gemini's per-model numbers are only in AI Studio -> copy them into daily_caps if wanted.
 #   mistral: key rejected (401) on every model; the free API plan appears closed -> disabled below (kept for reference).
 - name: groq
   base_url: https://api.groq.com/openai/v1
@@ -15,12 +19,15 @@
   model: openai/gpt-oss-120b
   fallback_models: [qwen/qwen3.8-27b, openai/gpt-oss-20b]
   min_interval: 2.4  # 60 / 25 requests per minute
+  daily_caps: {openai/gpt-oss-120b: 1000, qwen/qwen3.8-27b: 1000, openai/gpt-oss-20b: 1000}
+  reset_utc_offset: 0
 - name: gemini
   base_url: https://generativelanguage.googleapis.com/v1beta/openai
   key_env: GEMINI_API_KEY
   model: gemini-3.5-flash
   fallback_models: [gemini-3.6-flash, gemini-2.5-flash, gemini-3.8-flash, gemini-3.7-flash, gemini-3.5-flash-lite]
   min_interval: 4.0  # 60 / 15
+  reset_utc_offset: -8  # midnight Pacific
 # - name: openrouter  # removed 2026-12-10 (user decision; key expired); re-enable with a new key
 #   base_url: https://openrouter.ai/api/v1
 #   key_env: OPENROUTER_API_KEY

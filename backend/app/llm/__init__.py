@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field, ValidationError, field_validator
 from sqlalchemy.orm import Session
 
 from app import config
-from app.llm import counter, requests_log, trace
+from app.llm import caps, counter, requests_log, trace
 from app.engine import graph
 from app.models import ModuleContent
 
@@ -26,6 +26,8 @@ SHAPE = ('{"title": str, "summary": str (150-250 words), "key_points": [3-5 str]
          '"snippets": [1-2 {"language": str, "title": str, "code": str, "explanation": str}], '
          '"practice": {"title": str, "description": str, "steps": [str]}}')
 MIN_GAP_S, COOLDOWN_S, TIMEOUT_S = 2.0, 60.0, 60.0
+# a 429 whose body names a daily quota (Groq: "requests per day (RPD)", Gemini: "...PerDay..."): exhausted until the reset
+DAILY_429 = re.compile(r"per ?day|perday|\bRPD\b|daily", re.I)
 # total per lesson (llm_tasks.yaml); no call or repair starts after it (the frontend waits 120s)
 LESSON_BUDGET_S = float(config.TASK_PROFILES["lesson"]["budget_s"])
 _cooldown_until: dict[str, float] = {}
@@ -135,9 +137,10 @@ def _call(client: httpx.Client, p: dict, key: str, messages: list[dict], sleep, 
     except httpx.HTTPError as e:
         counter.note("llm", n, p["slot"], "network", time.monotonic() - sent)
         raise _Unavailable("network") from e
-    counter.note("llm", n, p["slot"], str(r.status_code), time.monotonic() - sent)
+    daily = r.status_code == 429 and bool(DAILY_429.search(r.text[:2000]))
+    counter.note("llm", n, p["slot"], "429 (daily limit)" if daily else str(r.status_code), time.monotonic() - sent)
     if r.status_code == 429:
-        raise _Unavailable("http_429", 429)
+        raise _Unavailable(caps.DAILY if daily else "http_429", 429)
     if r.status_code >= 500:
         raise _Unavailable("http_5xx", r.status_code)
     if r.status_code >= 400:
@@ -150,6 +153,7 @@ def _log_request(p: dict, attempt: str, outcome: str, status: int | None, second
                  usage: dict | None = None) -> None:
     """One `llm_requests` row for a request that reached the provider (or timed out / failed on the network)."""
     usage = usage or {}
+    caps.add(p, outcome)
     requests_log.record(provider=p["name"], model=p["model"], attempt=attempt, status=status, outcome=outcome,
                         latency_ms=round(max(seconds, 0) * 1000), tokens_in=usage.get("prompt_tokens"),
                         tokens_out=usage.get("completion_tokens"))
@@ -193,15 +197,21 @@ def _complete(system: str, user: str, model: type[BaseModel], providers: list[di
               clock, budget_s: float, temperature: float, meta: dict, call_s: float | None = None
               ) -> tuple[dict | None, str]:
     meta["error"] = "all_failed"
-    if all(not os.getenv(p["key_env"]) or _cooldown_until.get(p["slot"], 0) > clock() for p in _attempts(providers)):
-        meta["error"] = "cooldown"  # every model with a key is cooling down: no request made
-        trace.write("llm_call", outcome="cooldown", system=system, user=user)
+    keyed = [p for p in _attempts(providers) if os.getenv(p["key_env"])]
+    capped = {p["slot"] for p in keyed if caps.reached(p)}
+    if keyed and all(p["slot"] in capped or _cooldown_until.get(p["slot"], 0) > clock() for p in keyed):
+        # every model with a key is cooling down or used up for the day: no request made
+        meta["error"] = "daily_cap" if len(capped) == len(keyed) else "cooldown"
+        trace.write("llm_call", outcome=meta["error"], system=system, user=user)
         return None, "template"
     deadline = clock() + budget_s
     skipped: set[str] = set()  # providers that timed out / were busy for this request
     for p in _attempts(providers):
         key = os.getenv(p["key_env"], "")
         if not key or p["name"] in skipped or _cooldown_until.get(p["slot"], 0) > clock():
+            continue
+        if p["slot"] in capped:
+            trace.write("llm_call", outcome="daily_cap", provider=p["name"], model=p["model"])
             continue
         messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
         for attempt in ("first", "repair"):

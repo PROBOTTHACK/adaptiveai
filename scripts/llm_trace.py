@@ -73,6 +73,17 @@ def print_stats(goal: int | None, days: int, trace_file: str | None) -> None:
           f"{t['tokens_in']} tokens in, {t['tokens_out']} tokens out")
     if not t["requests"]:
         print("(No rows yet: requests are recorded from Alembic 0012 on; restart the API to migrate.)")
+    import os
+
+    from app import llm
+    from app.llm import caps
+    limits = caps.status([p for p in llm.load_providers() if os.getenv(p["key_env"])])
+    if limits:
+        print("\nDaily limits (providers.yaml daily_caps, or a daily-quota 429 today):")
+        for x in limits:
+            used = f"{x['used_today']} / {x['cap']}" if x["cap"] else f"{x['used_today']}"
+            state = "LIMIT REACHED" if x["reached"] else "ok"
+            print(f"  {x['provider']}/{x['model']:<40} {used:>12} today  {state:<13} resets {x['resets_at']}")
 
 
 def main() -> int:

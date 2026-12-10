@@ -12,6 +12,7 @@ const FLAG = {
   slow: { label: "Slow", tone: "butter", hint: "p95 latency is over the task's time budget" },
   "fallback-heavy": { label: "Mostly fallback", tone: "lilac", hint: "half or more of the calls fell back" },
   rejected: { label: "Rejected", tone: "detour", hint: "only 4xx answers: bad key, no free access or unknown model" },
+  cap_reached: { label: "Daily limit reached", tone: "detour", hint: "skipped until its free quota resets" },
 };
 
 export const flagInfo = (flag) => FLAG[flag] ?? { label: flag, tone: "outline", hint: "" };
@@ -90,4 +91,19 @@ export function startSteps(state) {
   const restart = { key: "restart", title: "Restart the API", text: "It updates the database on start, then records every model request." };
   const use = { key: "use", title: "Use the app", text: "Build a roadmap, open a lesson or a topic test: each request shows up here." };
   return state === "not_recording" || state === "error" ? [restart, live, use] : [live, restart, use];
+}
+
+/** "resets 13:30" in the viewer's local time, from an ISO time (UTC, "Z"). */
+export function resetText(iso, locale) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return `resets ${d.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}`;
+}
+
+/** One model's daily limit row: {value, share (0-1, null without a cap), reached, tone}. */
+export function limitRow(limit) {
+  const used = limit.used_today || 0;
+  const share = limit.cap ? Math.min(1, used / limit.cap) : null;
+  const value = limit.cap ? `${fmtCount(used)} / ${fmtCount(limit.cap)} today` : `${fmtCount(used)} today`;
+  return { value, share, reached: Boolean(limit.reached), tone: limit.reached ? "detour" : "accent" };
 }

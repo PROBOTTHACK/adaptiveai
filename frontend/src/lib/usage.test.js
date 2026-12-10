@@ -1,7 +1,7 @@
 // AI usage dashboard view model (M9a).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { daySeries, flagInfo, fmtCount, fmtMs, fmtPct, modelLabel, outcomeText, sortRows, startSteps, tiles, usageState } from "./usage.js";
+import { daySeries, flagInfo, fmtCount, fmtMs, fmtPct, modelLabel, outcomeText, sortRows, limitRow, resetText, startSteps, tiles, usageState } from "./usage.js";
 
 test("formatting", () => {
   assert.equal(fmtMs(0), "–");
@@ -53,4 +53,15 @@ test("startSteps puts the API restart first when nothing can be recorded yet", (
   assert.equal(startSteps("not_recording")[0].key, "restart");
   assert.equal(startSteps("error")[0].key, "restart");
   assert.deepEqual(startSteps("empty").map((s) => s.key), ["live", "restart", "use"]);
+});
+
+test("limitRow shows used / cap, the share and whether the limit is reached", () => {
+  assert.deepEqual(limitRow({ cap: 1000, used_today: 312, reached: false }), { value: "312 / 1.0k today", share: 0.312, reached: false, tone: "accent" });
+  assert.deepEqual(limitRow({ cap: null, used_today: 4, reached: true }), { value: "4 today", share: null, reached: true, tone: "detour" });
+  assert.equal(limitRow({ cap: 2, used_today: 5, reached: true }).share, 1);
+});
+
+test("resetText formats the reset time and tolerates bad input", () => {
+  assert.match(resetText("2026-12-12T08:00:00Z", "en-GB"), /^resets \d{2}:\d{2}$/);
+  assert.equal(resetText("nope"), "");
 });
