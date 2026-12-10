@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field, ValidationError, field_validator
 from sqlalchemy.orm import Session
 
 from app import config
-from app.llm import counter, trace
+from app.llm import counter, requests_log, trace
 from app.engine import graph
 from app.models import ModuleContent
 
@@ -104,9 +104,17 @@ class _Unavailable(Exception):
     """429 / 5xx / timeout / network: put the model in cooldown and move on.
     `code` is a short outcome for the trace and agent_runs: timeout, network, http_429, http_5xx."""
 
-    def __init__(self, code: str):
+    def __init__(self, code: str, status: int | None = None):
         super().__init__(code)
-        self.code = code
+        self.code, self.status = code, status
+
+
+class _Failed(Exception):
+    """Any other 4xx (bad key, no access, unknown model, unsupported parameter): `code` = http_<status>."""
+
+    def __init__(self, status: int):
+        super().__init__(f"http_{status}")
+        self.code, self.status = f"http_{status}", status
 
 
 def _call(client: httpx.Client, p: dict, key: str, messages: list[dict], sleep, clock, timeout: float,
@@ -129,12 +137,22 @@ def _call(client: httpx.Client, p: dict, key: str, messages: list[dict], sleep, 
         raise _Unavailable("network") from e
     counter.note("llm", n, p["slot"], str(r.status_code), time.monotonic() - sent)
     if r.status_code == 429:
-        raise _Unavailable("http_429")
+        raise _Unavailable("http_429", 429)
     if r.status_code >= 500:
-        raise _Unavailable("http_5xx")
-    r.raise_for_status()
+        raise _Unavailable("http_5xx", r.status_code)
+    if r.status_code >= 400:
+        raise _Failed(r.status_code)
     body = r.json()
     return body["choices"][0]["message"]["content"], body.get("usage") or {}
+
+
+def _log_request(p: dict, attempt: str, outcome: str, status: int | None, seconds: float,
+                 usage: dict | None = None) -> None:
+    """One `llm_requests` row for a request that reached the provider (or timed out / failed on the network)."""
+    usage = usage or {}
+    requests_log.record(provider=p["name"], model=p["model"], attempt=attempt, status=status, outcome=outcome,
+                        latency_ms=round(max(seconds, 0) * 1000), tokens_in=usage.get("prompt_tokens"),
+                        tokens_out=usage.get("completion_tokens"))
 
 
 def generate_lesson(concept_id: str, providers: list[dict] | None = None, client: httpx.Client | None = None,
@@ -205,13 +223,21 @@ def _complete(system: str, user: str, model: type[BaseModel], providers: list[di
                 if e.code in ("timeout", "network"):  # slow or unreachable: its other models would be too
                     skipped.add(p["name"])
                 meta["error"] = f"{e.code}:{p['slot']}"
-                trace.write("llm_call", outcome=e.code, latency_s=round(clock() - started, 2), **row)
+                trace.write("llm_call", outcome=e.code, status=e.status, latency_s=round(clock() - started, 2), **row)
+                _log_request(p, attempt, e.code, e.status, clock() - started)
+                break
+            except _Failed as e:
+                log.warning("%s failed (%s)", p["slot"], e.code)
+                meta["error"] = f"{e.code}:{p['slot']}"
+                trace.write("llm_call", outcome=e.code, status=e.status, latency_s=round(clock() - started, 2), **row)
+                _log_request(p, attempt, e.code, e.status, clock() - started)
                 break
             except (httpx.HTTPError, KeyError, IndexError, ValueError) as e:
                 log.warning("%s failed (%s)", p["slot"], type(e).__name__)
                 meta["error"] = f"error:{p['slot']}"
                 trace.write("llm_call", outcome=f"error:{type(e).__name__}", latency_s=round(clock() - started, 2),
                             **row)
+                _log_request(p, attempt, "bad_response", 200, clock() - started)
                 break
             meta["tokens_in"] = meta.get("tokens_in", 0) + int(usage.get("prompt_tokens") or 0)
             meta["tokens_out"] = meta.get("tokens_out", 0) + int(usage.get("completion_tokens") or 0)
@@ -222,11 +248,13 @@ def _complete(system: str, user: str, model: type[BaseModel], providers: list[di
             except (ValueError, ValidationError) as e:
                 meta["error"] = f"invalid:{p['slot']}"
                 trace.write("llm_call", outcome="invalid", detail=str(e)[:500], **row, **stats)
+                _log_request(p, attempt, "invalid", 200, clock() - started, usage)
                 messages += [{"role": "assistant", "content": text},
                              {"role": "user", "content": f"Invalid output: {str(e)[:500]}. Return ONLY corrected JSON."}]
                 continue
             meta.update(model=p["model"], error=None)
             trace.write("llm_call", outcome="ok", **row, **stats)
+            _log_request(p, attempt, "ok", 200, clock() - started, usage)
             return data, p["name"]
         else:
             log.warning("%s returned invalid %s twice", p["slot"], model.__name__)

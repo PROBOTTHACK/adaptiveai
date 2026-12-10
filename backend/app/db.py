@@ -63,6 +63,7 @@ REVISION_TABLES: list[tuple[str, set[str]]] = [
     ("0009", {"remedial_items", "remedial_links", "decisions"}),
     ("0010", {"learner_signals"}),
     ("0011", {"certificates.title"}),
+    ("0012", {"llm_requests"}),
 ]
 
 

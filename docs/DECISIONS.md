@@ -348,3 +348,17 @@ branches, certificate) in the same screens, and what the AI designs is saved lik
    answered. Only the caller's own goals are counted.
 4. **Chart colours** (ok / fallback / failed: `#0e8a63`, `#e0a019`, `#c2334f`) pass the dataviz palette checks; amber is
    under 3:1 on white, so the chart has a legend, hover/focus tooltips and a table view.
+
+## Per-model AI usage + provider refresh (2026-12-10)
+1. **`llm_requests` (Alembic `0012`)**: one row per provider HTTP request (provider, model, task, goal, attempt,
+   HTTP status, outcome, latency, tokens). `agent_runs` kept one row per task and only with a DB session in context,
+   so MERN-track calls and models that failed before a fallback were invisible. Written by `llm/requests_log.py` in
+   its own short session (never the caller's transaction, never raises); tests swap the sink for a list.
+2. **4xx keep their code** (`http_401/403/404/400`) instead of `error:HTTPStatusError`, so "bad key", "no access" and
+   "model gone" can be told apart. A model with only 4xx answers is flagged `rejected`.
+3. **Usage scope**: "Whole app" (default on the page) or "My goals"; requests without a goal (MERN lessons, packs)
+   only appear in "Whole app". Name-only login MVP: nothing here is another learner's private data.
+4. **Providers checked live** (`scripts/check_providers.py`), not from blog posts (they disagreed). Kept only models
+   that answered 200 or exist but were overloaded (503). Removed: Groq `llama-3.1-8b-instant` (404), Gemini
+   `gemini-2.5-flash-lite` (404, retired). OpenRouter: new free JSON-mode IDs; its key had expired (user renews).
+   Mistral disabled (401 everywhere) and removed from `llm_tasks.yaml` preferences.

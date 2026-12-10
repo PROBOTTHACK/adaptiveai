@@ -36,12 +36,19 @@ stats = usage.stats  # the same numbers as the AI usage page (GET /usage)
 
 
 def print_stats(goal: int | None, days: int, trace_file: str | None) -> None:
-    from app.db import SessionLocal
-    from app.usage_routes import load_runs, since
+    from sqlalchemy.exc import OperationalError
 
+    from app.db import SessionLocal
+    from app.usage_routes import load_requests, load_runs, since
+
+    ids = None if goal is None else [goal]
     with SessionLocal() as db:
-        rows = stats(load_runs(db, since(days), None if goal is None else [goal]))
-    scope = f"goal {goal}" if goal is not None else "all goals"
+        rows = stats(load_runs(db, since(days), ids))
+        try:
+            req = usage.requests_summary(load_requests(db, since(days), ids))
+        except OperationalError:  # the API has not migrated this database to 0012 yet
+            req = usage.requests_summary([])
+    scope = f"goal {goal}" if goal is not None else "whole app"
     print(f"Agent calls (agent_runs), last {days} days, {scope}:")
     print(f"{'day':10} {'task':18} {'provider':10} {'calls':>5} {'ok':>4} {'fallbk':>6} {'fail':>4} {'avg s':>6} "
           f"{'tok in':>8} {'tok out':>8}")
@@ -50,14 +57,22 @@ def print_stats(goal: int | None, days: int, trace_file: str | None) -> None:
               f"{r['fallback']:>6} {r['failed']:>4} {r['avg_s']:>6} {r['tokens_in']:>8} {r['tokens_out']:>8}")
     print(f"Total: {sum(r['calls'] for r in rows)} agent calls, {sum(r['tokens_in'] for r in rows)} tokens in, "
           f"{sum(r['tokens_out'] for r in rows)} tokens out")
-    cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
-    reqs = [r for r in trace.read(trace_file) if r.get("at", "") >= cutoff and (goal is None or r.get("goal_id") == goal)]
-    slots = usage.slots(reqs)
-    if slots:
-        print(f"Provider HTTP requests in the trace: {sum(x['requests'] for x in slots)}")
-        for x in slots:
-            outcomes = ", ".join(f"{k} {v}" for k, v in sorted(x["outcomes"].items()))
-            print(f"  {x['slot']:40} {x['requests']:>4}  {outcomes}{'  FAILING' if x['failing'] else ''}")
+    print(f"\nProvider requests by model (llm_requests), last {days} days, {scope}:")
+    print(f"{'model':48} {'req':>5} {'ok':>4} {'p95 s':>6} {'tok in':>8} {'tok out':>8}  outcomes")
+    for m in req["by_model"]:
+        slot = f"{m['provider']}/{m['model']}"
+        outcomes = ", ".join(f"{k} {v}" for k, v in sorted(m["outcomes"].items()))
+        flags = f"  [{', '.join(m['flags'])}]" if m["flags"] else ""
+        print(f"{slot[:48]:48} {m['requests']:>5} {m['ok']:>4} {m['p95_ms'] / 1000:>6.1f} {m['tokens_in']:>8} "
+              f"{m['tokens_out']:>8}  {outcomes}{flags}")
+    for p in req["by_provider"]:
+        print(f"  {p['provider']:12} {p['requests']:>5} requests, {p['ok']} ok ({round(p['ok_rate'] * 100)}%), "
+              f"{p['models']} models")
+    t = req["totals"]
+    print(f"All providers: {t['requests']} requests, {t['ok']} ok, {t['failed']} failed, {t['invalid']} invalid, "
+          f"{t['tokens_in']} tokens in, {t['tokens_out']} tokens out")
+    if not t["requests"]:
+        print("(No rows yet: requests are recorded from Alembic 0012 on; restart the API to migrate.)")
 
 
 def main() -> int:

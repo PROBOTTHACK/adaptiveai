@@ -59,7 +59,7 @@ export const api = {
   /** "Why?" drawer (M9a): decisions + submitted tests, newest first; nodeId optional. */
   decisions: (goalId, nodeId) => request(`/goals/${goalId}/decisions${nodeId ? `?node=${nodeId}` : ""}`),
   /** AI usage dashboard (M9a). */
-  usage: (days = 7, goalId) => request(`/usage?days=${days}${goalId ? `&goal=${goalId}` : ""}`),
+  usage: (days = 7, goalId, scope = "mine") => request(`/usage?days=${days}&scope=${scope}${goalId ? `&goal=${goalId}` : ""}`),
   acceptReplan: (goalId, decisionId) => request(`/goals/${goalId}/replan/accept`, { method: "POST", body: { decision_id: decisionId } }),
   dismissReplan: (goalId, decisionId) => request(`/goals/${goalId}/replan/dismiss`, { method: "POST", body: { decision_id: decisionId } }),
   remedialRead: (id) => request(`/remedial/${id}/lesson/complete`, { method: "POST" }),

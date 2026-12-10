@@ -2,15 +2,16 @@
 
 /** Status colours for a call's result (validated with the dataviz palette checks: CVD-safe on white). */
 export const RESULT = [
-  { key: "ok", label: "Succeeded", color: "#0e8a63" },
-  { key: "fallback", label: "Used the fallback", color: "#e0a019" },
-  { key: "failed", label: "Failed", color: "#c2334f" },
+  { key: "ok", label: "Answered", color: "#0e8a63" },
+  { key: "invalid", label: "Invalid answer", color: "#e0a019" },
+  { key: "failed", label: "Failed (HTTP error / timeout)", color: "#c2334f" },
 ];
 
 const FLAG = {
   failing: { label: "Failing", tone: "detour", hint: "30% or more of the calls did not succeed" },
   slow: { label: "Slow", tone: "butter", hint: "p95 latency is over the task's time budget" },
   "fallback-heavy": { label: "Mostly fallback", tone: "lilac", hint: "half or more of the calls fell back" },
+  rejected: { label: "Rejected", tone: "detour", hint: "only 4xx answers: bad key, no free access or unknown model" },
 };
 
 export const flagInfo = (flag) => FLAG[flag] ?? { label: flag, tone: "outline", hint: "" };
@@ -40,21 +41,25 @@ export function daySeries(byDay = [], days = 7, today = new Date().toISOString()
   for (let i = days - 1; i >= 0; i--) {
     const key = new Date(end.getTime() - i * 86_400_000).toISOString().slice(0, 10);
     const d = got[key] ?? {};
-    out.push({ day: key, ok: d.ok ?? 0, fallback: d.fallback ?? 0, failed: d.failed ?? 0, calls: d.calls ?? 0 });
+    out.push({ day: key, ok: d.ok ?? 0, invalid: d.invalid ?? 0, failed: d.failed ?? 0, requests: d.requests ?? 0 });
   }
   return out;
 }
 
-/** Headline tiles from `totals`. */
-export function tiles(totals = {}) {
+/** Headline tiles: provider requests (all models together) + agent calls (tasks). */
+export function tiles(requests = {}, tasks = {}) {
   return [
-    { label: "AI calls", value: fmtCount(totals.calls) },
-    { label: "Succeeded", value: fmtPct(totals.ok_rate) },
-    { label: "Fallbacks", value: fmtCount(totals.fallback) },
-    { label: "p95 latency", value: fmtMs(totals.p95_ms) },
-    { label: "Tokens in / out", value: `${fmtCount(totals.tokens_in)} / ${fmtCount(totals.tokens_out)}` },
+    { label: "Model requests", value: fmtCount(requests.requests) },
+    { label: "Answered", value: fmtPct(requests.ok_rate) },
+    { label: "Failed", value: fmtCount(requests.failed) },
+    { label: "p95 latency", value: fmtMs(requests.p95_ms) },
+    { label: "Tokens in / out", value: `${fmtCount(requests.tokens_in)} / ${fmtCount(requests.tokens_out)}` },
+    { label: "Agent tasks", value: fmtCount(tasks.calls) },
   ];
 }
+
+/** "groq/openai/gpt-oss-120b" style label for a model row. */
+export const modelLabel = (m) => [m.provider, m.model].filter(Boolean).join(" / ");
 
 /** Sort the per-task table: `key` desc for numbers, asc for text. */
 export function sortRows(rows = [], key = "calls") {

@@ -2,28 +2,35 @@
 # (base_url + /chat/completions). Entries without their key_env set in .env are skipped.
 # model is tried first, then fallback_models in order (each model has its own 60s cooldown after 429/5xx/timeout;
 # any other failure moves on to the next model). min_interval = seconds between requests to this provider.
-# Models and intervals from the user's research setup (2026-10-21); model IDs change: verify against each provider's docs.
+# Free models only. Checked live on 2026-12-10 with scripts/check_providers.py (re-run it when a model starts failing;
+# the AI usage page and `scripts/llm_trace.py --stats` show each model's HTTP outcomes):
+#   groq: gpt-oss-120b / qwen3.8-27b / gpt-oss-20b answer 200; llama-3.1-8b-instant is gone (404) -> removed.
+#   gemini: 3.5-flash, 3.6-flash, 2.5-flash answer 200; 3.8-flash, 3.7-flash, 3.5-flash-lite exist but were overloaded
+#     (503) -> kept as later fallbacks; 2.5-flash-lite is retired (404) -> replaced by 3.5-flash-lite.
+#   openrouter: the key in .env has EXPIRED (401) and the old :free IDs no longer exist. New IDs = current free models
+#     that support JSON mode (from GET /models); create a new key at openrouter.ai to use them.
+#   mistral: key rejected (401) on every model; the free API plan appears closed -> disabled below (kept for reference).
 - name: groq
   base_url: https://api.groq.com/openai/v1
   key_env: GROQ_API_KEY
   model: openai/gpt-oss-120b
-  fallback_models: [qwen/qwen3.8-27b, openai/gpt-oss-20b, llama-3.1-8b-instant]
+  fallback_models: [qwen/qwen3.8-27b, openai/gpt-oss-20b]
   min_interval: 2.4  # 60 / 25 requests per minute
 - name: gemini
   base_url: https://generativelanguage.googleapis.com/v1beta/openai
   key_env: GEMINI_API_KEY
-  model: gemini-3.7-flash
-  fallback_models: [gemini-2.5-flash, gemini-2.5-flash-lite, gemini-3.5-flash, gemini-3.6-flash]
+  model: gemini-3.5-flash
+  fallback_models: [gemini-3.6-flash, gemini-2.5-flash, gemini-3.8-flash, gemini-3.7-flash, gemini-3.5-flash-lite]
   min_interval: 4.0  # 60 / 15
 - name: openrouter
   base_url: https://openrouter.ai/api/v1
   key_env: OPENROUTER_API_KEY
-  model: qwen/qwen3.8-27b:free
-  fallback_models: [openai/gpt-oss-120b:free, openai/gpt-oss-20b:free, meta-llama/llama-3.3-70b-instruct:free]
+  model: google/gemma-4-31b-it:free
+  fallback_models: [nvidia/nemotron-3.5-super-vl:free, recursive/flint-v1.1:free, google/gemma-4-26b-a4b-it:free]
   min_interval: 4.0  # 60 / 15
-- name: mistral
-  base_url: https://api.mistral.ai/v1
-  key_env: MISTRAL_API_KEY
-  model: mistral-small-latest
-  fallback_models: [open-mistral-nemo, ministral-8b-latest, ministral-3b-latest]
-  min_interval: 1.1  # free tier: ~1 request/second
+# - name: mistral  # disabled 2026-12-10: 401 on every model (free API plan closed); re-enable with a working key
+#   base_url: https://api.mistral.ai/v1
+#   key_env: MISTRAL_API_KEY
+#   model: mistral-small-latest
+#   fallback_models: [open-mistral-nemo, ministral-8b-latest, ministral-3b-latest]
+#   min_interval: 1.1

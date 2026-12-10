@@ -2,8 +2,7 @@
 from datetime import datetime, timezone
 
 from app.engine import usage
-from app.llm import trace
-from app.models import AgentRun
+from app.models import AgentRun, LlmRequest
 from test_roadmap import login, roadmap
 
 RUN = dict(task="lesson_compose", provider="gemini", model="g-flash", ok=True, fallback_used=False, latency_ms=1000,
@@ -48,25 +47,54 @@ def test_slots_count_provider_request_outcomes():
         {"slot": "groq/m", "requests": 2, "outcomes": {"ok": 1, "invalid": 1}, "failing": False}]
 
 
-def test_usage_endpoint_counts_only_the_callers_goals(api):
+def test_requests_summary_per_model_per_provider_and_total():
+    base = dict(created_at=datetime(2026, 12, 9, 10), task="lesson_compose", latency_ms=1000, tokens_in=10,
+                tokens_out=5, attempt="first", status=200, goal_id=1)
+    rows = [{**base, "provider": "gemini", "model": "flash", "outcome": "ok"}] * 2 + [
+        {**base, "provider": "gemini", "model": "flash", "outcome": "invalid"},
+        {**base, "provider": "gemini", "model": "pro", "outcome": "http_5xx", "status": 503, "tokens_in": 0},
+        *[{**base, "provider": "openrouter", "model": "x:free", "outcome": "http_404", "status": 404,
+           "tokens_in": 0, "tokens_out": 0, "created_at": datetime(2026, 12, 10)}] * 3]
+    out = usage.requests_summary(rows)
+    flash, pro, free = out["by_model"]
+    assert (flash["model"], flash["requests"], flash["ok"], flash["invalid"], flash["failed"]) == ("flash", 3, 2, 1, 0)
+    assert flash["flags"] == [] and pro["outcomes"] == {"http_5xx": 1}
+    assert free["flags"] == ["failing", "rejected"] and free["outcomes"] == {"http_404": 3}
+    gemini, openrouter = out["by_provider"]
+    assert (gemini["requests"], gemini["ok"], gemini["models"]) == (4, 2, 2) and openrouter["ok_rate"] == 0
+    t = out["totals"]
+    assert (t["requests"], t["ok"], t["invalid"], t["failed"], t["tokens_in"]) == (7, 2, 1, 4, 30)
+    assert out["by_day"] == [{"day": "2026-12-09", "requests": 4, "ok": 2, "invalid": 1, "failed": 1},
+                             {"day": "2026-12-10", "requests": 3, "ok": 0, "invalid": 0, "failed": 3}]
+
+
+def test_usage_endpoint_scopes_mine_goal_and_whole_app(api):
     client, make = api
     h, other = login(client), login(client, "bob")
     mine = roadmap(client, h).json()["goal"]["id"]
     theirs = roadmap(client, other).json()["goal"]["id"]
     now = datetime.now(timezone.utc)
+    req = dict(created_at=now, model="m", task="lesson_compose", agent="content", attempt="first", status=200,
+               outcome="ok", latency_ms=900, tokens_in=10, tokens_out=5)
     with make() as s:
         s.add_all([AgentRun(goal_id=mine, agent="x", task="goal_parse", provider="groq", model="m", ok=True,
                             latency_ms=500, tokens_in=10, tokens_out=5, created_at=now),
                    AgentRun(goal_id=theirs, agent="x", task="goal_parse", provider="groq", model="m", ok=True,
-                            latency_ms=500, created_at=now)])
+                            latency_ms=500, created_at=now),
+                   LlmRequest(goal_id=mine, provider="gemini", **req),
+                   LlmRequest(goal_id=mine, provider="openrouter", **{**req, "outcome": "http_404", "status": 404}),
+                   LlmRequest(goal_id=theirs, provider="groq", **req),
+                   LlmRequest(goal_id=None, provider="groq", **req)])  # a MERN-track lesson: no goal
         s.commit()
-    trace.write("llm_call", goal_id=mine, provider="gemini", model="lite", outcome="http_5xx")
-    trace.write("llm_call", goal_id=theirs, provider="gemini", model="lite", outcome="http_5xx")
-    with make() as s:
-        mine_before = s.query(AgentRun).filter(AgentRun.goal_id == mine).count()
+        runs_mine = s.query(AgentRun).filter(AgentRun.goal_id == mine).count()
     out = client.get("/usage", headers=h).json()
-    assert out["totals"]["calls"] == mine_before and out["days"] == 7 and "today" in out
-    assert out["slots"] == [{"slot": "gemini/lite", "requests": 1, "outcomes": {"http_5xx": 1}, "failing": False}]
-    assert client.get("/usage", headers=h, params={"goal": mine}).json()["totals"]["calls"] == mine_before
+    assert out["scope"] == "mine" and out["tasks"]["totals"]["calls"] == runs_mine and "today" in out
+    assert [(m["provider"], m["outcomes"]) for m in out["requests"]["by_model"]] == [
+        ("gemini", {"ok": 1}), ("openrouter", {"http_404": 1})]
+    whole = client.get("/usage", headers=h, params={"scope": "all"}).json()["requests"]
+    assert whole["totals"]["requests"] == 4 and {p["provider"]: p["requests"] for p in whole["by_provider"]} == {
+        "gemini": 1, "groq": 2, "openrouter": 1}
+    assert client.get("/usage", headers=h, params={"goal": mine}).json()["requests"]["totals"]["requests"] == 2
     assert client.get("/usage", headers=h, params={"goal": theirs}).status_code == 404
+    assert client.get("/usage", headers=h, params={"scope": "nope"}).status_code == 422
     assert client.get("/usage", headers=h, params={"days": 30}).json()["days"] == 30

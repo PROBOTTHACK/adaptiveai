@@ -106,8 +106,10 @@ Windows without Make: `.venv\Scripts\python scripts\test_all.py` (see README for
   - [x] M9a (branch `feature/full-m9a-why-usage`, PR pending; carries the lesson fix): "Why?" drawer (`why.py`,
     `GET /goals/{id}/decisions?node=`, `ui/WhyDrawer.jsx` on topic, refresher, paused topics, re-plan card) and AI usage
     page (`engine/usage.py`, `GET /usage`, `views/Usage.jsx`, shared with `llm_trace.py --stats`). Read-only, no new
-    table. Automated: 631 backend + 123 frontend tests, data check, build green. Not browser-verified. Next: M9b intent
-    router (`docs/NEXT.md`).
+    table. Same branch: per-model tracking `llm_requests` (Alembic `0012`, `llm/requests_log.py`, every provider HTTP
+    request with its status), usage page by model/provider/total, `scripts/check_providers.py`, providers refreshed
+    (Mistral disabled, OpenRouter key expired). Automated: 639 backend + 123 frontend tests, data check, build green.
+    Not browser-verified. Next: M9b intent router (`docs/NEXT.md`).
 - Gotchas: `make` not installed on Windows -> `.venv\Scripts\python scripts\test_all.py`. Only the newest attempt
   is submittable (409 otherwise). SPEC §7 notes: 100-350-word summary tolerance, only LLM lessons cached, live calls are synchronous
   (90s budget). Debug a live build with `scripts/llm_trace.py --goal N --failed`. `.env` lives at the repo root, values unquoted, read at API start. `DATABASE_URL` is relative to the API's cwd

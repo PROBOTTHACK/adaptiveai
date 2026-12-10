@@ -35,6 +35,15 @@ def private_trace_and_templates(monkeypatch, tmp_path):
     monkeypatch.setattr(config, "LEARNED_DIR", str(tmp_path / "learned"))
 
 
+@pytest.fixture(autouse=True)
+def llm_requests(monkeypatch):
+    """Provider requests (llm/requests_log.py) go to this list, never to the dev database."""
+    from app.llm import requests_log
+    rows: list[dict] = []
+    monkeypatch.setattr(requests_log, "SINK", rows.append)
+    return rows
+
+
 @pytest.fixture
 def db():
     engine = create_engine("sqlite://")

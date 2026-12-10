@@ -75,6 +75,51 @@ def summarize(runs: list[dict], budgets: dict[str, float] | None = None) -> dict
                       for t in tasks if t["flags"]]}
 
 
+def _req_group(rows: list[dict]) -> dict:
+    lat = [r.get("latency_ms") or 0 for r in rows]
+    n = len(rows)
+    ok = sum(1 for r in rows if r.get("outcome") == "ok")
+    usable = sum(1 for r in rows if r.get("outcome") in ("ok", "invalid"))  # the model answered
+    return {"requests": n, "ok": ok, "ok_rate": round(ok / n, 3) if n else 0.0,
+            "failed": n - usable, "invalid": usable - ok,
+            "p50_ms": percentile(lat, 50), "p95_ms": percentile(lat, 95),
+            "tokens_in": sum(r.get("tokens_in") or 0 for r in rows),
+            "tokens_out": sum(r.get("tokens_out") or 0 for r in rows),
+            "outcomes": dict(Counter(r.get("outcome") or "?" for r in rows)),
+            "last_at": str(max(str(r.get("created_at")) for r in rows)) if rows else None}
+
+
+def model_flags(g: dict) -> list[str]:
+    out = []
+    if g["requests"] >= FAILING_MIN_CALLS and g["failed"] / g["requests"] >= FAILING_RATE:
+        out.append("failing")
+    if g["requests"] and all(k.startswith("http_4") and k != "http_429" for k in g["outcomes"]):
+        out.append("rejected")  # only 4xx answers: bad key, no free access or unknown model
+    return out
+
+
+def requests_summary(rows: list[dict]) -> dict:
+    """`llm_requests` rows: each provider/model on its own, each provider in total, everything together, per day."""
+    by_model: dict[tuple, list] = defaultdict(list)
+    by_provider: dict[str, list] = defaultdict(list)
+    by_day: dict[str, list] = defaultdict(list)
+    for r in rows:
+        by_model[(r["provider"], r.get("model") or "")].append(r)
+        by_provider[r["provider"]].append(r)
+        by_day[str(r["created_at"])[:10]].append(r)
+    models = []
+    for (provider, model), rs in sorted(by_model.items()):
+        g = _req_group(rs)
+        models.append({"provider": provider, "model": model, **g, "flags": model_flags(g)})
+    providers = [{"provider": p, **_req_group(rs), "models": len({r.get("model") for r in rs})}
+                 for p, rs in sorted(by_provider.items())]
+    days = [{"day": d, "requests": len(rs), "ok": sum(1 for r in rs if r.get("outcome") == "ok"),
+             "invalid": sum(1 for r in rs if r.get("outcome") == "invalid"),
+             "failed": sum(1 for r in rs if r.get("outcome") not in ("ok", "invalid"))}
+            for d, rs in sorted(by_day.items())]
+    return {"totals": _req_group(rows), "by_model": models, "by_provider": providers, "by_day": days}
+
+
 def slots(trace_rows: list[dict]) -> list[dict]:
     """Provider HTTP requests in the trace per provider/model: counts per outcome (ok, http_429, http_5xx, timeout,
     invalid, error:...) and a `failing` flag. Shows models that fail even when a later fallback succeeded."""
