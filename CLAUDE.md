@@ -109,7 +109,7 @@ Windows without Make: `.venv\Scripts\python scripts\test_all.py` (see README for
     `auth_routes.py`), admin-only whole-app usage, `scripts/claim_user.py`. Tests sign in with `conftest.sign_in`.
   - [x] Production (branch `feature/production`): Docker image + compose (API serves the built frontend, `/api`
     prefix), security headers, JSON 500, `/health` DB check, Postgres via `psycopg`, pinned requirements. README "Deploy".
-    Next: user merges the branches in order and checks in the browser; then backlog in `docs/NEXT.md`.
+    Next: user opens + merges the 8 stacked PRs (`docs/HANDOFF.md`), browser check; then M11a account essentials.
 - Gotchas: `make` not installed on Windows -> `.venv\Scripts\python scripts\test_all.py`. Only the newest attempt
   is submittable (409 otherwise). SPEC §7 notes: 100-350-word summary tolerance, only LLM lessons cached, live calls are synchronous
   (90s budget). Debug a live build with `scripts/llm_trace.py --goal N --failed`. `.env` lives at the repo root, values unquoted, read at API start. `DATABASE_URL` is relative to the API's cwd

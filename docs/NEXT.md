@@ -32,31 +32,40 @@ no answer keys before submission.
 | M9b (branch `feature/full-m9b-intent`, PR pending) | "Ask AdaptiveAI" box on a roadmap: typed request -> ONE action (open, test out, explain, weekly hours, re-plan) proposed by router task `intent_route` (live) or keywords (mock/fallback), validated by Python, carried out only after the learner confirms; stored as `decisions` kind `intent` (shown in the Why drawer); a requested re-plan skips the "behind N days" wait | `engine/intent.py`, `agents/intent.py`, `intent_routes.py`, `ui/IntentBox.jsx`, `lib/intent.js` |
 | M10a (branch `feature/m10a-hard-pool`, on top of polish-1) | Anti-gaming hard pool: `difficulty` on questions (2 hard per topic in the banks, >= 5 asked of the LLM); after 3 diagnostics tested out in a row the next one draws hard questions first; `hard_pool` decision in the Why drawer; notices on the topic screen | `engine/node_assessment.py`, `node_flow.py`, `agents/assessment.py`, `views/Node.jsx` |
 | Daily caps (branch `feature/full-daily-caps`, on top of M9b) | Free-tier daily limits: `daily_caps` per model in `providers.yaml` (Groq 1,000/day) counted from `llm_requests`, plus any 429 naming a daily quota (`http_429_day`); a reached model is skipped until its reset (`reset_utc_offset`: Groq UTC, Gemini Pacific); "Daily limits" card on the usage page, `--stats` lines | `llm/caps.py`, `llm/__init__.py`, `views/Usage.jsx` |
+| M10b (branch `feature/m10b-role-packs`) | Role-pack quality: ready topics only (>= 6 covering questions), versions + `--refresh`, app-level pre-warm (`PACK_PREWARM_DAILY`), `--promote`, `--backfill` | `role_packs.py`, `agents/orchestrator.py`, `scripts/role_packs.py` |
+| Auth (branch `feature/auth`) | Email + password, server sessions (Alembic `0013`), throttle, `ADMIN_EMAILS`, `claim_user.py` | `auth.py`, `auth_routes.py`, `views/Onboarding.jsx` |
+| Production (branch `feature/production`) | Docker deploy, security headers, `/api` prefix + SPA, Postgres support, pinned deps | `main.py`, `Dockerfile`, `docker-compose.yml` |
 
 Debug tools: `scripts/llm_trace.py --goal N --failed [--full]` (prompts, responses, outcomes per provider request),
-`scripts/llm_trace.py --stats [--goal N] [--days N]`, `scripts/role_packs.py --list|--delete`, `scripts/seed_demo.py [--behind]`, `scripts/test_all.py`.
+`scripts/llm_trace.py --stats [--goal N] [--days N]`, `scripts/role_packs.py --list|--refresh|--promote|--prewarm|--backfill|--delete`, `scripts/claim_user.py`, `scripts/seed_demo.py [--behind]`, `scripts/test_all.py`.
 
 ## Next, in order
 
 ### 0. Now (user)
-- Open + merge the PRs in order: `feature/full-m9a-why-usage`, `feature/full-m9b-intent`, `feature/full-daily-caps`,
-  `feature/polish-1` (each built on the previous). Browser check M9b: on a roadmap type "I already know <topic>", "5 hours a week", "why am I
-  on this detour?", "redo my plan" and some nonsense; each shows one proposal and acts only on the button.
-- OpenRouter removed (user decision, key expired): live mode uses Groq + Gemini; Gemini verifies Groq's questions blind.
-- Mistral is disabled (401 on every model; free API plan closed). Remove `MISTRAL_API_KEY` or re-enable with a paid key.
-- Restart the API (migrates to `0012`; until then the usage page shows "No AI usage recorded yet" with the restart step first), build a roadmap live, open "AI usage" -> "Whole app": every model on its own
-  with its HTTP outcomes, per provider, and all together. Same numbers in `scripts/llm_trace.py --stats`.
+1. `gh auth login`, open the 8 stacked PRs and merge them in order (list + order: `docs/HANDOFF.md`).
+2. Restart the API (migrates to `0013`). Old name-only accounts: `scripts/claim_user.py`.
+3. Browser check: sign up / sign in / sign out; Why drawer, AI usage (admin vs. not), Ask box, daily limits; test out
+   of 3 MERN topics -> the 4th diagnostic says "harder questions".
+4. One live run (Groq + Gemini): build a roadmap for a new role, then `scripts/role_packs.py --list` shows its bank
+   filling (pre-warm).
+5. Optional: deploy (README "Deploy") behind HTTPS.
 
-### 1. Now (user): merge in order `feature/m10a-hard-pool` -> `feature/m10b-role-packs` -> `feature/auth` ->
-`feature/production`; restart the API (Alembic `0013`); sign up in the browser; try `docker compose up -d --build`.
-Old name-only accounts: `scripts/claim_user.py`. Not done: password reset by email, Google sign-in.
+### 1. Next milestone: M11a account essentials (small; needs a user decision on email sending)
+- Password reset by email: one-time token (sha256 stored, 30 min), `POST /auth/forgot` (same answer for unknown
+  emails), `POST /auth/reset`; email via stdlib `smtplib` (`SMTP_HOST/PORT/USER/PASSWORD/FROM`; a Gmail app password
+  works), printed to the log when SMTP is unset.
+- Change password (signs out other sessions), delete account (goals, attempts, sessions; certificates stop verifying)
+  and "download my data" (JSON).
+- Decide first: which SMTP provider, and whether certificates survive account deletion.
 
-### 2. Backlog (ordered by value; each is a small milestone or a PR)
-1. ~~Per-provider daily caps~~ done (branch `feature/full-daily-caps`).
-2. ~~Anti-gaming hard pool~~ done (branch `feature/m10a-hard-pool`).
-3. ~~Role-pack quality~~ + 4. ~~backfill~~ done (branch `feature/m10b-role-packs`).
-5. **Live smoke tests** per provider (`pytest -m live`, run by the user) and a weekly `check_providers.py`.
-6. **One engine?** MERN on the roadmap engine (big, optional; user decision).
+### 2. Then (each a small milestone)
+1. **M11b live smoke tests:** `pytest -m live` per provider (run by the user) + a weekly `check_providers.py`.
+2. **M11c polish + demo:** empty/error states on the remaining pages, an accessibility pass (keyboard, contrast,
+   focus), one demo seed covering M8-M11.
+3. **M11d operations:** scheduled SQLite/Postgres backup in compose, structured JSON logs, a simple per-IP rate limit
+   on expensive endpoints (goal creation, live builds).
+4. **Optional (user decision):** Google sign-in (needs OAuth client + public URL); multi-worker scale (move jobs to a
+   DB-polled worker process and the throttle to the DB); M12 "one engine" (MERN tracks on the roadmap engine).
 
 ## Known limits (honest)
 - Nothing since L3 is browser-verified by Claude; the user checks in the browser.
