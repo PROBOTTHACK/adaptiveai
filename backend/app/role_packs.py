@@ -13,8 +13,14 @@ Lookup order everywhere: hand-written `app/data` -> role pack -> generate (live)
 - Only role-level content is stored: never goal text, profile, the AI's note to the first learner, names or ids.
   Answer keys stay on the server (rule 6 unchanged). Files are written atomically; a template is never overwritten
   (`scripts/role_packs.py --delete <name>` forces a fresh design); a broken pack is skipped with a warning.
-Runtime data, not source code: `config.LEARNED_DIR` is gitignored. A good pack can be promoted into `app/data/` by
-copying its files (template -> role_templates/<name>.json, bank -> node_banks/<name>.json, sources -> web_samples).
+Runtime data, not source code: `config.LEARNED_DIR` is gitignored.
+
+M10b (quality):
+- A pack topic's questions are served only when it is *ready*: >= MIN_POOL questions covering every subtopic.
+- `version` in template.json; `refresh` moves it to history/template.v<N>.json, so the next live build for the role
+  designs version N+1 under the same name (the bank is kept: questions by topic key; sources are replaced).
+- `promote` writes a complete pack into `app/data/` (role_templates, node_banks, web_samples with short excerpts).
+- `backfill` links older AI roadmaps (`cluster_id = custom`) to their role's pack, creating one if needed.
 """
 import json
 import logging
@@ -28,8 +34,10 @@ from pathlib import Path
 
 from app import config
 from app.engine.curriculum import MAX_WEEKS, slugify, validate_curriculum
+from app.engine.node_assessment import MIN_POOL
 
 log = logging.getLogger(__name__)
+EXCERPT_CHARS = 300  # web_samples content when promoting (user decision: url + title + short excerpt)
 NODE_FIELDS = ("key", "title", "summary", "prereqs", "est_hours", "priority", "kind", "subtopics")
 QUESTION_FIELDS = ("id", "subtopic", "question", "options", "correct_index", "explanation", "difficulty")
 SOURCE_FIELDS = ("url", "title", "content")
@@ -121,6 +129,8 @@ def load_all() -> dict[str, dict]:
     if not folder().is_dir():
         return out
     for d in sorted(p for p in folder().iterdir() if p.is_dir()):
+        if not (d / "template.json").exists():  # refreshed: waiting for its next design
+            continue
         try:
             t = _read(d / "template.json")
             t["name"] = d.name
@@ -157,7 +167,8 @@ def create(role: str, plan: dict, provider: str, sources: list[dict] | None = No
         return None
     nodes = [{k: n[k] for k in NODE_FIELDS if k in n} for n in plan.get("nodes", [])]
     data = {"name": name, "role": str(role).strip()[:120], "aliases": [], "job_ready": True, "nodes": nodes,
-            "provider": provider, "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "uses": 0}
+            "provider": provider, "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "uses": 0,
+            "version": next_version(name)}
     try:
         _check(data)
     except ValueError as e:
@@ -169,7 +180,7 @@ def create(role: str, plan: dict, provider: str, sources: list[dict] | None = No
                 return None
             clean = [{k: str(s.get(k) or "")[:2000] for k in SOURCE_FIELDS} for s in sources or [] if s.get("url")]
             _write(folder() / name / "sources.json", {"sources": clean})
-            _write(folder() / name / "bank.json", {"nodes": {}})
+            _write(folder() / name / "bank.json", {"nodes": {}}, replace=False)  # a refreshed pack keeps its bank
     except OSError:
         log.warning("could not save the role pack %s", name, exc_info=True)
         return None
@@ -248,3 +259,153 @@ def delete(name: str) -> bool:
         shutil.rmtree(path)
         return True
     return False
+
+
+# --- M10b: versions, readiness, promotion, backfill ---
+
+def _history(name: str) -> Path:
+    return folder() / name / "history"
+
+
+def next_version(name: str) -> int:
+    """1 for a new pack; after a refresh, one more than the newest archived version."""
+    done = [int(m.group(1)) for f in _history(name).glob("template.v*.json")
+            if (m := re.fullmatch(r"template\.v(\d+)\.json", f.name))] if _history(name).is_dir() else []
+    return max(done, default=0) + 1
+
+
+def template_of(name: str | None) -> dict | None:
+    """The pack's current template (unchecked), or None."""
+    if not name:
+        return None
+    try:
+        t = _read(folder() / name / "template.json")
+    except (OSError, ValueError):
+        return None
+    t.setdefault("version", 1)
+    return t
+
+
+def refresh(name: str) -> int | None:
+    """Archive the current template so the next live build for this role designs a new version. Returns the archived
+    version, or None when there is no current template. The bank and existing roadmaps are untouched."""
+    with _lock:
+        t = template_of(name)
+        if t is None:
+            return None
+        _history(name).mkdir(parents=True, exist_ok=True)
+        os.replace(folder() / name / "template.json", _history(name) / f"template.v{t['version']}.json")
+        return t["version"]
+
+
+def subtopic_keys(node: dict) -> list[str]:
+    return [s["key"] if isinstance(s, dict) else f"s{i}" for i, s in enumerate(node.get("subtopics", []))]
+
+
+def topic_ready(node: dict, questions: list[dict]) -> bool:
+    """>= MIN_POOL questions that cover every subtopic of the topic."""
+    return len(questions) >= MIN_POOL and set(subtopic_keys(node)) <= {q.get("subtopic") for q in questions}
+
+
+def ready_questions(name: str, node_key: str) -> list[dict]:
+    """A pack topic's questions when it is ready, else [] (a live build generates, mock uses placeholders)."""
+    t = template_of(name)
+    node = next((n for n in (t or {}).get("nodes", []) if n.get("key") == node_key), None)
+    qs = bank(name).get(node_key, [])
+    return list(qs) if node is not None and topic_ready(node, qs) else []
+
+
+def status(name: str) -> dict:
+    """{version, topics, ready, questions, missing: [topic keys not ready]} for the non-project topics."""
+    t = template_of(name) or {"nodes": [], "version": next_version(name) - 1}
+    b = bank(name)
+    topics = [n for n in t["nodes"] if n.get("kind") != "project"]
+    missing = [n["key"] for n in topics if not topic_ready(n, b.get(n["key"], []))]
+    return {"version": t["version"], "topics": len(topics), "ready": len(topics) - len(missing),
+            "questions": sum(len(b.get(n["key"], [])) for n in topics), "missing": missing}
+
+
+def _fit_weeks(t: dict) -> int | None:
+    """Smallest weeks (4..52) in which the roadmap fits at 10 h/week with no notes (what check_data.py wants)."""
+    for weeks in range(4, MAX_WEEKS + 1):
+        try:
+            _, report = validate_curriculum({"role": t["role"], "rationale": "", "nodes": t["nodes"]}, weeks, 10,
+                                            t.get("job_ready", True))
+        except ValueError:
+            return None
+        if report["fits"] and not report["dropped_edges"] and not report["notes"]:
+            return weeks
+    return None
+
+
+def promote(name: str, data_dir: Path, force: bool = False) -> list[Path]:
+    """Write a complete pack into `data_dir` (app/data) as a hand-owned role template, node bank and web samples.
+    Raises ValueError with the reason when the pack is missing, incomplete or would overwrite files without `force`."""
+    t = template_of(name)
+    if t is None:
+        raise ValueError(f"no role pack named {name}")
+    st = status(name)
+    if st["missing"]:
+        raise ValueError(f"{len(st['missing'])} topics have fewer than {MIN_POOL} questions covering every subtopic: "
+                         f"{', '.join(st['missing'])} (run --prewarm {name} in live mode)")
+    weeks = _fit_weeks(t)
+    if weeks is None:
+        raise ValueError("the roadmap does not fit any length up to 52 weeks at 10 h/week without notes")
+    paths = [data_dir / "role_templates" / f"{name}.json", data_dir / "node_banks" / f"{name}.json",
+             data_dir / "web_samples" / f"{name}.json"]
+    if not force and (taken := [p for p in paths if p.exists()]):
+        raise ValueError(f"already in app/data: {', '.join(p.name for p in taken)} (use --force to overwrite)")
+    aliases = sorted({a.strip().lower() for a in [t["role"], *t.get("aliases", [])] if a.strip()})
+    template = {"name": name, "role": t["role"], "default_weeks": weeks, "job_ready": t.get("job_ready", True),
+                "aliases": aliases, "nodes": [{k: n[k] for k in NODE_FIELDS if k in n} for n in t["nodes"]]}
+    b = bank(name)
+    nodes = {n["key"]: [{**{k: q[k] for k in QUESTION_FIELDS if k in q}, "id": f"{n['key']}_{i}"}
+                        for i, q in enumerate(b[n["key"]], 1)]
+             for n in t["nodes"] if n.get("kind") != "project"}
+    note = (f"{t['role']} roadmap topics (role template {name}): promoted from role pack v{t['version']} on "
+            f"{datetime.now(timezone.utc).date()}. AI-written questions, each verified blind by a second model.")
+    samples = [{"url": s["url"], "title": s.get("title") or s["url"], "content": (s.get("content") or "")[:EXCERPT_CHARS]}
+               for s in sources(name) if str(s.get("url", "")).startswith("https://")]
+    for path, data in zip(paths, (template, {"_note": note, "nodes": nodes}, {"sources": samples})):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    return paths
+
+
+def backfill(db, dry_run: bool = False) -> list[str]:
+    """Roadmap goals from before role packs (`cluster_id = custom`) with an AI-designed curriculum: link each to its
+    role's pack, creating the pack (topics + the curriculum's verified question pools) when none exists. Returns one
+    line per goal. The caller commits."""
+    from sqlalchemy import select
+
+    from app import node_flow
+    from app.engine.graph_store import active_curriculum
+    from app.models import Goal, NodeQuestionPool
+
+    out = []
+    for goal in db.scalars(select(Goal).where(Goal.kind == "roadmap", Goal.cluster_id == "custom").order_by(Goal.id)):
+        cur = active_curriculum(db, goal.id)
+        if cur is None or cur.source.startswith(("template:", "learned:")):
+            continue
+        role = (goal.parsed or {}).get("role") or cur.role or ""  # what packs are matched on
+        pack = find(role)
+        if pack is None:
+            if dry_run:
+                out.append(f"goal {goal.id}: would create a pack for {role!r}")
+                continue
+            nodes = [{"key": t["key"], "title": t["title"], "summary": t["summary"], "prereqs": t["prereqs"],
+                      "est_hours": t["est_hours"], "priority": t["priority"], "kind": t["kind"],
+                      "subtopics": [s["title"] for s in t["subtopics"]]} for t in node_flow.topics(db, cur)]
+            name = create(role, {"nodes": nodes}, cur.source, cur.sources or [])
+            if name is None:
+                out.append(f"goal {goal.id}: skipped, {role!r} could not be saved as a pack")
+                continue
+            added = sum(add_questions(name, p.node_key, p.questions) for p in db.scalars(
+                select(NodeQuestionPool).where(NodeQuestionPool.scope == f"cur:{cur.id}")))
+            out.append(f"goal {goal.id}: created pack {name} with {added} questions")
+        else:
+            name = pack["name"]
+            out.append(f"goal {goal.id}: {'would link' if dry_run else 'linked'} to pack {name}")
+        if not dry_run:
+            goal.cluster_id = cluster_id(name)[:40]
+    return out

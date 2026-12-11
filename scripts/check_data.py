@@ -94,9 +94,9 @@ for f in templates:
         continue
     src = json.loads(sf.read_text(encoding="utf-8")).get("sources", [])
     samples += len(src)
-    if len(src) < 3 or any(not (s.get("url", "").startswith("https://example.com/") and s.get("title")
+    if len(src) < 3 or any(not (s.get("url", "").startswith("https://") and s.get("title")
                                 and s.get("content")) for s in src):
-        errs.append(f"web_samples/{f.name}: needs >= 3 sources with an example.com url, title and content")
+        errs.append(f"web_samples/{f.name}: needs >= 3 sources with an https url, title and content")
 
 # M6: topic question banks
 from app.agents import assessment  # noqa: E402

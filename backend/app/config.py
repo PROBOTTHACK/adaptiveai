@@ -24,6 +24,8 @@ _load_env(ROOT / ".env")
 LLM_MODE = os.getenv("LLM_MODE", "mock")
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./adaptiveai.db")
 # Budget guard (FULL_SPEC section 9): LLM calls per goal per UTC day; above it the deterministic fallback is used.
+# M10b: LLM calls per UTC day for filling a new role pack's questions in the background (not any learner's budget)
+PACK_PREWARM_DAILY = int(os.getenv("PACK_PREWARM_DAILY", "40"))
 GOAL_DAILY_LLM_CALLS = int(os.getenv("GOAL_DAILY_LLM_CALLS", "60"))
 # LLM trace (llm/trace.py): one JSON line per provider request with prompts and responses; local dev aid.
 LLM_TRACE = os.getenv("LLM_TRACE", "1").strip().lower() not in ("0", "false", "no", "off", "")

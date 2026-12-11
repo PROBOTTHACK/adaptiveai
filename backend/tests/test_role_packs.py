@@ -121,8 +121,9 @@ def test_verified_questions_are_appended_once_and_feed_the_bank(monkeypatch):
          "correct_index": 1, "explanation": "because", "extra": "dropped"}
     assert role_packs.add_questions("data_scientist", "stats", [q, {**q, "id": "x_g2"}]) == 1
     assert role_packs.add_questions("data_scientist", "stats", [{**q, "question": "what does a P-value measure"}]) == 0
-    [saved] = assessment.bank_for("learned:data_scientist", "stats")
+    [saved] = role_packs.bank("data_scientist")["stats"]
     assert saved["id"] == "stats_p1" and "extra" not in saved
+    assert assessment.bank_for("learned:data_scientist", "stats") == []  # M10b: 1 question is not a usable set
     assert role_packs.add_questions("no_such_pack", "stats", [q]) == 0
 
 

@@ -205,7 +205,7 @@ def run(goal_text: str, weekly_hours: float, deadline: date | None = None, profi
                 plan, report = validate_curriculum(skills.attach_evidence(res.data, docs), weeks, weekly_hours,
                                                    job_ready)
                 if not template and (name := role_packs.create(parsed["role"], res.data, res.source, docs)):
-                    parsed["learned"] = name
+                    parsed["learned"], parsed["learned_new"] = name, True  # M10b: pre-warm its questions
                 return AgentResult({"plan": plan, "report": report, "parsed": parsed, **extra}, res.source,
                                    plan["rationale"])
         except ValueError as e:  # the validator rejected the proposal: use the template

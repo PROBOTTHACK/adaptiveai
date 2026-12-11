@@ -104,7 +104,8 @@ Windows without Make: `.venv\Scripts\python scripts\test_all.py` (see README for
     Automated: 682 backend + 132 frontend tests, data check, build green. Not browser-verified.
   - [x] M10a (branch `feature/m10a-hard-pool`, on top of polish-1): anti-gaming hard pool, `difficulty` on questions,
     `hard_pool` decision. Automated: 691 backend + 132 frontend tests, data check, build green. Not browser-verified.
-    Next: M10b role-pack quality (`docs/NEXT.md`).
+  - [x] M10b (branch `feature/m10b-role-packs`): role packs: ready topics, versions/refresh, pre-warm, promote, backfill.
+    Next: email + password auth, then production readiness.
 - Gotchas: `make` not installed on Windows -> `.venv\Scripts\python scripts\test_all.py`. Only the newest attempt
   is submittable (409 otherwise). SPEC §7 notes: 100-350-word summary tolerance, only LLM lessons cached, live calls are synchronous
   (90s budget). Debug a live build with `scripts/llm_trace.py --goal N --failed`. `.env` lives at the repo root, values unquoted, read at API start. `DATABASE_URL` is relative to the API's cwd

@@ -47,15 +47,12 @@ Debug tools: `scripts/llm_trace.py --goal N --failed [--full]` (prompts, respons
 - Restart the API (migrates to `0012`; until then the usage page shows "No AI usage recorded yet" with the restart step first), build a roadmap live, open "AI usage" -> "Whole app": every model on its own
   with its HTTP outcomes, per provider, and all together. Same numbers in `scripts/llm_trace.py --stats`.
 
-### 1. Next session: role-pack quality (backlog item 3)
-Versions + refresh, `--promote`, minimum questions per topic, pre-warm a pack's questions after the first build.
+### 1. Next: email + password auth, then production readiness (user decision, 2026-12-11)
 
 ### 2. Backlog (ordered by value; each is a small milestone or a PR)
 1. ~~Per-provider daily caps~~ done (branch `feature/full-daily-caps`).
 2. ~~Anti-gaming hard pool~~ done (branch `feature/m10a-hard-pool`).
-3. **Role-pack quality:** versions + refresh, `--promote` into `app/data/`, minimum questions per topic, pre-warm a
-   pack's questions after the first build.
-4. **Old roadmaps** with `cluster_id = custom`: optional one-off backfill to their pack.
+3. ~~Role-pack quality~~ + 4. ~~backfill~~ done (branch `feature/m10b-role-packs`).
 5. **Live smoke tests** per provider (`pytest -m live`, run by the user) and a weekly `check_providers.py`.
 6. **One engine?** MERN on the roadmap engine (big, optional; user decision).
 
