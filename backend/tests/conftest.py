@@ -137,9 +137,12 @@ def api():
 
     pg = os.getenv("TEST_DATABASE_URL")  # e.g. postgresql+psycopg://...: run the HTTP tests on Postgres
     if pg:
-        from app.db import Base, make_engine
+        from sqlalchemy import text
+
+        from app.db import make_engine
         engine = make_engine(pg)
-        Base.metadata.drop_all(engine)
+        with engine.begin() as conn:  # a fresh schema (drop_all can't order the branches <-> path_items cycle)
+            conn.execute(text("DROP SCHEMA public CASCADE; CREATE SCHEMA public"))
     else:
         engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     init_db(engine)

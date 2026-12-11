@@ -254,6 +254,9 @@ docker compose logs -f app              # "setup:" lines name risky settings
 ```
 - **HTTPS is required** for sign-in in production (session cookies are `Secure`). Put a TLS proxy in front, e.g. Caddy:
   `learn.example.com { reverse_proxy localhost:8000 }`, and set `FORWARDED_ALLOW_IPS` to the proxy's address.
+- **Test on Postgres:** `docker run -d --name aai-pg -e POSTGRES_PASSWORD=test -e POSTGRES_USER=test -e POSTGRES_DB=test -p 55432:5432 postgres:16-alpine`,
+  then from `backend/`: `TEST_DATABASE_URL=postgresql+psycopg://test:test@127.0.0.1:55432/test pytest -q` (HTTP tests +
+  a migration round-trip run on it; ~4 min).
 - **Postgres** (optional): set `POSTGRES_PASSWORD` and `DATABASE_URL_DOCKER=postgresql+psycopg://adaptiveai:<password>@postgres:5432/adaptiveai`
   in `.env`, then `docker compose --profile postgres up -d --build`. Migrations run at start for both databases.
 - **One worker only:** background jobs (roadmap builds, questions, lessons) and the sign-in throttle run inside the API

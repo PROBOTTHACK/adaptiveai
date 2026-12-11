@@ -454,3 +454,8 @@ branches, certificate) in the same screens, and what the AI designs is saved lik
    database; `TEST_DATABASE_URL` runs the HTTP tests and a migration round-trip on Postgres.
 6. **Pinned** `backend/requirements.txt`; pytest moved to `requirements-dev.txt`. `LLM_TRACE=0` in the image (prompts
    can carry learners' goal text). `seed_demo.py` refuses to run in production.
+7. **Verified on Postgres 16** (2026-12-12): the full backend suite with `TEST_DATABASE_URL` (713 passed) and the
+   migration round-trip. Two fixes came from it: `0001` creates parent tables first and adds the
+   `path_items.branch_id` key after `branches` on Postgres (SQLite schema unchanged), and the usage page's
+   "table missing" check runs in a savepoint (a failed statement aborts a Postgres transaction). The Docker image was
+   built and run (healthy, non-root, sign-up, background roadmap build).
