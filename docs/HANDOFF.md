@@ -67,8 +67,7 @@ Known wart: commit `aa8987f` (branch 1) repeats the message of the commit before
 2. **Fixes** from that check, if any.
 3. ~~M10a, anti-gaming hard pool~~ done on `feature/m10a-hard-pool` (merge after `feature/polish-1`). Browser
    check: test out of 3 MERN topics; the 4th topic's diagnostic card says it uses harder questions.
-4. **M10b, role-pack quality:** versions, refresh, `--promote`, minimum questions per topic, pre-warm, backfill old
-   roadmaps.
+4. ~~M10b, role-pack quality~~ done on `feature/m10b-role-packs` (`scripts/role_packs.py --help`).
 5. **M10c, live smoke tests:** `pytest -m live`, run by the user, plus a weekly provider check.
 6. **M10d, polish + demo:** empty and error states on the other pages, an accessibility pass, a demo seed for M8–M10.
 7. **Optional, the user's decision:** M11 "one engine", with the MERN tracks on the roadmap engine.

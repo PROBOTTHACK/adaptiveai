@@ -405,3 +405,21 @@ branches, certificate) in the same screens, and what the AI designs is saved lik
 4. Logged once per topic as a `decisions` row kind `hard_pool` (agent `assessment`, source `rule`), shown in the Why
    drawer; its rationale says when a topic has no hard questions (usual mix). No migration.
 5. Not built: the reopen-as-review-lesson rule already exists (M8a.7); a pool without hard questions is not rebuilt.
+
+## M10b: role-pack quality (2026-12-11)
+1. **Ready topics only:** a pack topic's bank is served when it has >= `MIN_POOL` (6) questions covering every
+   subtopic (`role_packs.ready_questions`); otherwise live generates and mock uses placeholders.
+2. **Versions:** `version` in `template.json`. `--refresh NAME` moves it to `history/template.v<N>.json`; the next live
+   build for the role designs v<N+1> under the same name. The bank is kept (questions are by topic key), sources are
+   replaced; existing roadmaps keep their stored curriculum.
+3. **Pre-warm (user decision: app level, capped):** a live build that creates a pack queues `prewarm_pack`
+   (`goal_id` None, key `prewarm_pack:<name>:v<N>:<level>`) after the learner's first-topic jobs; it fills every
+   topic's pool in roadmap order. Calls with no goal never count in `GOAL_DAILY_LLM_CALLS`; `PACK_PREWARM_DAILY`
+   (40) caps them per UTC day (then the job stops as `paused`). Provider daily caps still apply. Never in mock.
+4. **The creating learner shares the pack's scope:** `scope_for` uses the goal's `learned:<name>` cluster even when
+   the curriculum's source is the provider, so their pools fill the pack instead of being generated twice.
+5. **Promote (user decision: url + title + 300-char excerpt):** `--promote NAME [--force]` refuses incomplete packs,
+   writes `role_templates/`, `node_banks/`, `web_samples/` (default_weeks = smallest fit at 10 h/week, aliases =
+   role + pack aliases) and runs `check_data.py`; skill mapping is left to a human. Sample sources may be any https url.
+6. **Backfill:** `--backfill [--dry-run]` links `custom` AI roadmaps to their role's pack (matched on the learner's
+   parsed role) or creates one from the curriculum plus its stored verified pools.

@@ -24,13 +24,12 @@ from sqlalchemy.orm import Session
 
 from app import role_packs
 from app.agents import AgentResult
-from app.engine.node_assessment import DIFFICULTIES
+from app.engine.node_assessment import DIFFICULTIES, MIN_POOL
 from app.llm import router
 from app.models import NodeQuestionPool
 
 log = logging.getLogger(__name__)
 BANKS_DIR = Path(__file__).resolve().parent.parent / "data" / "node_banks"
-MIN_POOL = 6
 STEM_LEN = (10, 400)
 OPTION_LEN = (1, 200)
 BANNED_OPTIONS = re.compile(r"\b(all|none|both) of the (above|options)\b", re.I)
@@ -111,14 +110,18 @@ def bank_for(template: str | None, node_key: str) -> list[dict]:
     if not template:
         return []
     if (pack := role_packs.name_of(template)) is not None:
-        return list(role_packs.bank(pack).get(node_key, []))
+        return role_packs.ready_questions(pack, node_key)  # M10b: only topics with a full set
     return list(_bank(template).get(node_key, []))
 
 
 def scope_for(goal, curriculum) -> str:
     """Pools of template-sourced roadmaps (hand-written `template:` or AI-designed and saved `learned:`) are shared by
-    everyone on that template; others belong to one curriculum."""
-    return curriculum.source if curriculum.source.startswith(("template:", "learned:")) else f"cur:{curriculum.id}"
+    everyone on that template; others belong to one curriculum. The learner whose build created a role pack shares its
+    scope too (goal cluster `learned:<name>`, M10b), so their questions fill the pack instead of being made twice."""
+    if curriculum.source.startswith(("template:", "learned:")):
+        return curriculum.source
+    cluster = getattr(goal, "cluster_id", None) or ""
+    return cluster if cluster.startswith("learned:") else f"cur:{curriculum.id}"
 
 
 def pool_for(db: Session, scope: str, template: str | None, node_key: str, level: str) -> tuple[list[dict], str]:

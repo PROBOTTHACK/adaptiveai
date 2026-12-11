@@ -6,11 +6,13 @@ the engine validates. Job types: `build_curriculum` (M4), `build_questions` (M6:
 return follow-up job ids, which run right after it in the same background task.
 """
 import logging
-from datetime import date
+from datetime import date, datetime, timezone
+from datetime import time as dtime
 
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import jobs, node_flow, role_packs
+from app import config, jobs, node_flow, questions, role_packs
 from app.agents import assessment
 from app.agents import curriculum as curriculum_agent
 from app.engine.graph_store import store_plan
@@ -42,6 +44,7 @@ def build_curriculum(db: Session, job: Job) -> list[int]:
                                    goal.profile, progress=progress, db=db)
     progress("scheduling", "Scheduling your weeks")
     parsed = {**res.data["parsed"], "fits": res.data["report"]["fits"]}
+    new_pack = parsed.pop("learned_new", False) and parsed.get("learned")
     goal.cluster_id = (parsed.get("template") or (role_packs.cluster_id(parsed["learned"]) if parsed.get("learned")
                                                   else "custom"))[:40]
     goal.parsed, goal.horizon_weeks = parsed, parsed["horizon_weeks"]
@@ -53,8 +56,50 @@ def build_curriculum(db: Session, job: Job) -> list[int]:
     db.flush()
     _, _, unlocked = node_flow.ensure_states(db, goal)
     follow_ups = node_flow.queue_question_jobs(db, goal, unlocked)
+    if new_pack and config.LLM_MODE == "live":  # M10b: fill the new pack's questions after this learner's first topics
+        follow_ups.append(queue_prewarm(db, new_pack, questions.level_of(goal.profile)).id)
     db.commit()
     return follow_ups
+
+
+PREWARM_PAUSED = "Daily pre-warm limit reached: the rest fills on demand or with scripts/role_packs.py --prewarm."
+
+
+def queue_prewarm(db: Session, pack: str, level: str) -> Job:
+    t = role_packs.template_of(pack) or {"version": 1}
+    return jobs.enqueue_next(db, "prewarm_pack", f"prewarm_pack:{pack}:v{t['version']}:{level}", None,
+                             {"pack": pack, "level": level})
+
+
+def prewarm_used_today(db: Session) -> int:
+    """Non-mock LLM calls today that belong to no goal (pack pre-warming)."""
+    since = datetime.combine(datetime.now(timezone.utc).date(), dtime.min, tzinfo=timezone.utc)
+    return db.scalar(select(func.count()).select_from(AgentRun).where(
+        AgentRun.goal_id.is_(None), AgentRun.provider != "mock", AgentRun.created_at >= since))
+
+
+def prewarm_pack(db: Session, job: Job) -> list[int]:
+    """M10b: generate + verify a question pool for every topic of a new role pack, in roadmap order, with no goal (so
+    no learner's daily budget is used) and at most `PACK_PREWARM_DAILY` calls a day. Verified pools join the pack's
+    bank (`assessment.warm_pool`). A topic that fails is skipped; the learner's own build retries it on demand."""
+    pack, level = job.payload["pack"], job.payload["level"]
+    t = role_packs.template_of(pack)
+    if t is None:
+        raise ValueError(f"No role pack named {pack}.")
+    topics = [n for n in t["nodes"] if n.get("kind") != "project"
+              and not role_packs.ready_questions(pack, n["key"])]
+    warmed = 0
+    for i, n in enumerate(topics, 1):
+        if prewarm_used_today(db) >= config.PACK_PREWARM_DAILY:
+            jobs.set_progress(db, job, "paused", i - 1, len(topics), PREWARM_PAUSED)
+            return []
+        jobs.set_progress(db, job, "writing", i - 1, len(topics), f"Questions for {n.get('title', n['key'])}")
+        node = {**n, "subtopics": [{"key": k, "title": s if isinstance(s, str) else s.get("title", k)}
+                                   for k, s in zip(role_packs.subtopic_keys(n), n.get("subtopics", []))]}
+        with llm_router.log_to(db, None):
+            warmed += assessment.warm_pool(db, role_packs.cluster_id(pack), node, level) not in ("failed", "cached")
+    jobs.set_progress(db, job, "ready", len(topics), len(topics), f"{warmed} topics got new questions")
+    return []
 
 
 def build_questions(db: Session, job: Job) -> list[int]:
@@ -105,7 +150,8 @@ def build_branch_item(db: Session, job: Job) -> list[int]:
 
 
 HANDLERS = {"build_curriculum": build_curriculum, "build_questions": build_questions,
-            "build_syllabus": build_syllabus, "build_lesson": build_lesson, "build_branch_item": build_branch_item}
+            "build_syllabus": build_syllabus, "build_lesson": build_lesson, "build_branch_item": build_branch_item,
+            "prewarm_pack": prewarm_pack}
 
 
 def _failed(db: Session, job_id: int, message: str) -> None:
