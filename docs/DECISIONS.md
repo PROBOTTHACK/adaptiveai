@@ -438,3 +438,24 @@ branches, certificate) in the same screens, and what the AI designs is saved lik
 4. **Throttle:** 10 failed sign-ins per email + client address in 15 minutes -> 429 (in memory; one worker).
 5. **Admin:** `ADMIN_EMAILS`; the whole-app AI usage (`/usage?scope=all`) is admin-only (403), the toggle is hidden.
 6. CSRF: cookies are SameSite=Lax and every write is a JSON POST (preflighted cross-origin), so no token is needed.
+
+## Production readiness (2026-12-11, user decision: security basics, Docker deploy, Postgres support)
+1. **One container, one origin:** the image builds the frontend and the API serves it (`SERVE_FRONTEND`); `/api/x`
+   = `/x`, other GETs get the SPA (index.html fallback), so `/verify/<id>` is the page and `/api/verify/<id>` the
+   JSON. No CORS by default (`ALLOWED_ORIGINS` only for a frontend elsewhere).
+2. **One uvicorn worker** stays a rule: jobs and the sign-in throttle are in-process. `--proxy-headers` with
+   `FORWARDED_ALLOW_IPS` for the TLS proxy.
+3. **Headers:** nosniff, frame DENY, Referrer-Policy, Permissions-Policy, a CSP (self + Google Fonts), HSTS when
+   cookies are secure, `no-store` on JSON/PDF. Unhandled errors -> JSON 500 with a fixed text. `/docs` and the OpenAPI
+   schema are off in production. `/health` runs `SELECT 1`.
+4. **Startup checks** in production only log (`setup: ...`): live without keys, insecure cookies, no
+   `PUBLIC_BASE_URL`, no admins. They don't stop the app.
+5. **Postgres:** `psycopg[binary]` (the only new dependency), `pool_pre_ping`. SQLite stays the default and the test
+   database; `TEST_DATABASE_URL` runs the HTTP tests and a migration round-trip on Postgres.
+6. **Pinned** `backend/requirements.txt`; pytest moved to `requirements-dev.txt`. `LLM_TRACE=0` in the image (prompts
+   can carry learners' goal text). `seed_demo.py` refuses to run in production.
+7. **Verified on Postgres 16** (2026-12-12): the full backend suite with `TEST_DATABASE_URL` (713 passed) and the
+   migration round-trip. Two fixes came from it: `0001` creates parent tables first and adds the
+   `path_items.branch_id` key after `branches` on Postgres (SQLite schema unchanged), and the usage page's
+   "table missing" check runs in a savepoint (a failed statement aborts a Postgres transaction). The Docker image was
+   built and run (healthy, non-root, sign-up, background roadmap build).

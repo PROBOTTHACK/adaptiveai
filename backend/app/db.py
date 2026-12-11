@@ -25,9 +25,10 @@ def sqlite_pragmas(dbapi_conn, _record) -> None:
 
 
 def make_engine(url: str, **kw):
-    """An engine; SQLite file databases get the pragmas above."""
+    """An engine; SQLite file databases get the pragmas above. Others (Postgres: `postgresql+psycopg://...`) check
+    pooled connections before use, so a restarted database server doesn't fail the next request."""
     if not url.startswith("sqlite"):
-        return create_engine(url, **kw)
+        return create_engine(url, pool_pre_ping=True, pool_size=5, max_overflow=5, **kw)
     eng = create_engine(url, connect_args={"check_same_thread": False, "timeout": BUSY_TIMEOUT_S}, **kw)
     if ":memory:" not in url and url.rstrip("/") not in ("sqlite:", "sqlite:/"):
         event.listen(eng, "connect", sqlite_pragmas)

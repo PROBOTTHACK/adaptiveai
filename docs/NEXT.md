@@ -47,7 +47,9 @@ Debug tools: `scripts/llm_trace.py --goal N --failed [--full]` (prompts, respons
 - Restart the API (migrates to `0012`; until then the usage page shows "No AI usage recorded yet" with the restart step first), build a roadmap live, open "AI usage" -> "Whole app": every model on its own
   with its HTTP outcomes, per provider, and all together. Same numbers in `scripts/llm_trace.py --stats`.
 
-### 1. Next: email + password auth, then production readiness (user decision, 2026-12-11)
+### 1. Now (user): merge in order `feature/m10a-hard-pool` -> `feature/m10b-role-packs` -> `feature/auth` ->
+`feature/production`; restart the API (Alembic `0013`); sign up in the browser; try `docker compose up -d --build`.
+Old name-only accounts: `scripts/claim_user.py`. Not done: password reset by email, Google sign-in.
 
 ### 2. Backlog (ordered by value; each is a small milestone or a PR)
 1. ~~Per-provider daily caps~~ done (branch `feature/full-daily-caps`).

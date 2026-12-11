@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import OperationalError, ProgrammingError
 from sqlalchemy.orm import Session
 
 from app import llm
@@ -45,11 +45,14 @@ def load_requests(db: Session, after: datetime, goal_ids: list[int] | None = Non
 
 
 def _safe(load, *args) -> list[dict] | None:
-    """Rows, or None when the table does not exist yet (the API has not migrated this database: restart it)."""
+    """Rows, or None when the table does not exist yet (the API has not migrated this database: restart it). Runs in
+    a savepoint: on Postgres a failed statement would otherwise abort the rest of the request's transaction."""
+    db = args[0]
     try:
-        return load(*args)
-    except OperationalError as exc:
-        if "no such table" not in str(exc).lower():
+        with db.begin_nested():
+            return load(*args)
+    except (OperationalError, ProgrammingError) as exc:
+        if not any(s in str(exc).lower() for s in ("no such table", "does not exist")):
             raise
         return None
 

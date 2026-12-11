@@ -135,7 +135,16 @@ def api():
     from app.db import get_db
     from app.main import app
 
-    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    pg = os.getenv("TEST_DATABASE_URL")  # e.g. postgresql+psycopg://...: run the HTTP tests on Postgres
+    if pg:
+        from sqlalchemy import text
+
+        from app.db import make_engine
+        engine = make_engine(pg)
+        with engine.begin() as conn:  # a fresh schema (drop_all can't order the branches <-> path_items cycle)
+            conn.execute(text("DROP SCHEMA public CASCADE; CREATE SCHEMA public"))
+    else:
+        engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     init_db(engine)
     make = sessionmaker(bind=engine, expire_on_commit=False)
 
@@ -146,6 +155,7 @@ def api():
     app.dependency_overrides[get_db] = override
     yield TestClient(app), make
     app.dependency_overrides.clear()
+    engine.dispose()
 
 
 def bank_answers() -> dict:

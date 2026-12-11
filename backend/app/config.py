@@ -47,6 +47,10 @@ def _flag(name: str, default: bool) -> bool:
 COOKIE_SECURE = _flag("COOKIE_SECURE", PRODUCTION)  # HTTPS-only session cookie (needs TLS in front of the app)
 SESSION_DAYS = int(os.getenv("SESSION_DAYS", "30"))
 # Emails allowed to see app-wide AI usage (comma separated, case ignored)
+# Other origins allowed to call the API with cookies (comma separated); empty = same origin only (the default deploy)
+ALLOWED_ORIGINS = {o.strip().rstrip("/") for o in os.getenv("ALLOWED_ORIGINS", "").split(",") if o.strip()}
+# Directory of the built frontend (frontend/dist) to serve from the API; empty in development (Vite serves it)
+SERVE_FRONTEND = os.getenv("SERVE_FRONTEND", "").strip()
 ADMIN_EMAILS = {e.strip().lower() for e in os.getenv("ADMIN_EMAILS", "").split(",") if e.strip()}
 
 # Grading (SPEC section 3)

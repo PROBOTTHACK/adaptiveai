@@ -1,0 +1,38 @@
+# docker compose up -d --build           -> app on http://localhost:8000, SQLite in the "appdata" volume
+# docker compose --profile postgres up -d -> also a Postgres; set DATABASE_URL_DOCKER in .env to use it (README "Deploy")
+services:
+  app:
+    build: .
+    image: adaptiveai:latest
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_ENV: production
+      DATABASE_URL: ${DATABASE_URL_DOCKER:-sqlite:////data/adaptiveai.db}
+      SERVE_FRONTEND: /app/frontend/dist
+      LEARNED_DIR: /data/learned
+      LLM_TRACE: ${LLM_TRACE_DOCKER:-0}
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    volumes:
+      - appdata:/data
+
+  postgres:
+    profiles: ["postgres"]
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: adaptiveai
+      POSTGRES_USER: adaptiveai
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}  # required with this profile: set it in .env
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U adaptiveai"]
+      interval: 10s
+
+volumes:
+  appdata:
+  pgdata:

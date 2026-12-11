@@ -58,3 +58,5 @@ Done = `make test` green, works in mock mode, committed, this file ticked, CLAUD
 - [x] **M10b Role-pack quality** (branch `feature/m10b-role-packs`): ready topics (>= 6 covering questions), versions +
   `--refresh`, app-level pre-warm (`PACK_PREWARM_DAILY`), `--promote`, `--backfill`. Details: DECISIONS (M10b).
 - [x] **Auth** (branch `feature/auth`): email + password accounts, sessions, admin emails. Details: DECISIONS (Auth).
+- [x] **Production readiness** (branch `feature/production`): Docker deploy, security headers, Postgres support.
+  Details: DECISIONS (Production readiness), README "Deploy".

@@ -58,6 +58,10 @@ Known wart: commit `aa8987f` (branch 1) repeats the message of the commit before
 - Free models change often. When a model starts failing, run `check_providers.py` and edit `providers.yaml`.
 - PowerShell has no `git commit -F -`: write the message to a file first.
 
+## Branches after polish-1 (merge in order)
+`feature/m10a-hard-pool` -> `feature/m10b-role-packs` -> `feature/auth` (email + password, Alembic `0013`) ->
+`feature/production` (Docker, security headers, Postgres). README "Deploy" has the server steps.
+
 ## What's next (details in `docs/NEXT.md`)
 1. **User:**
    - merge the 4 PRs

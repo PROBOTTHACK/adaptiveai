@@ -16,43 +16,9 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.create_table('branches',
-    sa.Column('id', sa.Integer(), nullable=False),
-    sa.Column('goal_id', sa.Integer(), nullable=False),
-    sa.Column('parent_item_id', sa.Integer(), nullable=False),
-    sa.Column('depth', sa.Integer(), nullable=False),
-    sa.Column('status', sa.String(length=20), nullable=False),
-    sa.ForeignKeyConstraint(['goal_id'], ['goals.id'], ),
-    sa.ForeignKeyConstraint(['parent_item_id'], ['path_items.id'], ),
-    sa.PrimaryKeyConstraint('id')
-    )
-    op.create_table('module_content',
-    sa.Column('concept_id', sa.String(length=40), nullable=False),
-    sa.Column('content', sa.JSON(), nullable=False),
-    sa.Column('served_by', sa.String(length=40), nullable=False),
-    sa.PrimaryKeyConstraint('concept_id')
-    )
-    op.create_table('path_items',
-    sa.Column('id', sa.Integer(), nullable=False),
-    sa.Column('goal_id', sa.Integer(), nullable=False),
-    sa.Column('concept_id', sa.String(length=40), nullable=False),
-    sa.Column('title', sa.String(length=120), nullable=False),
-    sa.Column('position', sa.Integer(), nullable=False),
-    sa.Column('kind', sa.String(length=10), nullable=False),
-    sa.Column('status', sa.String(length=20), nullable=False),
-    sa.Column('branch_id', sa.Integer(), nullable=True),
-    sa.Column('depth', sa.Integer(), nullable=False),
-    sa.ForeignKeyConstraint(['branch_id'], ['branches.id'], ),
-    sa.ForeignKeyConstraint(['goal_id'], ['goals.id'], ),
-    sa.PrimaryKeyConstraint('id')
-    )
-    op.create_table('question_pools',
-    sa.Column('concept_id', sa.String(length=40), nullable=False),
-    sa.Column('level', sa.String(length=20), nullable=False),
-    sa.Column('questions', sa.JSON(), nullable=False),
-    sa.Column('served_by', sa.String(length=40), nullable=False),
-    sa.PrimaryKeyConstraint('concept_id', 'level')
-    )
+    # Parents first: Postgres checks foreign-key targets at CREATE time (SQLite does not). The path_items <->
+    # branches cycle gets its path_items.branch_id key after both tables exist (SQLite: inline, as before).
+    sqlite = op.get_bind().dialect.name == "sqlite"
     op.create_table('users',
     sa.Column('id', sa.Integer(), nullable=False),
     sa.Column('name', sa.String(length=80), nullable=False),
@@ -72,6 +38,43 @@ def upgrade() -> None:
     sa.Column('plan_source', sa.String(length=40), nullable=False),
     sa.Column('plan_rationale', sa.String(length=1000), nullable=False),
     sa.ForeignKeyConstraint(['user_id'], ['users.id'], ),
+    sa.PrimaryKeyConstraint('id')
+    )
+    op.create_table('module_content',
+    sa.Column('concept_id', sa.String(length=40), nullable=False),
+    sa.Column('content', sa.JSON(), nullable=False),
+    sa.Column('served_by', sa.String(length=40), nullable=False),
+    sa.PrimaryKeyConstraint('concept_id')
+    )
+    op.create_table('question_pools',
+    sa.Column('concept_id', sa.String(length=40), nullable=False),
+    sa.Column('level', sa.String(length=20), nullable=False),
+    sa.Column('questions', sa.JSON(), nullable=False),
+    sa.Column('served_by', sa.String(length=40), nullable=False),
+    sa.PrimaryKeyConstraint('concept_id', 'level')
+    )
+    op.create_table('path_items',
+    sa.Column('id', sa.Integer(), nullable=False),
+    sa.Column('goal_id', sa.Integer(), nullable=False),
+    sa.Column('concept_id', sa.String(length=40), nullable=False),
+    sa.Column('title', sa.String(length=120), nullable=False),
+    sa.Column('position', sa.Integer(), nullable=False),
+    sa.Column('kind', sa.String(length=10), nullable=False),
+    sa.Column('status', sa.String(length=20), nullable=False),
+    sa.Column('branch_id', sa.Integer(), nullable=True),
+    sa.Column('depth', sa.Integer(), nullable=False),
+    *([sa.ForeignKeyConstraint(['branch_id'], ['branches.id'], )] if sqlite else []),
+    sa.ForeignKeyConstraint(['goal_id'], ['goals.id'], ),
+    sa.PrimaryKeyConstraint('id')
+    )
+    op.create_table('branches',
+    sa.Column('id', sa.Integer(), nullable=False),
+    sa.Column('goal_id', sa.Integer(), nullable=False),
+    sa.Column('parent_item_id', sa.Integer(), nullable=False),
+    sa.Column('depth', sa.Integer(), nullable=False),
+    sa.Column('status', sa.String(length=20), nullable=False),
+    sa.ForeignKeyConstraint(['goal_id'], ['goals.id'], ),
+    sa.ForeignKeyConstraint(['parent_item_id'], ['path_items.id'], ),
     sa.PrimaryKeyConstraint('id')
     )
     op.create_table('test_attempts',
@@ -107,9 +110,13 @@ def upgrade() -> None:
     sa.ForeignKeyConstraint(['goal_id'], ['goals.id'], ),
     sa.PrimaryKeyConstraint('id')
     )
+    if not sqlite:
+        op.create_foreign_key("path_items_branch_id_fkey", "path_items", "branches", ["branch_id"], ["id"])
 
 
 def downgrade() -> None:
-    for table in ("certificates", "test_attempts", "mastery", "goals", "users", "question_pools", "path_items",
-                  "module_content", "branches"):
+    if op.get_bind().dialect.name != "sqlite":
+        op.drop_constraint("path_items_branch_id_fkey", "path_items", type_="foreignkey")
+    for table in ("certificates", "test_attempts", "mastery", "branches", "path_items", "goals", "users",
+                  "question_pools", "module_content"):
         op.drop_table(table)

@@ -20,13 +20,14 @@ falls back to its fixed rules; the LLM never grades. The app works fully without
 questions in `backend/app/data/question_bank.json`, standard path). Spec: `docs/SPEC.md`. Milestones: `docs/TASKS.md`.
 
 ## Requirements
-Python 3.10+ and Node 20+ with npm (developed on Python 3.13 and Node 20.19). No Docker, database server or API key required.
+Python 3.10+ and Node 20+ with npm (developed on Python 3.13 and Node 20.19). No Docker, database server or API key required
+for development; for a server see [Deploy](#deploy).
 
 ## Setup
 Windows (PowerShell), from the repo root:
 ```powershell
 python -m venv .venv
-.venv\Scripts\python -m pip install -r backend\requirements.txt
+.venv\Scripts\python -m pip install -r backend\requirements-dev.txt
 cd frontend; npm install; cd ..
 Copy-Item .env.example .env        # optional; mock mode is the default without it
 ```
@@ -243,6 +244,29 @@ priority (`must_have` = core, `nice_to_have` = optional), `kind` (`topic` | `pro
 - **Provider check:** `.venv\Scripts\python scripts\check_providers.py` lists which configured models exist and sends one
   tiny JSON request to each (`--provider groq`, `--no-probe`, `--free` for OpenRouter's free JSON models). Run it when a
   model starts failing, then update `providers.yaml`.
+
+## Deploy
+One container serves the API and the built frontend (`Dockerfile`, `docker-compose.yml`). On the server:
+```sh
+cp .env.example .env    # then set at least: APP_ENV=production, PUBLIC_BASE_URL, ADMIN_EMAILS, LLM_MODE + keys
+docker compose up -d --build            # http://<server>:8000, data (SQLite, role packs) in the "appdata" volume
+docker compose logs -f app              # "setup:" lines name risky settings
+```
+- **HTTPS is required** for sign-in in production (session cookies are `Secure`). Put a TLS proxy in front, e.g. Caddy:
+  `learn.example.com { reverse_proxy localhost:8000 }`, and set `FORWARDED_ALLOW_IPS` to the proxy's address.
+- **Test on Postgres:** `docker run -d --name aai-pg -e POSTGRES_PASSWORD=test -e POSTGRES_USER=test -e POSTGRES_DB=test -p 55432:5432 postgres:16-alpine`,
+  then from `backend/`: `TEST_DATABASE_URL=postgresql+psycopg://test:test@127.0.0.1:55432/test pytest -q` (HTTP tests +
+  a migration round-trip run on it; ~4 min).
+- **Postgres** (optional): set `POSTGRES_PASSWORD` and `DATABASE_URL_DOCKER=postgresql+psycopg://adaptiveai:<password>@postgres:5432/adaptiveai`
+  in `.env`, then `docker compose --profile postgres up -d --build`. Migrations run at start for both databases.
+- **One worker only:** background jobs (roadmap builds, questions, lessons) and the sign-in throttle run inside the API
+  process. Scale up the machine, not the worker count.
+- **Backups:** SQLite: copy `/data/adaptiveai.db` from the volume while the app is stopped (or `sqlite3 .backup`);
+  Postgres: `docker compose exec postgres pg_dump -U adaptiveai adaptiveai > backup.sql`. Back up `/data/learned`
+  (role packs) too.
+- **Admins:** the emails in `ADMIN_EMAILS` see the whole app's AI usage. Sign up with one of them.
+- `LLM_TRACE` is off in the image (prompts can contain learners' goal text); turn it on only to debug.
+- Health: `GET /health` (also used by the container healthcheck). API docs (`/docs`) are off in production.
 
 ## Demo script (acceptance A-E, mock mode)
 To keep your normal database untouched, use a separate demo database in **both** terminals before starting:
