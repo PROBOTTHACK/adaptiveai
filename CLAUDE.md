@@ -10,11 +10,11 @@ Full spec: `docs/SPEC.md` (read once per session, only the parts you need). Mile
 
 ## Scope (do not exceed; if something seems to need more, ask)
 IN: email + password accounts (user decision 2026-12-11), goal+deadline, diagnostic, path, modules, tests, branch/merge, pacing, certificate (PDF + verify), simple UI.
-OUT: JWT, OAuth, password-reset email, Redis, vector DB, rate-limit engine, provider key rotation, YouTube API,
+OUT: JWT, OAuth, password-reset email, multiple workers, Redis, vector DB, rate-limit engine, provider key rotation, YouTube API,
 clarifying questions, gamification, proctoring, more subjects.
 
 ## Stack
-FastAPI + SQLAlchemy (SQLite; Alembic migrations in `backend/migrations/`, tests use `create_all`) in `backend/`; React + Vite + Tailwind in `frontend/`; reportlab for PDF; httpx for LLM.
+FastAPI + SQLAlchemy (SQLite default, Postgres supported via psycopg; Alembic migrations in `backend/migrations/`, tests use `create_all`) in `backend/`; React + Vite + Tailwind in `frontend/`; reportlab for PDF; httpx for LLM.
 
 ## Rules
 1. Grading and state transitions (pass/fail/branch/merge) are plain deterministic Python in `backend/app/engine/`; the
@@ -37,7 +37,7 @@ FastAPI + SQLAlchemy (SQLite; Alembic migrations in `backend/migrations/`, tests
 
 ## Commands
 `make test` (backend + frontend unit tests) · `make check` · `make verify` (= `scripts/test_all.py`: tests + data check + build)
-· `make api` (uvicorn, 1 worker) · `make web` (vite dev) · `LLM_MODE=mock` is the default.
+· `make api` (uvicorn, 1 worker) · `docker compose up -d --build` (deploy) · `make web` (vite dev) · `LLM_MODE=mock` is the default.
 Windows without Make: `.venv\Scripts\python scripts\test_all.py` (see README for the rest).
 
 ## Current status
@@ -107,7 +107,9 @@ Windows without Make: `.venv\Scripts\python scripts\test_all.py` (see README for
   - [x] M10b (branch `feature/m10b-role-packs`): role packs: ready topics, versions/refresh, pre-warm, promote, backfill.
   - [x] Auth (branch `feature/auth`): email + password, server sessions (Alembic `0013`, `auth.py`,
     `auth_routes.py`), admin-only whole-app usage, `scripts/claim_user.py`. Tests sign in with `conftest.sign_in`.
-    Next: production readiness.
+  - [x] Production (branch `feature/production`): Docker image + compose (API serves the built frontend, `/api`
+    prefix), security headers, JSON 500, `/health` DB check, Postgres via `psycopg`, pinned requirements. README "Deploy".
+    Next: user merges the branches in order and checks in the browser; then backlog in `docs/NEXT.md`.
 - Gotchas: `make` not installed on Windows -> `.venv\Scripts\python scripts\test_all.py`. Only the newest attempt
   is submittable (409 otherwise). SPEC §7 notes: 100-350-word summary tolerance, only LLM lessons cached, live calls are synchronous
   (90s budget). Debug a live build with `scripts/llm_trace.py --goal N --failed`. `.env` lives at the repo root, values unquoted, read at API start. `DATABASE_URL` is relative to the API's cwd

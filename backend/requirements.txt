@@ -1,9 +1,12 @@
-fastapi
-uvicorn
-sqlalchemy
-pydantic
-httpx
-reportlab
-pyyaml
-alembic
-pytest
+# Pinned to the versions the test suite runs on. Upgrade on purpose, then run scripts/test_all.py.
+fastapi==0.143.2
+starlette==1.8.0
+uvicorn==0.54.0
+sqlalchemy==2.1.4
+pydantic==2.14.1
+httpx==0.28.1
+reportlab==5.0.1
+pyyaml==6.0.3
+alembic==1.20.1
+# Postgres support (DATABASE_URL=postgresql+psycopg://...); SQLite needs nothing extra
+psycopg[binary]==3.3.10
