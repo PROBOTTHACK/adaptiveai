@@ -65,8 +65,8 @@ Known wart: commit `aa8987f` (branch 1) repeats the message of the commit before
    - browser check: Why drawer, AI usage, Ask box, daily limits
    - one live run with Groq + Gemini
 2. **Fixes** from that check, if any.
-3. **M10a, anti-gaming hard pool:** after 3 topics tested out in a row, the next diagnostic uses hard questions only.
-   Needs a `difficulty` tag on topic questions.
+3. ~~M10a, anti-gaming hard pool~~ done on `feature/m10a-hard-pool` (merge after `feature/polish-1`). Browser
+   check: test out of 3 MERN topics; the 4th topic's diagnostic card says it uses harder questions.
 4. **M10b, role-pack quality:** versions, refresh, `--promote`, minimum questions per topic, pre-warm, backfill old
    roadmaps.
 5. **M10c, live smoke tests:** `pytest -m live`, run by the user, plus a weekly provider check.

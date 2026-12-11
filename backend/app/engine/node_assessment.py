@@ -1,7 +1,7 @@
 """Roadmap topic rules (FULL_SPEC section 3, M6): unlocks, diagnostic/gate composition, grading, outcomes. Pure Python.
 
 A topic is a dict {key, kind, priority, prereqs: [key], subtopics: [{key, title}]}. Questions are bank-format dicts
-{id, subtopic, question, options, correct_index, explanation} (+ `review: True` and `node_key` for the gate's
+{id, subtopic, question, options, correct_index, explanation, difficulty?} (+ `review: True` and `node_key` for the gate's
 spaced-review question). No LLM here; agents only supply question pools.
 """
 import random
@@ -15,6 +15,8 @@ DIAG_SUBTOPIC_FLOOR = 0.4  # ...with no subtopic below this
 DIAG_PARTIAL = 0.5        # diagnostic score for a partial skip (only weak subtopics stay)
 WEAK_BELOW = 0.75         # a subtopic scoring below this is weak
 DIAG_MIN, DIAG_MAX = 6, 8
+HARD_STREAK = 3           # this many topics tested out in a row -> the next diagnostic is hard (FULL_SPEC 3)
+DIFFICULTIES = ("easy", "medium", "hard")
 GATE_SIZE = config.TEST_SIZE
 GATE_PASS = config.PASS_OVERALL
 
@@ -46,12 +48,35 @@ def _with_shuffled_options(q: dict, rng: random.Random) -> dict:
     return {**q, "options": [q["options"][i] for i in order], "correct_index": order.index(q["correct_index"])}
 
 
-def build_diagnostic(pool: list[dict], subtopic_keys: list[str], rng: random.Random | None = None) -> list[dict]:
-    """6-8 questions taking turns across subtopics, so every subtopic with questions is covered."""
+def difficulty_of(q: dict) -> str:
+    """A question's difficulty; untagged questions count as medium."""
+    return q.get("difficulty") if q.get("difficulty") in DIFFICULTIES else "medium"
+
+
+def skip_streak(outcomes: list[str | None]) -> int:
+    """How many of the newest diagnostics (newest first) ended `skipped` in a row."""
+    n = 0
+    for o in outcomes:
+        if o != "skipped":
+            break
+        n += 1
+    return n
+
+
+def hard_mode(outcomes: list[str | None]) -> bool:
+    return skip_streak(outcomes) >= HARD_STREAK
+
+
+def build_diagnostic(pool: list[dict], subtopic_keys: list[str], rng: random.Random | None = None,
+                     hard: bool = False) -> list[dict]:
+    """6-8 questions taking turns across subtopics, so every subtopic with questions is covered. `hard`: within each
+    subtopic hard questions are drawn first (the rest only top up when there are not enough hard ones)."""
     rng = rng or random.Random()
     by_sub = {k: [q for q in pool if q["subtopic"] == k] for k in subtopic_keys}
     for qs in by_sub.values():
         rng.shuffle(qs)
+        if hard:  # pop() takes from the end: hard questions go last
+            qs.sort(key=lambda q: difficulty_of(q) == "hard")
     want = min(len(pool), max(DIAG_MIN, min(DIAG_MAX, 2 * len(subtopic_keys))))
     picked: list[dict] = []
     while len(picked) < want and any(by_sub.values()):

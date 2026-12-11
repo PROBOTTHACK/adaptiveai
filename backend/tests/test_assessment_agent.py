@@ -68,6 +68,8 @@ def test_generated_questions_are_verified_blind_by_another_provider(monkeypatch)
     assert gen_schema == "NodeQuestionSet" and "1. The event loop" in gen_prompt and "Promises & async" in gen_prompt
     assert ver_schema == "BlindAnswers" and "groq" not in ver_providers
     assert "Explanation" not in ver_prompt and "correct_index" not in ver_prompt
+    assert sum(q["difficulty"] == "hard" for q in res.data) == 4 and "difficulty" not in ver_prompt  # M10a
+    assert "at least 5 are hard" in gen_prompt
 
 
 def test_blind_mismatches_are_dropped(monkeypatch):
@@ -141,3 +143,8 @@ def test_banks_pass_the_lint(template):
         keys = [f"s{i}" for i in range(len(n["subtopics"]))]
         qs = assessment.bank_for(template, n["key"])
         assert len(assessment.lint(qs, keys)) == len(qs) >= 5 and {q["subtopic"] for q in qs} == set(keys)
+
+
+def test_lint_rejects_an_unknown_difficulty():
+    assert assessment.lint_question(bankq(difficulty="hard"), ["s0"]) is None
+    assert "difficulty" in assessment.lint_question(bankq(difficulty="brutal"), ["s0"])

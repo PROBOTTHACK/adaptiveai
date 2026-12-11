@@ -102,7 +102,9 @@ Windows without Make: `.venv\Scripts\python scripts\test_all.py` (see README for
     `check_providers.py`, live = Groq + Gemini) -> `feature/full-m9b-intent` ("Ask AdaptiveAI" intent router) ->
     `feature/full-daily-caps` (`llm/caps.py` free-tier daily limits) -> `feature/polish-1` (small UI polish + handoff).
     Automated: 682 backend + 132 frontend tests, data check, build green. Not browser-verified.
-    Next: M10a anti-gaming hard pool (`docs/NEXT.md`).
+  - [x] M10a (branch `feature/m10a-hard-pool`, on top of polish-1): anti-gaming hard pool, `difficulty` on questions,
+    `hard_pool` decision. Automated: 691 backend + 132 frontend tests, data check, build green. Not browser-verified.
+    Next: M10b role-pack quality (`docs/NEXT.md`).
 - Gotchas: `make` not installed on Windows -> `.venv\Scripts\python scripts\test_all.py`. Only the newest attempt
   is submittable (409 otherwise). SPEC §7 notes: 100-350-word summary tolerance, only LLM lessons cached, live calls are synchronous
   (90s budget). Debug a live build with `scripts/llm_trace.py --goal N --failed`. `.env` lives at the repo root, values unquoted, read at API start. `DATABASE_URL` is relative to the API's cwd
