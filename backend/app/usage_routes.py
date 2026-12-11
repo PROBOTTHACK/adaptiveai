@@ -14,6 +14,7 @@ from app.db import get_db
 from app.engine import usage
 from app.llm import caps, counter, router as llm_router
 from app.models import AgentRun, Goal, LlmRequest, User
+from app import auth
 from app.routers import current_user
 
 router = APIRouter()
@@ -69,6 +70,8 @@ def get_usage(days: int = 7, goal: int | None = None, scope: str = "mine", user:
     days = max(1, min(days, 90))
     if scope not in ("mine", "all"):
         raise HTTPException(422, "scope must be mine or all")
+    if scope == "all" and goal is None and not auth.is_admin(user):
+        raise HTTPException(403, "Only admins (ADMIN_EMAILS) can see the whole app's AI usage.")
     ids: list[int] | None = list(db.scalars(select(Goal.id).where(Goal.user_id == user.id)))
     if goal is not None:
         if goal not in ids:

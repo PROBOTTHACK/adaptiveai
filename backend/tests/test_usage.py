@@ -68,9 +68,12 @@ def test_requests_summary_per_model_per_provider_and_total():
                              {"day": "2026-12-10", "requests": 3, "ok": 0, "invalid": 0, "failed": 3}]
 
 
-def test_usage_endpoint_scopes_mine_goal_and_whole_app(api):
+def test_usage_endpoint_scopes_mine_goal_and_whole_app(api, monkeypatch):
+    from app import config
+    monkeypatch.setattr(config, "ADMIN_EMAILS", {"ada@example.com"})  # the whole app is admin-only
     client, make = api
     h, other = login(client), login(client, "bob")
+    assert client.get("/usage", headers=other, params={"scope": "all"}).status_code == 403
     mine = roadmap(client, h).json()["goal"]["id"]
     theirs = roadmap(client, other).json()["goal"]["id"]
     now = datetime.now(timezone.utc)
@@ -108,7 +111,7 @@ def test_usage_without_the_requests_table_reports_not_recording(api):
     with make() as s:
         s.execute(text("DROP TABLE llm_requests"))
         s.commit()
-    out = client.get("/usage", headers=h, params={"scope": "all"})
+    out = client.get("/usage", headers=h)
     assert out.status_code == 200
     body = out.json()
     assert body["recording"] is False and body["requests"]["totals"]["requests"] == 0

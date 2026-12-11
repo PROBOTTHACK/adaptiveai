@@ -10,7 +10,8 @@
 - `scripts/check_data.py` validates both files (acyclic graph, 5 valid questions per concept). Run `make check`.
 
 ## 2. User flow
-1. **Login by name**: POST /login {name} -> get-or-create user, returns `user_id` (client sends `X-User-Id`). No passwords.
+1. **Sign in** (changed 2026-12-11, DECISIONS "Auth"): POST /auth/register {email, password, name} or POST /auth/login
+   {email, password}; the server sets an HttpOnly session cookie (`Authorization: Bearer` also accepted).
 2. **Goal**: choose `cluster_id`, `deadline` (date), `weekly_hours`, optional `profile {level beginner|intermediate|advanced,
    background, aims}`. Target concepts = cluster concepts + all their transitive prereqs.
 3. **Diagnostic**: 1 random question per target concept. Correct -> concept `confidence=1.0` (skipped from path, `mastered=true`);
@@ -76,8 +77,8 @@ ModuleContent(concept_id PK, content JSON, served_by) · TestAttempt(id, item_id
 overall, concept_scores JSON, passed, created_at) · Certificate(id, user_id, goal_id, cluster_id, public_id, issued_at).
 Diagnostic questions are stored on Goal (`diagnostic` JSON, server-side) so submit can grade them.
 
-## 6. API (JSON; header `X-User-Id`; never expose `correct_index` before submit)
-- POST /login {name} · GET /clusters · GET /goals (the user's goals, newest first)
+## 6. API (JSON; session cookie or Bearer token; never expose `correct_index` before submit)
+- POST /auth/register · POST /auth/login · POST /auth/logout · GET /auth/me · GET /clusters · GET /goals (the user's goals, newest first)
 - POST /goals {cluster_id, deadline, weekly_hours, profile?} -> goal + diagnostic questions (answers stripped)
 - POST /goals/{id}/diagnostic {answers:{question_id:index}} -> confidences + created path
 - GET /goals/{id}/path -> items grouped (main + branches with parent), pacing, progress, certificates

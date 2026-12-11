@@ -101,7 +101,7 @@ def test_job_endpoint_ownership_and_building_state(api):
     client, make = api
     h = login(client)
     with make() as s:  # a build that hasn't run yet
-        user_id = int(h["X-User-Id"])
+        user_id = int(h["X-Test-User-Id"])
         goal = Goal(user_id=user_id, cluster_id="custom", deadline=date(2027, 6, 1), weekly_hours=10, kind="roadmap",
                     goal_text=AI_GOAL, diagnostic=[], curriculum_status="building")
         s.add(goal)

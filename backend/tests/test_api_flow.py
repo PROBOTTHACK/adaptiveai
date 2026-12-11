@@ -8,6 +8,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.db import get_db, init_db
+from conftest import sign_in
 from app.engine import graph
 from app.main import app
 
@@ -31,8 +32,7 @@ def client():
 
 
 def login(client, name="ada") -> dict:
-    uid = client.post("/login", json={"name": name}).json()["user_id"]
-    return {"X-User-Id": str(uid)}
+    return sign_in(client, name)
 
 
 def answer(questions, wrong=()) -> dict:
@@ -127,10 +127,10 @@ def test_attempt_started_before_branch_is_stale_after_merge(client):
 
 
 def test_auth_and_ownership(client):
-    assert client.get("/goals").status_code == 422  # header missing
-    assert client.get("/goals", headers={"X-User-Id": "999"}).status_code == 401
+    assert client.get("/goals").status_code == 401  # not signed in
+    assert client.get("/goals", headers={"Authorization": "Bearer nope"}).status_code == 401
     h1, h2 = login(client, "ada"), login(client, "bob")
-    assert login(client, "ada") == h1  # get-or-create
+    assert login(client, "ada")["X-Test-User-Id"] == h1["X-Test-User-Id"]  # same account, new session
     goal_id, diag = react_goal(client, h1)
     assert client.get(f"/goals/{goal_id}/path", headers=h2).status_code == 404
     assert client.get(f"/items/{diag['path']['items'][0]['id']}/module", headers=h2).status_code == 404

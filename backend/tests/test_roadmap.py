@@ -10,6 +10,7 @@ from app import config, llm
 from app.agents import curriculum
 from app.llm import router
 from app.models import AgentRun, Goal
+from conftest import sign_in
 
 AI_GOAL = "I want to be an AI Engineer in 3 months"
 BAD_SYNTH = json.loads((router.FIXTURES_DIR / "bad" / "skill_synthesis.json").read_text("utf-8"))
@@ -18,7 +19,7 @@ PROVIDER = {"name": "fake", "base_url": "https://fake.test/v1", "key_env": "FAKE
 
 
 def login(client, name="ada"):
-    return {"X-User-Id": str(client.post("/login", json={"name": name}).json()["user_id"])}
+    return sign_in(client, name)
 
 
 def roadmap(client, h, text=AI_GOAL, **extra):

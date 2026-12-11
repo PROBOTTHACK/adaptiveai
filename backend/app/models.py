@@ -12,9 +12,30 @@ def _now() -> datetime:
 
 
 class User(Base):
+    """A learner. Accounts made since the auth change sign in with email + password (`name` = the email then);
+    older name-only rows have no email and can't sign in until `scripts/claim_user.py` gives them one."""
     __tablename__ = "users"
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(80), unique=True)
+    email: Mapped[str | None] = mapped_column(String(254), nullable=True, unique=True, index=True)
+    password_hash: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    display_name: Mapped[str] = mapped_column(String(80), default="", server_default="")
+    created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=_now)
+
+    @property
+    def shown_name(self) -> str:
+        return self.display_name or self.name
+
+
+class AuthSession(Base):
+    """A signed-in browser or client: only the token's sha256 is stored, so a leaked database holds no usable token."""
+    __tablename__ = "sessions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class Goal(Base):

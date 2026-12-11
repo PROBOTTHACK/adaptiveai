@@ -64,6 +64,7 @@ REVISION_TABLES: list[tuple[str, set[str]]] = [
     ("0010", {"learner_signals"}),
     ("0011", {"certificates.title"}),
     ("0012", {"llm_requests"}),
+    ("0013", {"users.email", "users.password_hash", "users.display_name", "users.created_at", "sessions"}),
 ]
 
 

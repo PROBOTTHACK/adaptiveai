@@ -24,15 +24,30 @@ _load_env(ROOT / ".env")
 LLM_MODE = os.getenv("LLM_MODE", "mock")
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./adaptiveai.db")
 # Budget guard (FULL_SPEC section 9): LLM calls per goal per UTC day; above it the deterministic fallback is used.
+GOAL_DAILY_LLM_CALLS = int(os.getenv("GOAL_DAILY_LLM_CALLS", "60"))
 # M10b: LLM calls per UTC day for filling a new role pack's questions in the background (not any learner's budget)
 PACK_PREWARM_DAILY = int(os.getenv("PACK_PREWARM_DAILY", "40"))
-GOAL_DAILY_LLM_CALLS = int(os.getenv("GOAL_DAILY_LLM_CALLS", "60"))
 # LLM trace (llm/trace.py): one JSON line per provider request with prompts and responses; local dev aid.
 LLM_TRACE = os.getenv("LLM_TRACE", "1").strip().lower() not in ("0", "false", "no", "off", "")
 LLM_TRACE_FILE = os.getenv("LLM_TRACE_FILE", str(ROOT / "backend" / "logs" / "llm_trace.jsonl"))
 # Role packs (role_packs.py): what the AI designed for roles without a hand-written template, saved and reused.
 LEARNED_DIR = os.getenv("LEARNED_DIR", str(ROOT / "backend" / "learned"))
 PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "")  # optional frontend origin for absolute verify links (SPEC section 10)
+
+# Deployment + accounts. APP_ENV=production turns on secure cookies, hides /docs and checks the setup at start.
+APP_ENV = os.getenv("APP_ENV", "development").strip().lower()
+PRODUCTION = APP_ENV == "production"
+
+
+def _flag(name: str, default: bool) -> bool:
+    raw = os.getenv(name)
+    return default if raw is None or not raw.strip() else raw.strip().lower() in ("1", "true", "yes", "on")
+
+
+COOKIE_SECURE = _flag("COOKIE_SECURE", PRODUCTION)  # HTTPS-only session cookie (needs TLS in front of the app)
+SESSION_DAYS = int(os.getenv("SESSION_DAYS", "30"))
+# Emails allowed to see app-wide AI usage (comma separated, case ignored)
+ADMIN_EMAILS = {e.strip().lower() for e in os.getenv("ADMIN_EMAILS", "").split(",") if e.strip()}
 
 # Grading (SPEC section 3)
 PASS_OVERALL = 0.7        # overall score needed to pass

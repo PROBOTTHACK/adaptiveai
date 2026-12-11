@@ -1,4 +1,5 @@
 import os
+import re
 import random
 from datetime import date, timedelta
 
@@ -25,6 +26,30 @@ def no_real_provider_keys(monkeypatch, request):
     monkeypatch.delenv("SEARCH_API_KEY", raising=False)
     for p in llm.load_providers():
         monkeypatch.delenv(p["key_env"], raising=False)
+
+
+@pytest.fixture(autouse=True)
+def fast_passwords(monkeypatch):
+    """Cheap scrypt settings in tests (the stored hash records its own parameters) and a fresh sign-in throttle."""
+    from app import auth
+    monkeypatch.setattr(auth, "SCRYPT", {"n": 2 ** 4, "r": 8, "p": 1})
+    auth.reset_throttle()
+
+
+PASSWORD = "correct horse battery"
+
+
+def sign_in(client, name="ada") -> dict:
+    """Register `<name>@example.com` (or sign in when it exists) and return a Bearer header. Cookies are cleared so
+    each request authenticates only with the header it sends (tests mix several users on one client)."""
+    slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "user"
+    body = {"email": f"{slug}@example.com", "password": PASSWORD}
+    r = client.post("/auth/register?token=1", json={**body, "name": name})
+    if r.status_code == 409:
+        r = client.post("/auth/login?token=1", json=body)
+    assert r.status_code in (200, 201), r.text
+    client.cookies.clear()
+    return {"Authorization": f"Bearer {r.json()['token']}", "X-Test-User-Id": str(r.json()["user_id"])}
 
 
 @pytest.fixture(autouse=True)
@@ -136,7 +161,7 @@ def http_answers(questions, wrong=()) -> dict:
 
 def api_goal(client, cluster, known, name="ada"):
     """Log in, create a goal and answer its diagnostic correctly exactly for `known`. Returns (headers, goal_id, items)."""
-    h = {"X-User-Id": str(client.post("/login", json={"name": name}).json()["user_id"])}
+    h = sign_in(client, name)
     body = client.post("/goals", headers=h, json={"cluster_id": cluster, "weekly_hours": 5,
                                                   "deadline": (date.today() + timedelta(days=30)).isoformat()}).json()
     wrong = {q["concept_id"] for q in body["diagnostic"]} - set(known)

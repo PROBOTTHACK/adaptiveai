@@ -131,5 +131,5 @@ def test_usage_endpoint_lists_limits_for_providers_with_a_key(api, monkeypatch):
     client, _ = api
     monkeypatch.setattr(llm, "load_providers", lambda path=None: [A, B])
     monkeypatch.delenv("B_KEY")
-    limits = client.get("/usage", headers=login(client), params={"scope": "all"}).json()["limits"]
+    limits = client.get("/usage", headers=login(client)).json()["limits"]
     assert [(x["provider"], x["model"], x["cap"]) for x in limits] == [("a", "m1", 2), ("a", "m2", None)]

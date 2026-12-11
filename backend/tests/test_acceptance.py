@@ -67,7 +67,7 @@ def test_D_mastering_react_issues_a_certificate_that_verifies(api):
     assert body["outcome"] == "goal_completed"
     [cert] = body["new_certificates"]
     assert cert["cluster_id"] == "react"
-    v = client.get(f"/verify/{cert['public_id']}").json()  # public: no X-User-Id header
+    v = client.get(f"/verify/{cert['public_id']}").json()  # public: no sign-in
     assert v["valid"] is True and v["holder"] == "ada" and v["cluster_id"] == "react"
     pdf = client.get(f"/certificates/{cert['public_id']}/pdf")
     assert pdf.status_code == 200 and pdf.headers["content-type"] == "application/pdf" and pdf.content.startswith(b"%PDF")

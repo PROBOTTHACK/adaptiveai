@@ -1,6 +1,6 @@
 """Seed a demo learner: React goal with js_* + html_basics skipped by the diagnostic.
 
-Then log in as "demo" and fail the "Data Fetching in React" test on the Fetch API questions -> js_fetch branch.
+Then sign in as demo@example.com / demo-password (development only) and fail the "Data Fetching in React" test on the Fetch API questions -> js_fetch branch.
 Usage (repo root): .venv/Scripts/python scripts/seed_demo.py   (uses the same DB as `make api`)
 
 --behind (M8b, demo F): also a MERN roadmap for "demo" that started 10 weeks ago, 4 weeks before its deadline, with
@@ -20,7 +20,7 @@ from sqlalchemy import select  # noqa: E402
 
 from app.db import SessionLocal, migrate  # noqa: E402
 from app.engine.path_builder import create_goal, submit_diagnostic  # noqa: E402
-from app import jobs  # noqa: E402
+from app import auth, config, jobs  # noqa: E402
 from app.agents import orchestrator  # noqa: E402
 from app.models import Curriculum, Goal, LearnerSignal, User  # noqa: E402
 from app.node_flow import ensure_states  # noqa: E402
@@ -60,7 +60,8 @@ def seed_behind(db, user: User) -> None:
     db.commit()
     print(f"Seeded roadmap goal {goal.id} for '{NAME}': 10 weeks in, behind for a week. Open it to see the re-plan.")
 
-NAME = "demo"
+NAME = "demo"  # the name-only account of older seeds
+DEMO_EMAIL, DEMO_PASSWORD = "demo@example.com", "demo-password"  # development only
 KNOWN = {"js_basics", "js_functions", "js_async", "js_fetch", "html_basics"}
 
 
@@ -68,13 +69,18 @@ def main() -> None:
     args = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     args.add_argument("--behind", action="store_true", help="also seed a roadmap that is behind (demo F)")
     behind = args.parse_args().behind
+    if config.PRODUCTION:
+        sys.exit("seed_demo.py makes an account with a published password: not in APP_ENV=production.")
     migrate()
     with SessionLocal() as db:
-        user = db.scalar(select(User).where(User.name == NAME))
+        user = db.scalar(select(User).where((User.email == DEMO_EMAIL) | (User.name == NAME)))
         if user is None:
-            user = User(name=NAME)
+            user = User(name=DEMO_EMAIL)
             db.add(user)
-            db.flush()
+        if not user.email:  # also upgrades a name-only "demo" from before email sign-in
+            user.email, user.display_name = DEMO_EMAIL, "Demo"
+            user.password_hash = auth.hash_password(DEMO_PASSWORD)
+        db.flush()
         goal = db.scalar(select(Goal).where(Goal.user_id == user.id, Goal.cluster_id == "react"))
         if goal is None:
             goal = create_goal(db, user.id, "react", date.today() + timedelta(days=21), 6)

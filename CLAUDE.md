@@ -9,8 +9,8 @@ Full spec: `docs/SPEC.md` (read once per session, only the parts you need). Mile
 `archive_full_spec/` is the old big spec. DO NOT read it unless I ask.
 
 ## Scope (do not exceed; if something seems to need more, ask)
-IN: name-only login, goal+deadline, diagnostic, path, modules, tests, branch/merge, pacing, certificate (PDF + verify), simple UI.
-OUT: JWT/passwords, Docker, Postgres, Redis, vector DB, rate-limit engine, provider key rotation, YouTube API,
+IN: email + password accounts (user decision 2026-12-11), goal+deadline, diagnostic, path, modules, tests, branch/merge, pacing, certificate (PDF + verify), simple UI.
+OUT: JWT, OAuth, password-reset email, Redis, vector DB, rate-limit engine, provider key rotation, YouTube API,
 clarifying questions, gamification, proctoring, more subjects.
 
 ## Stack
@@ -105,7 +105,9 @@ Windows without Make: `.venv\Scripts\python scripts\test_all.py` (see README for
   - [x] M10a (branch `feature/m10a-hard-pool`, on top of polish-1): anti-gaming hard pool, `difficulty` on questions,
     `hard_pool` decision. Automated: 691 backend + 132 frontend tests, data check, build green. Not browser-verified.
   - [x] M10b (branch `feature/m10b-role-packs`): role packs: ready topics, versions/refresh, pre-warm, promote, backfill.
-    Next: email + password auth, then production readiness.
+  - [x] Auth (branch `feature/auth`): email + password, server sessions (Alembic `0013`, `auth.py`,
+    `auth_routes.py`), admin-only whole-app usage, `scripts/claim_user.py`. Tests sign in with `conftest.sign_in`.
+    Next: production readiness.
 - Gotchas: `make` not installed on Windows -> `.venv\Scripts\python scripts\test_all.py`. Only the newest attempt
   is submittable (409 otherwise). SPEC §7 notes: 100-350-word summary tolerance, only LLM lessons cached, live calls are synchronous
   (90s budget). Debug a live build with `scripts/llm_trace.py --goal N --failed`. `.env` lives at the repo root, values unquoted, read at API start. `DATABASE_URL` is relative to the API's cwd
