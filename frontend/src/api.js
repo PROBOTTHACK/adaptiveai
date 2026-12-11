@@ -1,4 +1,5 @@
-// Single API module (SPEC section 8). All calls go through the Vite /api proxy.
+// Single API module (SPEC section 8). All calls go to /api (the Vite proxy in development, the API itself in a deploy).
+// Sign-in is an HttpOnly session cookie set by the server; `session` only remembers who is shown (never a secret).
 const BASE = "/api";
 
 export const session = {
@@ -12,13 +13,12 @@ export const busyRetry = { waitMs: 2000, tries: 2 };
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function request(path, { method = "GET", body, signal } = {}) {
-  const user = session.get();
   const headers = { "Content-Type": "application/json" };
-  if (user) headers["X-User-Id"] = String(user.user_id);
-  let res = await fetch(BASE + path, { method, headers, body: body && JSON.stringify(body), signal });
+  const credentials = "same-origin";
+  let res = await fetch(BASE + path, { method, headers, credentials, body: body && JSON.stringify(body), signal });
   for (let i = 0; method === "GET" && res.status === 503 && i < busyRetry.tries; i++) {
     await pause(busyRetry.waitMs);
-    res = await fetch(BASE + path, { method, headers, signal });
+    res = await fetch(BASE + path, { method, headers, credentials, signal });
   }
   const data = await res.json().catch(() => null);
   if (!res.ok) {
@@ -37,7 +37,10 @@ export const verifyUrl = (cert) =>
   /^https?:\/\//.test(cert.verify_url ?? "") ? cert.verify_url : `${window.location.origin}/verify/${encodeURIComponent(cert.public_id)}`;
 
 export const api = {
-  login: (name) => request("/login", { method: "POST", body: { name } }),
+  register: (email, password, name) => request("/auth/register", { method: "POST", body: { email, password, name } }),
+  signIn: (email, password) => request("/auth/login", { method: "POST", body: { email, password } }),
+  signOut: () => request("/auth/logout", { method: "POST" }),
+  me: () => request("/auth/me"),
   clusters: () => request("/clusters"),
   goals: () => request("/goals"),
   createGoal: (cluster_id, deadline, weekly_hours, profile = {}) =>

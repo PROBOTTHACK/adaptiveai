@@ -19,7 +19,7 @@ beforeEach(() => {
   session.set({ user_id: 7, name: "ada" });
 });
 
-test("submitTest POSTs attempt_id + answers to the item's submit endpoint with the user header and signal", async () => {
+test("submitTest POSTs attempt_id + answers to the item's submit endpoint with the session cookie and signal", async () => {
   reply = json(200, { outcome: "advance" });
   const signal = new AbortController().signal;
   const out = await api.submitTest(12, 34, { q1: 2, q2: 0 }, { signal });
@@ -28,7 +28,8 @@ test("submitTest POSTs attempt_id + answers to the item's submit endpoint with t
   const { url, init } = calls[0];
   assert.equal(url, "/api/items/12/test/submit");
   assert.equal(init.method, "POST");
-  assert.equal(init.headers["X-User-Id"], "7");
+  assert.equal(init.headers["X-User-Id"], undefined); // the server reads the HttpOnly session cookie
+  assert.equal(init.credentials, "same-origin");
   assert.equal(init.headers["Content-Type"], "application/json");
   assert.deepEqual(JSON.parse(init.body), { attempt_id: 34, answers: { q1: 2, q2: 0 } });
   assert.equal(init.signal, signal);
@@ -91,4 +92,13 @@ test("a GET answered 503 (database busy) is retried; a POST is not", async () =>
   calls = [];
   await assert.rejects(api.submitTest(1, 2, {}), (e) => e.status === 503);
   assert.equal(calls.length, 1);
+});
+test("register / signIn / signOut use the auth endpoints and never send a token", async () => {
+  reply = json(200, { user_id: 1, name: "Ada", email: "ada@example.com", is_admin: false });
+  await api.register("ada@example.com", "pw-12345678", "Ada");
+  await api.signIn("ada@example.com", "pw-12345678");
+  await api.signOut();
+  assert.deepEqual(calls.map((c) => [c.url, c.init.method]), [["/api/auth/register", "POST"], ["/api/auth/login", "POST"], ["/api/auth/logout", "POST"]]);
+  assert.deepEqual(JSON.parse(calls[0].init.body), { email: "ada@example.com", password: "pw-12345678", name: "Ada" });
+  assert.ok(calls.every((c) => !c.init.headers.Authorization));
 });

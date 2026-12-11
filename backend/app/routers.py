@@ -1,11 +1,11 @@
 """All HTTP endpoints (SPEC section 6). Thin layer: validation + ownership, then engine calls."""
-from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from datetime import date
 
-from app import jobs, llm, node_flow, planner, questions, roadmap_path
+from app import auth, jobs, llm, node_flow, planner, questions, roadmap_path
 from app.agents import curriculum as curriculum_agent
 from app.agents import orchestrator
 from app.llm import router as llm_router
@@ -17,17 +17,13 @@ from app.engine.pacing import goal_pacing
 from app.engine.path_builder import create_goal, submit_diagnostic
 from app.engine.test_builder import start_attempt, strip_answers
 from app.models import Branch, Certificate, Goal, Job, Mastery, Node, PathItem, Subtopic, TestAttempt, User
-from app.schemas import DiagnosticIn, GoalIn, LoginIn, SubmitIn
+from app.schemas import DiagnosticIn, GoalIn, SubmitIn
 from app.services.certificate import render_pdf, verify_url
 
 router = APIRouter()
 
 
-def current_user(x_user_id: int = Header(...), db: Session = Depends(get_db)) -> User:
-    user = db.get(User, x_user_id)
-    if user is None:
-        raise HTTPException(401, "unknown user; log in again")
-    return user
+current_user = auth.current_user  # every route's sign-in check (session cookie or Bearer token)
 
 
 def _own_goal(db: Session, goal_id: int, user: User) -> Goal:
@@ -179,19 +175,6 @@ def _path_out(db: Session, goal: Goal) -> dict:
             "graph": roadmap_path.track_graph(db, goal)}
 
 
-@router.post("/login")
-def login(body: LoginIn, db: Session = Depends(get_db)) -> dict:
-    name = body.name.strip()
-    if not name:
-        raise HTTPException(422, "name required")
-    user = db.scalar(select(User).where(User.name == name))
-    if user is None:
-        user = User(name=name)
-        db.add(user)
-        db.commit()
-    return {"user_id": user.id, "name": user.name}
-
-
 @router.get("/clusters")
 def list_clusters() -> list[dict]:
     return [{"id": cl["id"], "name": cl["name"],
@@ -327,7 +310,7 @@ def certificate_pdf(public_id: str, db: Session = Depends(get_db)) -> Response:
     cert = _cert(db, public_id)
     if cert is None:
         raise HTTPException(404, "certificate not found")
-    pdf = render_pdf(cert, db.get(User, cert.user_id).name)
+    pdf = render_pdf(cert, db.get(User, cert.user_id).shown_name)
     return Response(pdf, media_type="application/pdf",
                     headers={"Content-Disposition": f'inline; filename="certificate-{public_id}.pdf"'})
 
@@ -337,4 +320,4 @@ def verify(public_id: str, db: Session = Depends(get_db)) -> dict:
     cert = _cert(db, public_id)
     if cert is None:
         return {"valid": False}
-    return {"valid": True, "holder": db.get(User, cert.user_id).name, **cert_out(cert)}
+    return {"valid": True, "holder": db.get(User, cert.user_id).shown_name, **cert_out(cert)}

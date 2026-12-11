@@ -1,8 +1,8 @@
 // AI usage (M9a): every request the app sent to an AI model, each model on its own and all together (llm_requests),
 // plus the agent tasks they served (agent_runs). Read-only, from GET /usage.
-import { useMemo, useState } from "react";
+import { useContext, useMemo, useState } from "react";
 import { api } from "../api.js";
-import { useDocumentTitle, useLoad } from "../lib/hooks.js";
+import { AppContext, useDocumentTitle, useLoad } from "../lib/hooks.js";
 import { RESULT, daySeries, flagInfo, fmtCount, fmtMs, fmtPct, limitRow, modelLabel, outcomeText, resetText, sortRows, startSteps, tiles, usageState } from "../lib/usage.js";
 import * as I from "../ui/icons.jsx";
 import { Button, Card, Chip, EmptyState, Heading, Kicker, Meter, SelectField, Skeleton, ToggleGroup, cx } from "../ui/kit.jsx";
@@ -315,8 +315,9 @@ function NoUsage({ state, error, onRetry, limits }) {
 
 export default function Usage({ goals }) {
   useDocumentTitle("AI usage · AdaptiveAI");
+  const admin = Boolean(useContext(AppContext)?.user?.is_admin); // the whole app is admin-only (ADMIN_EMAILS)
   const [days, setDays] = useState(7);
-  const [scope, setScope] = useState("all");
+  const [scope, setScope] = useState(admin ? "all" : "mine");
   const [goalId, setGoalId] = useState("");
   const { data, error, loading, reload } = useLoad(() => api.usage(days, goalId || undefined, scope), [days, goalId, scope]);
   const req = data?.requests;
@@ -336,15 +337,17 @@ export default function Usage({ goals }) {
         </p>
       </header>
       <div className="flex flex-wrap items-end gap-4">
-        <ToggleGroup
-          label="Whose calls"
-          value={scope}
-          onChange={setScope}
-          options={[
-            { value: "all", label: "Whole app" },
-            { value: "mine", label: "My goals" },
-          ]}
-        />
+        {admin && (
+          <ToggleGroup
+            label="Whose calls"
+            value={scope}
+            onChange={setScope}
+            options={[
+              { value: "all", label: "Whole app" },
+              { value: "mine", label: "My goals" },
+            ]}
+          />
+        )}
         <ToggleGroup
           label="Period"
           value={days}

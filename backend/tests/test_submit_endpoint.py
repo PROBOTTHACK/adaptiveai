@@ -8,6 +8,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.db import get_db, init_db
+from conftest import sign_in
 from app.engine import graph
 from app.main import app
 from app.models import Certificate, PathItem, TestAttempt
@@ -36,7 +37,7 @@ def answer(questions, wrong=()):
 
 
 def goal(client, cluster, known, name="ada"):
-    h = {"X-User-Id": str(client.post("/login", json={"name": name}).json()["user_id"])}
+    h = sign_in(client, name)
     body = client.post("/goals", headers=h, json={"cluster_id": cluster, "weekly_hours": 5,
                                                   "deadline": (date.today() + timedelta(days=30)).isoformat()}).json()
     answers = {q["id"]: ANSWERS[q["id"]] if q["concept_id"] in known else (ANSWERS[q["id"]] + 1) % 4 for q in body["diagnostic"]}

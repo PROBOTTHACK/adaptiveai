@@ -1,4 +1,4 @@
-// Onboarding: three slides explaining the idea, with name-only sign-in on the last one.
+// Onboarding: three slides explaining the idea, with sign-in (email + password) or account creation on the last one.
 import { useState } from "react";
 import { api } from "../api.js";
 import { useDocumentTitle } from "../lib/hooks.js";
@@ -30,7 +30,10 @@ const SLIDES = [
 
 export function Onboarding({ onLogin, onVerify }) {
   const [slide, setSlide] = useState(0);
+  const [mode, setMode] = useState("create"); // create | signin
   const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   useDocumentTitle("Welcome · AdaptiveAI");
@@ -44,7 +47,7 @@ export function Onboarding({ onLogin, onVerify }) {
     setBusy(true);
     setError(null);
     try {
-      onLogin(await api.login(name.trim()));
+      onLogin(mode === "create" ? await api.register(email.trim(), password, name.trim()) : await api.signIn(email.trim(), password));
     } catch (err) {
       setError(err);
       setBusy(false);
@@ -95,17 +98,50 @@ export function Onboarding({ onLogin, onVerify }) {
             <p className="m-0 max-w-[440px] text-pretty text-lg text-ink-muted">{s.body}</p>
             {last && (
               <div className="mt-2 flex max-w-[400px] flex-col gap-3">
+                {mode === "create" && (
+                  <TextField
+                    label="What should we call you?"
+                    value={name}
+                    maxLength={80}
+                    autoComplete="name"
+                    autoFocus
+                    placeholder="e.g. Ada"
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                )}
                 <TextField
-                  label="What should we call you?"
-                  value={name}
-                  maxLength={80}
-                  autoComplete="name"
-                  autoFocus
-                  placeholder="e.g. Ada"
-                  onChange={(e) => setName(e.target.value)}
-                  hint="No password in Lite: your name is your account, so anyone using the same name sees the same progress."
+                  label="Email"
+                  type="email"
+                  value={email}
+                  maxLength={254}
+                  autoComplete="email"
+                  autoFocus={mode === "signin"}
+                  placeholder="you@example.com"
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+                <TextField
+                  label="Password"
+                  type="password"
+                  value={password}
+                  maxLength={128}
+                  autoComplete={mode === "create" ? "new-password" : "current-password"}
+                  onChange={(e) => setPassword(e.target.value)}
+                  hint={mode === "create" ? "At least 8 characters." : undefined}
                 />
                 <InlineError error={error} />
+                <p className="m-0 text-sm text-ink-soft">
+                  {mode === "create" ? "Already have an account? " : "New here? "}
+                  <button
+                    type="button"
+                    className="cursor-pointer border-0 bg-transparent p-0 font-semibold text-ink underline"
+                    onClick={() => {
+                      setMode(mode === "create" ? "signin" : "create");
+                      setError(null);
+                    }}
+                  >
+                    {mode === "create" ? "Sign in" : "Create an account"}
+                  </button>
+                </p>
               </div>
             )}
           </div>
@@ -119,8 +155,14 @@ export function Onboarding({ onLogin, onVerify }) {
               ))}
             </div>
             {last ? (
-              <Button type="submit" size="hero" iconRight={I.ArrowRight} loading={busy} disabled={!name.trim()}>
-                Start learning
+              <Button
+                type="submit"
+                size="hero"
+                iconRight={I.ArrowRight}
+                loading={busy}
+                disabled={!email.trim() || password.length < 8 || (mode === "create" && !name.trim())}
+              >
+                {mode === "create" ? "Start learning" : "Sign in"}
               </Button>
             ) : (
               <Button type="submit" size="hero" round icon={I.ArrowRight} aria-label="Next" />

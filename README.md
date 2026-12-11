@@ -261,7 +261,9 @@ To keep your normal database untouched, use a separate demo database in **both**
    a lesson with `LLM_MODE=live` and a key: it is marked *Generated · groq*.
 
 ## Known limitations
-- Name-only login by design: the `X-User-Id` header is trusted, so anyone can act as any user id. Not for real deployments.
+- Accounts are email + password (no password-reset email yet). An old name-only account signs in again after
+  `scripts/claim_user.py --name <old name> --email <email>`. `scripts/seed_demo.py` makes `demo@example.com` /
+  `demo-password` (development only).
 - Live lesson generation is synchronous: the first open of a concept can take up to ~90s ("Still generating your lesson…"
   appears after 4s; the browser gives up after 120s and offers a retry). Mock mode and cached lessons are instant.
 - In-progress assessment answers survive a page refresh in the same tab (`sessionStorage`), not a new tab or browser.

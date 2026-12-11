@@ -9,7 +9,7 @@ import pytest
 from app import config, llm, planner, questions
 from app.engine import graph
 from app.models import QuestionPool
-from conftest import api_goal
+from conftest import api_goal, sign_in
 
 PROFILE = {"level": "intermediate", "background": "Two years of Python backend work", "aims": "a todo app"}
 
@@ -149,7 +149,7 @@ def new_goal(client, h, **extra):
 
 def test_goal_profile_is_validated_and_exposed(api):
     client, _ = api
-    h = {"X-User-Id": str(client.post("/login", json={"name": "p"}).json()["user_id"])}
+    h = sign_in(client, "p")
     assert new_goal(client, h).json()["goal"]["level"] == "beginner"
     g = new_goal(client, h, profile=PROFILE).json()["goal"]
     assert (g["level"], g["plan_source"], g["plan_rationale"]) == ("intermediate", "standard", "")

@@ -423,3 +423,18 @@ branches, certificate) in the same screens, and what the AI designs is saved lik
    role + pack aliases) and runs `check_data.py`; skill mapping is left to a human. Sample sources may be any https url.
 6. **Backfill:** `--backfill [--dry-run]` links `custom` AI roadmaps to their role's pack (matched on the learner's
    parsed role) or creates one from the curriculum plus its stored verified pools.
+
+## Auth: email + password (2026-12-11, user decision; replaces name-only login)
+1. **No new dependency:** `hashlib.scrypt` (n=2^14, r=8, p=1, 16-byte salt; params stored in the hash), constant-time
+   compare; an unknown email does the same work as a wrong password and gets the same 401 text.
+2. **Server-side sessions** (`sessions`, Alembic `0013`): random 32-byte token, only its sha256 stored, 30 days
+   (`SESSION_DAYS`), deleted on logout; expired rows of a user are cleaned at their next sign-in. Browsers get an
+   HttpOnly, SameSite=Lax cookie (`Secure` with `COOKIE_SECURE`, on by default in production); `Authorization: Bearer`
+   works for scripts and tests (`?token=1` on register/login returns the token; the frontend never asks for it).
+   No JWT: a revocable row is simpler and the app has one server.
+3. `X-User-Id` and `POST /login {name}` are gone. `users.name` stays (unique) and is the email for new accounts;
+   `display_name` is what screens and certificates show. Old name-only rows keep their goals and can be claimed with
+   `scripts/claim_user.py`.
+4. **Throttle:** 10 failed sign-ins per email + client address in 15 minutes -> 429 (in memory; one worker).
+5. **Admin:** `ADMIN_EMAILS`; the whole-app AI usage (`/usage?scope=all`) is admin-only (403), the toggle is hidden.
+6. CSRF: cookies are SameSite=Lax and every write is a JSON POST (preflighted cross-origin), so no token is needed.

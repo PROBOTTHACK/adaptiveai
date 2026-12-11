@@ -62,6 +62,7 @@ export default function App() {
     if (extra.goalId) setActiveGoalId(extra.goalId);
   }, []);
   const logout = useCallback(() => {
+    api.signOut().catch(() => {}); // ends the server session; the screen changes either way
     session.clear();
     setUser(null);
     setGoals(null);
