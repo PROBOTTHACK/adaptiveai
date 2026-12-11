@@ -31,7 +31,7 @@ from app.engine.curriculum import MAX_WEEKS, slugify, validate_curriculum
 
 log = logging.getLogger(__name__)
 NODE_FIELDS = ("key", "title", "summary", "prereqs", "est_hours", "priority", "kind", "subtopics")
-QUESTION_FIELDS = ("id", "subtopic", "question", "options", "correct_index", "explanation")
+QUESTION_FIELDS = ("id", "subtopic", "question", "options", "correct_index", "explanation", "difficulty")
 SOURCE_FIELDS = ("url", "title", "content")
 NAME_CHARS = 30  # goals.cluster_id is 40 characters: "learned:" + name
 _STOP = {"a", "an", "the", "of", "and", "junior", "senior", "entry", "level", "professional", "role"}

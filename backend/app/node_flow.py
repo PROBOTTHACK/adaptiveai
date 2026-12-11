@@ -140,8 +140,12 @@ def start(db: Session, node: Node, kind: str, rng: random.Random | None = None) 
         return {"status": "preparing", "job_id": job_ids[0] if job_ids else None, "message": PREPARING}
     rng = rng or random.Random()
     keys = [s["key"] for s in topic["subtopics"]]
+    hard = False
     if kind == "diagnostic":
-        qs = rules.build_diagnostic(pool, keys, rng)
+        hard = hard_next(db, goal)
+        qs = rules.build_diagnostic(pool, keys, rng, hard=hard)
+        if hard:
+            _log_hard_pool(db, goal, topic, pool)
     else:
         seen = {q["id"] for a in db.scalars(select(NodeAttempt).where(NodeAttempt.goal_id == goal.id,
                                                                        NodeAttempt.node_id == node.id))
@@ -152,7 +156,36 @@ def start(db: Session, node: Node, kind: str, rng: random.Random | None = None) 
     db.add(attempt)
     db.commit()
     return {"attempt_id": attempt.id, "kind": kind, "questions": rules.client_view(qs, _titles(topic)),
-            "placeholder": source == placeholder_questions.SOURCE}
+            "placeholder": source == placeholder_questions.SOURCE, "hard": hard,
+            "hard_note": HARD_NOTE if hard else ""}
+
+
+HARD_NOTE = ("You tested out of 3 topics in a row, so this diagnostic uses harder questions first. Pass it and you "
+             "skip the topic as usual.")
+
+
+def hard_next(db: Session, goal: Goal) -> bool:
+    """Anti-gaming (FULL_SPEC 3): the goal's last HARD_STREAK submitted diagnostics all ended `skipped`."""
+    outcomes = list(db.scalars(select(NodeAttempt.outcome).where(
+        NodeAttempt.goal_id == goal.id, NodeAttempt.kind == "diagnostic", NodeAttempt.submitted_at.is_not(None))
+        .order_by(NodeAttempt.submitted_at.desc(), NodeAttempt.id.desc()).limit(rules.HARD_STREAK)))
+    return rules.hard_mode(outcomes)
+
+
+def _log_hard_pool(db: Session, goal: Goal, topic: dict, pool: list[dict]) -> None:
+    """One `hard_pool` decision per topic (a restarted diagnostic doesn't add another)."""
+    from app import branch_flow
+    from app.models import Decision
+    rows = db.scalars(select(Decision).where(Decision.goal_id == goal.id, Decision.kind == "hard_pool"))
+    if any((d.output or {}).get("node") == topic["key"] for d in rows):
+        return
+    n_hard = sum(1 for q in pool if rules.difficulty_of(q) == "hard")
+    why = (f"{rules.HARD_STREAK} topics tested out in a row: {n_hard} hard questions of this topic come first."
+           if n_hard else f"{rules.HARD_STREAK} topics tested out in a row, but this topic has no hard questions yet, "
+                          "so the usual mix was used.")
+    row = branch_flow.decide(db, goal.id, "hard_pool", {"node": topic["key"], "streak": rules.HARD_STREAK,
+                                                        "hard_questions": n_hard}, source="rule", rationale=why)
+    row.agent = "assessment"
 
 
 def _review_question(db, goal, cur, tops, states, topic, rng) -> dict | None:
@@ -277,6 +310,7 @@ def node_out(db: Session, node: Node) -> dict:
             "prereqs": [{"key": p, "title": titles.get(p, p), "status": states[p].status}
                         for p in topic["prereqs"] if p in states],
             "can_diagnose": state.status == "pending_diagnostic" and topic["kind"] != "project",
+            "hard_next": state.status == "pending_diagnostic" and topic["kind"] != "project" and hard_next(db, goal),
             "paused_on": branch_flow.paused_on(db, node.id),
             "can_gate": state.status in rules.LEARNING and topic["kind"] != "project" and gate_ready,
             "gate_note": gate_note, "lessons": lessons,

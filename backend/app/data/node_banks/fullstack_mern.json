@@ -65,7 +65,8 @@
      "Declares the document as HTML5"
     ],
     "correct_index": 3,
-    "explanation": "It puts the browser in standards mode for HTML5."
+    "explanation": "It puts the browser in standards mode for HTML5.",
+    "difficulty": "hard"
    },
    {
     "id": "html_basics_n1",
@@ -78,7 +79,8 @@
      "needed"
     ],
     "correct_index": 0,
-    "explanation": "The boolean `required` attribute blocks submission while the field is empty."
+    "explanation": "The boolean `required` attribute blocks submission while the field is empty.",
+    "difficulty": "hard"
    }
   ],
   "css_basics": [
@@ -119,7 +121,8 @@
      "content, border, padding, margin"
     ],
     "correct_index": 2,
-    "explanation": "Content is surrounded by padding, then border, then margin."
+    "explanation": "Content is surrounded by padding, then border, then margin.",
+    "difficulty": "hard"
    },
    {
     "id": "css_basics_4",
@@ -145,7 +148,8 @@
      "em"
     ],
     "correct_index": 2,
-    "explanation": "rem is relative to the root (html) font-size; em is relative to the parent."
+    "explanation": "rem is relative to the root (html) font-size; em is relative to the parent.",
+    "difficulty": "hard"
    }
   ],
   "js_basics": [
@@ -173,7 +177,8 @@
      "\"object\""
     ],
     "correct_index": 3,
-    "explanation": "A long-standing JavaScript quirk: typeof null is \"object\"."
+    "explanation": "A long-standing JavaScript quirk: typeof null is \"object\".",
+    "difficulty": "hard"
    },
    {
     "id": "js_basics_3",
@@ -212,7 +217,8 @@
      "\"35\""
     ],
     "correct_index": 0,
-    "explanation": "With a string operand, + concatenates: the number becomes \"3\"."
+    "explanation": "With a string operand, + concatenates: the number becomes \"3\".",
+    "difficulty": "hard"
    }
   ],
   "js_functions": [
@@ -227,7 +233,8 @@
      "A function with no parameters"
     ],
     "correct_index": 1,
-    "explanation": "Closures keep access to their outer scope even after it has returned."
+    "explanation": "Closures keep access to their outer scope even after it has returned.",
+    "difficulty": "hard"
    },
    {
     "id": "js_functions_2",
@@ -266,7 +273,8 @@
      "A function declaration"
     ],
     "correct_index": 3,
-    "explanation": "Function declarations are fully hoisted."
+    "explanation": "Function declarations are fully hoisted.",
+    "difficulty": "hard"
    },
    {
     "id": "js_functions_5",
@@ -333,7 +341,8 @@
      "Only when all promises reject"
     ],
     "correct_index": 2,
-    "explanation": "Promise.all fails fast on the first rejection."
+    "explanation": "Promise.all fails fast on the first rejection.",
+    "difficulty": "hard"
    },
    {
     "id": "js_async_5",
@@ -346,7 +355,8 @@
      "A D B C"
     ],
     "correct_index": 1,
-    "explanation": "Sync code first, then microtasks (promises), then macrotasks (timers)."
+    "explanation": "Sync code first, then microtasks (promises), then macrotasks (timers).",
+    "difficulty": "hard"
    }
   ],
   "js_fetch": [
@@ -387,7 +397,8 @@
      "Yes - but only 404"
     ],
     "correct_index": 2,
-    "explanation": "fetch only rejects on network failure; check response.ok."
+    "explanation": "fetch only rejects on network failure; check response.ok.",
+    "difficulty": "hard"
    },
    {
     "id": "js_fetch_4",
@@ -413,7 +424,8 @@
      "try/catch alone always catches it"
     ],
     "correct_index": 0,
-    "explanation": "response.ok is false for status codes outside 200-299."
+    "explanation": "response.ok is false for status codes outside 200-299.",
+    "difficulty": "hard"
    }
   ],
   "react_basics": [
@@ -428,7 +440,8 @@
      "Plain HTML strings"
     ],
     "correct_index": 1,
-    "explanation": "JSX is syntax sugar for React.createElement / jsx() calls."
+    "explanation": "JSX is syntax sugar for React.createElement / jsx() calls.",
+    "difficulty": "hard"
    },
    {
     "id": "react_basics_2",
@@ -467,7 +480,8 @@
      "Sorting items"
     ],
     "correct_index": 2,
-    "explanation": "Stable keys let React update the right items."
+    "explanation": "Stable keys let React update the right items.",
+    "difficulty": "hard"
    },
    {
     "id": "react_basics_5",
@@ -495,7 +509,8 @@
      "setN(prev => prev + 1)"
     ],
     "correct_index": 3,
-    "explanation": "The updater form avoids stale values."
+    "explanation": "The updater form avoids stale values.",
+    "difficulty": "hard"
    },
    {
     "id": "react_hooks_2",
@@ -534,7 +549,8 @@
      "State arrays are frozen"
     ],
     "correct_index": 1,
-    "explanation": "Create a new array instead: setArr([...arr, x])."
+    "explanation": "Create a new array instead: setArr([...arr, x]).",
+    "difficulty": "hard"
    },
    {
     "id": "react_hooks_5",
@@ -614,7 +630,8 @@
      "It is slower"
     ],
     "correct_index": 1,
-    "explanation": "Define an async function inside the effect and call it."
+    "explanation": "Define an async function inside the effect and call it.",
+    "difficulty": "hard"
    },
    {
     "id": "react_data_fetching_5",
@@ -627,7 +644,8 @@
      "Use var instead of let"
     ],
     "correct_index": 1,
-    "explanation": "Cleanup cancels or ignores outdated responses."
+    "explanation": "Cleanup cancels or ignores outdated responses.",
+    "difficulty": "hard"
    },
    {
     "id": "react_data_fetching_n1",
@@ -668,7 +686,8 @@
      "It runs requests in the browser"
     ],
     "correct_index": 2,
-    "explanation": "I/O is delegated and callbacks run on the event loop, so the main thread is not blocked while waiting."
+    "explanation": "I/O is delegated and callbacks run on the event loop, so the main thread is not blocked while waiting.",
+    "difficulty": "hard"
    },
    {
     "id": "node_basics_3",
@@ -681,7 +700,8 @@
      "window"
     ],
     "correct_index": 3,
-    "explanation": "`window` belongs to browsers; Node has `globalThis`/`process` instead."
+    "explanation": "`window` belongs to browsers; Node has `globalThis`/`process` instead.",
+    "difficulty": "hard"
    },
    {
     "id": "node_basics_4",
@@ -761,7 +781,8 @@
      "using x from './x'"
     ],
     "correct_index": 0,
-    "explanation": "`import x from` is ES module syntax; `require` is CommonJS."
+    "explanation": "`import x from` is ES module syntax; `require` is CommonJS.",
+    "difficulty": "hard"
    },
    {
     "id": "npm_modules_4",
@@ -774,7 +795,8 @@
      "npm refuses to run without it in git"
     ],
     "correct_index": 1,
-    "explanation": "The lockfile records the exact resolved versions of the whole dependency tree."
+    "explanation": "The lockfile records the exact resolved versions of the whole dependency tree.",
+    "difficulty": "hard"
    },
    {
     "id": "npm_modules_5",
@@ -828,7 +850,8 @@
      "app.next()"
     ],
     "correct_index": 1,
-    "explanation": "Middleware receives `(req, res, next)` and calls `next()` to continue the chain."
+    "explanation": "Middleware receives `(req, res, next)` and calls `next()` to continue the chain.",
+    "difficulty": "hard"
    },
    {
     "id": "express_routing_4",
@@ -867,7 +890,8 @@
      "It must be the first app.use() call"
     ],
     "correct_index": 0,
-    "explanation": "Express treats middleware with four parameters as an error handler and calls it when next(err) is used."
+    "explanation": "Express treats middleware with four parameters as an error handler and calls it when next(err) is used.",
+    "difficulty": "hard"
    }
   ],
   "rest_api_design": [
@@ -921,7 +945,8 @@
      "Sending the same request twice has the same effect as once"
     ],
     "correct_index": 3,
-    "explanation": "Idempotent requests can be safely repeated without additional effect."
+    "explanation": "Idempotent requests can be safely repeated without additional effect.",
+    "difficulty": "hard"
    },
    {
     "id": "rest_api_design_5",
@@ -934,7 +959,8 @@
      "503"
     ],
     "correct_index": 0,
-    "explanation": "400 Bad Request (or 422) signals a client-side validation problem."
+    "explanation": "400 Bad Request (or 422) signals a client-side validation problem.",
+    "difficulty": "hard"
    }
   ],
   "mongodb_basics": [
@@ -988,7 +1014,8 @@
      "find(filter).name"
     ],
     "correct_index": 0,
-    "explanation": "`$set` updates the given fields and leaves the rest of the document untouched."
+    "explanation": "`$set` updates the given fields and leaves the rest of the document untouched.",
+    "difficulty": "hard"
    },
    {
     "id": "mongodb_basics_5",
@@ -1001,7 +1028,8 @@
      "To hide it from queries"
     ],
     "correct_index": 1,
-    "explanation": "Indexes avoid scanning the whole collection, at a small cost on writes."
+    "explanation": "Indexes avoid scanning the whole collection, at a small cost on writes.",
+    "difficulty": "hard"
    }
   ],
   "mongoose_models": [
@@ -1055,7 +1083,8 @@
      "call with new"
     ],
     "correct_index": 1,
-    "explanation": "Queries are thenable, so `await User.find()` gives the documents."
+    "explanation": "Queries are thenable, so `await User.find()` gives the documents.",
+    "difficulty": "hard"
    },
    {
     "id": "mongoose_models_5",
@@ -1068,7 +1097,8 @@
      "join: 'users'"
     ],
     "correct_index": 2,
-    "explanation": "An ObjectId field with `ref` lets `.populate()` replace it with the referenced document."
+    "explanation": "An ObjectId field with `ref` lets `.populate()` replace it with the referenced document.",
+    "difficulty": "hard"
    }
   ],
   "mern_integration": [
@@ -1096,7 +1126,8 @@
      "Move MongoDB to the client"
     ],
     "correct_index": 0,
-    "explanation": "Different origins need CORS headers, or a dev proxy that makes the call same-origin."
+    "explanation": "Different origins need CORS headers, or a dev proxy that makes the call same-origin.",
+    "difficulty": "hard"
    },
    {
     "id": "mern_integration_3",
@@ -1135,7 +1166,8 @@
      "Update state with the created item (or refetch)"
     ],
     "correct_index": 3,
-    "explanation": "Setting state with the server's response re-renders the list."
+    "explanation": "Setting state with the server's response re-renders the list.",
+    "difficulty": "hard"
    },
    {
     "id": "mern_integration_n1",

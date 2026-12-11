@@ -392,3 +392,16 @@ branches, certificate) in the same screens, and what the AI designs is saved lik
 4. A capped model is skipped without a request; when every model is capped the task uses its fallback at once
    (`meta.error = daily_cap`). A daily 429 is not flagged `rejected` on the usage page (it is a limit, not a bad key).
 
+
+## M10a: anti-gaming hard pool (2026-12-11)
+1. **`difficulty`** (`easy|medium|hard`) is an optional field on bank and pool questions; untagged = medium. The
+   hand-written banks tag the 2 hardest questions per topic (user decision; `check_data.py` wants >= 1 per topic).
+   `node_questions` asks for 12 questions, at least 5 hard; the blind verifier never sees the tag. Role packs keep it.
+2. **Streak** = the goal's newest submitted diagnostics that ended `skipped`, in a row (partial/open breaks it; gate
+   tests, "Start learning" and refreshers don't count). >= 3 (`HARD_STREAK`) -> the next diagnostic is hard; a hard
+   diagnostic that is skipped too keeps it hard.
+3. **Hard first, not hard only:** banks have 2 hard questions per topic, so a 6-8 question diagnostic takes every hard
+   question first (per subtopic, round-robin) and tops up with the rest. Thresholds are unchanged.
+4. Logged once per topic as a `decisions` row kind `hard_pool` (agent `assessment`, source `rule`), shown in the Why
+   drawer; its rationale says when a topic has no hard questions (usual mix). No migration.
+5. Not built: the reopen-as-review-lesson rule already exists (M8a.7); a pool without hard questions is not rebuilt.

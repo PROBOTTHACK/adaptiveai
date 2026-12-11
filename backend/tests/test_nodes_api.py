@@ -237,3 +237,45 @@ def test_live_missing_pool_shows_preparing_then_works(api, monkeypatch):
     assert prep["status"] == "preparing" and prep["job_id"]
     assert client.get(f"/jobs/{prep['job_id']}", headers=h).json()["status"] == "done"  # ran after the response
     assert client.post(f"/nodes/{first['id']}/diagnostic/start", headers=h).json()["questions"]
+
+
+def _pending(client, h, goal_id, skip=()):
+    cur = client.get(f"/goals/{goal_id}/curriculum", headers=h).json()
+    return next(n for n in cur["nodes"] if n["status"] == "pending_diagnostic" and n["kind"] != "project"
+                and n["key"] not in skip)
+
+
+def test_three_topics_tested_out_in_a_row_make_the_next_diagnostic_hard(api):
+    """M10a (FULL_SPEC 3): after 3 skips in a row the next diagnostic draws the topic's hard questions first."""
+    client, make = api
+    h = login(client)
+    goal_id, _ = build(client, h)
+    for _ in range(2):
+        n = _pending(client, h, goal_id)
+        assert not client.get(f"/nodes/{n['id']}", headers=h).json()["hard_next"]
+        started, res = take(client, make, h, n["id"], "diagnostic")
+        assert res["outcome"] == "skipped" and not started["hard"]
+    n = _pending(client, h, goal_id)
+    _, res = take(client, make, h, n["id"], "diagnostic")
+    assert res["outcome"] == "skipped"
+
+    n = _pending(client, h, goal_id)
+    detail = client.get(f"/nodes/{n['id']}", headers=h).json()
+    assert detail["hard_next"]
+    for _ in range(2):  # a restarted diagnostic is hard again but logs one decision
+        started = client.post(f"/nodes/{n['id']}/diagnostic/start", headers=h).json()
+        assert started["hard"] and "3 topics in a row" in started["hard_note"]
+    with make() as s:
+        qs = s.get(NodeAttempt, started["attempt_id"]).questions
+    assert sum(q.get("difficulty") == "hard" for q in qs) == 2  # both hard bank questions are in
+    why = client.get(f"/goals/{goal_id}/decisions", params={"node": n["id"]}, headers=h).json()
+    hard = [e for e in why if e["kind"] == "hard_pool"]
+    assert len(hard) == 1 and hard[0]["title"] == "Harder diagnostic" and "2 hard questions" in hard[0]["rationale"]
+
+    # a diagnostic that doesn't test out resets the streak
+    res = client.post(f"/nodes/{n['id']}/diagnostic/submit", headers=h, json={
+        "attempt_id": started["attempt_id"], "answers": answers(make, started["attempt_id"], wrong=lambda q: True)})
+    assert res.json()["outcome"] == "open"
+    n2 = _pending(client, h, goal_id)
+    assert not client.get(f"/nodes/{n2['id']}", headers=h).json()["hard_next"]
+    assert not client.post(f"/nodes/{n2['id']}/diagnostic/start", headers=h).json()["hard"]

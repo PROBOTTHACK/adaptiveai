@@ -16,12 +16,15 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import role_packs
 from app.agents import AgentResult
+from app.engine.node_assessment import DIFFICULTIES
 from app.llm import router
 from app.models import NodeQuestionPool
 
@@ -43,6 +46,7 @@ class NodeMCQ(BaseModel):
     options: list[str] = Field(min_length=4, max_length=4)
     correct_index: int = Field(ge=0, le=3, strict=True)
     explanation: str = Field(min_length=1, max_length=600)
+    difficulty: Literal["easy", "medium", "hard"] = "medium"
 
 
 class NodeQuestionSet(BaseModel):
@@ -74,6 +78,8 @@ def lint_question(q: dict, subtopic_keys: list[str]) -> str | None:
         return "explanation missing"
     if q.get("subtopic") not in subtopic_keys:
         return "unknown subtopic"
+    if "difficulty" in q and q["difficulty"] not in DIFFICULTIES:
+        return "difficulty must be easy, medium or hard"
     return None
 
 
@@ -129,11 +135,12 @@ def pool_for(db: Session, scope: str, template: str | None, node_key: str, level
 def _prompt(node: dict, level: str) -> str:
     subs = "\n".join(f"{i}. {s['title']}" for i, s in enumerate(node["subtopics"], 1))
     return (f"Topic: {node['title']}\nSummary: {node.get('summary', '')[:300]}\nLevel: {level}\nSubtopics:\n{subs}\n"
-            f"Write 10 different questions that test understanding (not trivia), covering every subtopic at least "
-            "once. Each has exactly 4 distinct options, one correct, no 'all/none of the above', and a one-sentence "
+            f"Write 12 different questions that test understanding (not trivia), covering every subtopic at least "
+            "once. Tag each `difficulty` easy, medium or hard; at least 5 are hard (multi-step reasoning, edge cases, "
+            "debugging or choosing between close alternatives). Each has exactly 4 distinct options, one correct, no 'all/none of the above', and a one-sentence "
             "explanation. `subtopic` is the subtopic's number.\n"
             'Shape: {"questions": [{"subtopic": int, "question": str, "options": [str, str, str, str], '
-            '"correct_index": 0-3, "explanation": str}]}')
+            '"correct_index": 0-3, "explanation": str, "difficulty": "easy|medium|hard"}]}')
 
 
 def generate_pool(node: dict, level: str, rng: random.Random | None = None) -> AgentResult:
@@ -146,7 +153,8 @@ def generate_pool(node: dict, level: str, rng: random.Random | None = None) -> A
         return AgentResult(None, gen.source, "no provider wrote valid questions")
     raw = [{"id": f"{node['key']}_g{i}", "subtopic": keys[q["subtopic"] - 1] if q["subtopic"] <= len(keys) else None,
             "question": q["question"], "options": q["options"], "correct_index": q["correct_index"],
-            "explanation": q["explanation"]} for i, q in enumerate(gen.data["questions"], 1)]
+            "explanation": q["explanation"], "difficulty": q.get("difficulty", "medium")}
+           for i, q in enumerate(gen.data["questions"], 1)]
     linted = lint(raw, keys)
     if not linted:
         return AgentResult(None, gen.source, "every generated question failed the lint")

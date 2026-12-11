@@ -124,6 +124,8 @@ for bf in sorted((D / "node_banks").glob("*.json")):
             ids_seen.add(q.get("id"))
         if missing := set(keys) - {q.get("subtopic") for q in qs}:
             errs.append(f"node_banks/{bf.name}: {n['key']} has no question for {sorted(missing)}")
+        if not any(q.get("difficulty") == "hard" for q in qs):
+            errs.append(f"node_banks/{bf.name}: {n['key']} needs >= 1 question tagged difficulty hard (M10a)")
         if len(assessment.lint(qs, keys)) != len(qs):
             errs.append(f"node_banks/{bf.name}: {n['key']} has duplicate questions")
 

@@ -52,3 +52,6 @@ Done = `make test` green, works in mock mode, committed, this file ticked, CLAUD
   - [x] Docs: CLAUDE.md rules, SPEC 1-8 + 7a, README (personalisation, DB reset).
   Outstanding: browser check by the user (goal form, route plan note, MERN tracks on the knowledge map); optional live
   check with a key (consumes quota; needs approval); commit on the feature branch when the user asks.
+
+- [x] **M10a Anti-gaming hard pool** (branch `feature/m10a-hard-pool`, FULL_SPEC section 3): `difficulty` on questions,
+  hard-first diagnostic after 3 tested-out topics in a row, `hard_pool` decision. Details: `docs/DECISIONS.md` (M10a).

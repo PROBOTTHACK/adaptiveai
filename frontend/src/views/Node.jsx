@@ -204,6 +204,11 @@ function Detail({ node, onStart, onChanged, onBack, onOpenLesson, onOpenItem, on
           <p className="m-0 text-ink-soft">
             Take a short diagnostic ({node.subtopics.length} subtopics). Score 75% or more and you skip the topic; do well on some parts and only the weak ones stay.
           </p>
+          {node.hard_next && (
+            <p className="m-0 text-sm text-ink-soft">
+              You tested out of 3 topics in a row, so this diagnostic uses harder questions first. That keeps "tested out" honest.
+            </p>
+          )}
           <div className="flex flex-wrap gap-2.5">
             <Button icon={I.Target} disabled={node.needs_live || busy} onClick={() => onStart("diagnostic")}>
               Test out
@@ -303,6 +308,7 @@ export function Quiz({ node, kind, test, onResult, onBack, send: sendFn }) {
       </div>
       <Segments total={qs.length} current={i} isDone={(k) => answers[qs[k].id] !== undefined} onJump={setI} label="Questions" />
       {test.placeholder && <p className="m-0 px-1 text-sm text-ink-faint">Practice placeholder questions (mock mode): real questions come from live mode.</p>}
+      {test.hard && <p className="m-0 px-1 text-sm text-ink-soft">{test.hard_note}</p>}
       <QuestionCard q={q} index={i} total={qs.length} chip={<QuestionChip>{q.subtopic || node.title}</QuestionChip>}>
         <OptionList q={q} value={answers[q.id]} onChange={(v) => setAnswers((a) => ({ ...a, [q.id]: v }))} />
       </QuestionCard>

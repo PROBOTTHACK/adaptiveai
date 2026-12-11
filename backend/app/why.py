@@ -24,6 +24,8 @@ KIND_TEXT: dict[str, tuple[str, str]] = {
     "prune": ("Dropped a refresher", "A refresher is dropped when you mastered it another way."),
     "merge": ("Back to the topic", "When every refresher of a paused topic is done, the topic continues."),
     "struggling": ("Marked as struggling", "Several failed tries on a refresher flag it for the Monitor."),
+    "hard_pool": ("Harder diagnostic", "After 3 topics tested out in a row, the next diagnostic draws hard questions "
+                                       "first."),
     "replan": ("Re-plan offered", "Being behind your pace for several days offers a re-ordered roadmap."),
     "intent": ("You asked AdaptiveAI", "A typed request becomes one action from a fixed list; nothing happens until you "
                                        "confirm it."),

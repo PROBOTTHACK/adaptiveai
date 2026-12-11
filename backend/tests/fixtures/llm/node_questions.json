@@ -22,7 +22,8 @@
     "Wrong answer 2c"
    ],
    "correct_index": 0,
-   "explanation": "Explanation 2."
+   "explanation": "Explanation 2.",
+   "difficulty": "hard"
   },
   {
    "subtopic": 3,
@@ -46,7 +47,8 @@
     "Wrong answer 4c"
    ],
    "correct_index": 0,
-   "explanation": "Explanation 4."
+   "explanation": "Explanation 4.",
+   "difficulty": "hard"
   },
   {
    "subtopic": 2,
@@ -70,7 +72,8 @@
     "Wrong answer 6c"
    ],
    "correct_index": 0,
-   "explanation": "Explanation 6."
+   "explanation": "Explanation 6.",
+   "difficulty": "hard"
   },
   {
    "subtopic": 1,
@@ -94,7 +97,8 @@
     "Wrong answer 8c"
    ],
    "correct_index": 0,
-   "explanation": "Explanation 8."
+   "explanation": "Explanation 8.",
+   "difficulty": "hard"
   }
  ]
 }

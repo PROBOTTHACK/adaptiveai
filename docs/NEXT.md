@@ -30,6 +30,7 @@ no answer keys before submission.
 | Fix + M9a (branch `feature/full-m9a-why-usage`, PR pending) | Lesson 500 under a busy SQLite (WAL, 30s busy timeout, commit before LLM calls, 503 + retry), LLM call counter + `--stats`; "Why?" drawer (`GET /goals/{id}/decisions?node=`), AI usage page (`GET /usage`) | `why.py`, `engine/usage.py`, `usage_routes.py`, `llm/counter.py`, `ui/WhyDrawer.jsx`, `views/Usage.jsx` |
 | Tracking + providers (same branch) | `llm_requests` (Alembic `0012`): one row per provider HTTP request with its HTTP status, MERN-track calls included; usage page by model / by provider / total, scope mine or whole app; `scripts/check_providers.py`; providers refreshed (Groq llama-3.1-8b removed, Gemini order by live answers, OpenRouter and Mistral disabled) | `llm/requests_log.py`, `engine/usage.py`, `scripts/check_providers.py`, `providers.yaml` |
 | M9b (branch `feature/full-m9b-intent`, PR pending) | "Ask AdaptiveAI" box on a roadmap: typed request -> ONE action (open, test out, explain, weekly hours, re-plan) proposed by router task `intent_route` (live) or keywords (mock/fallback), validated by Python, carried out only after the learner confirms; stored as `decisions` kind `intent` (shown in the Why drawer); a requested re-plan skips the "behind N days" wait | `engine/intent.py`, `agents/intent.py`, `intent_routes.py`, `ui/IntentBox.jsx`, `lib/intent.js` |
+| M10a (branch `feature/m10a-hard-pool`, on top of polish-1) | Anti-gaming hard pool: `difficulty` on questions (2 hard per topic in the banks, >= 5 asked of the LLM); after 3 diagnostics tested out in a row the next one draws hard questions first; `hard_pool` decision in the Why drawer; notices on the topic screen | `engine/node_assessment.py`, `node_flow.py`, `agents/assessment.py`, `views/Node.jsx` |
 | Daily caps (branch `feature/full-daily-caps`, on top of M9b) | Free-tier daily limits: `daily_caps` per model in `providers.yaml` (Groq 1,000/day) counted from `llm_requests`, plus any 429 naming a daily quota (`http_429_day`); a reached model is skipped until its reset (`reset_utc_offset`: Groq UTC, Gemini Pacific); "Daily limits" card on the usage page, `--stats` lines | `llm/caps.py`, `llm/__init__.py`, `views/Usage.jsx` |
 
 Debug tools: `scripts/llm_trace.py --goal N --failed [--full]` (prompts, responses, outcomes per provider request),
@@ -46,14 +47,12 @@ Debug tools: `scripts/llm_trace.py --goal N --failed [--full]` (prompts, respons
 - Restart the API (migrates to `0012`; until then the usage page shows "No AI usage recorded yet" with the restart step first), build a roadmap live, open "AI usage" -> "Whole app": every model on its own
   with its HTTP outcomes, per provider, and all together. Same numbers in `scripts/llm_trace.py --stats`.
 
-### 1. Next session: anti-gaming hard pool (backlog item 2)
-After 3 tested-out topics in a row, the next diagnostic draws hard questions only (needs `difficulty` on pool
-questions; FULL_SPEC section 3).
+### 1. Next session: role-pack quality (backlog item 3)
+Versions + refresh, `--promote`, minimum questions per topic, pre-warm a pack's questions after the first build.
 
 ### 2. Backlog (ordered by value; each is a small milestone or a PR)
 1. ~~Per-provider daily caps~~ done (branch `feature/full-daily-caps`).
-2. **Anti-gaming hard pool** (FULL_SPEC section 3): after 3 tested-out topics in a row, the next diagnostic draws hard
-   questions only (needs `difficulty` on pool questions).
+2. ~~Anti-gaming hard pool~~ done (branch `feature/m10a-hard-pool`).
 3. **Role-pack quality:** versions + refresh, `--promote` into `app/data/`, minimum questions per topic, pre-warm a
    pack's questions after the first build.
 4. **Old roadmaps** with `cluster_id = custom`: optional one-off backfill to their pack.

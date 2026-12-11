@@ -115,3 +115,28 @@ def test_grading_counts_missing_answers_as_wrong():
     qs = POOL[:4]
     graded = rules.grade_node(qs, {"q0": 0, "q1": 0})
     assert graded["score"] == 0.5 and graded["per_subtopic"] == {"s0": 0.5, "s1": 1.0, "s2": 0.0}
+
+
+# --- M10a: anti-gaming hard pool ---
+
+def test_skip_streak_counts_newest_skips_in_a_row():
+    assert rules.skip_streak([]) == 0
+    assert rules.skip_streak(["skipped", "skipped", "partial", "skipped"]) == 2
+    assert rules.hard_mode(["skipped"] * 3) and rules.hard_mode(["skipped"] * 4 + ["open"])
+    assert not rules.hard_mode(["skipped", "skipped", "open", "skipped"])
+
+
+def test_difficulty_defaults_to_medium():
+    assert rules.difficulty_of({}) == "medium" and rules.difficulty_of({"difficulty": "weird"}) == "medium"
+    assert rules.difficulty_of({"difficulty": "hard"}) == "hard"
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_hard_diagnostic_draws_hard_questions_first_and_still_covers_subtopics(seed):
+    pool = [{**x, "difficulty": "hard"} if i in (0, 1, 2, 3) else x for i, x in enumerate(POOL)]
+    hard_ids = {"q0", "q1", "q2", "q3"}
+    picked = rules.build_diagnostic(pool, SUBS, random.Random(seed), hard=True)
+    assert hard_ids <= {x["id"] for x in picked} and {x["subtopic"] for x in picked} == set(SUBS)
+    assert len(picked) == 6  # topped up with the rest
+    only_hard = [{**x, "difficulty": "hard"} for x in POOL]
+    assert len(rules.build_diagnostic(only_hard, SUBS, random.Random(seed), hard=True)) == 6
