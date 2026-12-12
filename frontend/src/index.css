@@ -1,6 +1,6 @@
 @import "tailwindcss";
 /*
- * Design tokens for the AdaptiveAI design system. Every colour, font, radius, shadow and animation used by the UI is
+ * Design tokens for the Adaptive AI design system. Every colour, font, radius, shadow and animation used by the UI is
  * defined here once; components in src/ui/ turn them into reusable pieces, and views only compose those pieces.
  */
 @theme {

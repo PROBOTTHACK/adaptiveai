@@ -117,7 +117,7 @@ export default function Workspace({ goalId, itemId, onExit, onStart }) {
   const [startError, setStartError] = useState(null);
   const item = mod.data?.item;
   const refresherFor = (model && item && model.itemById[item.id]?.lane?.parentItem) || null;
-  useDocumentTitle(item ? `${item.title} · AdaptiveAI` : "Lesson · AdaptiveAI");
+  useDocumentTitle(item ? `${item.title} · Adaptive AI` : "Lesson · Adaptive AI");
 
   async function start() {
     setStarting(true);

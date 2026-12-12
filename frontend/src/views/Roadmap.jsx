@@ -355,7 +355,7 @@ function FailedBuild({ goal, job, onRetried, onBack }) {
 export default function Roadmap({ goalId, onBack, onOpenNode, onOpenItem, onReady, onDashboard }) {
   const { data, error, reload } = useLoad(() => api.curriculum(goalId), [goalId]);
   const [asked, setAsked] = useState(0); // bumped by the intent box so the Monitor panel re-reads (re-plan offer)
-  useDocumentTitle(`${data?.role ?? "Roadmap"} · AdaptiveAI`);
+  useDocumentTitle(`${data?.role ?? "Roadmap"} · Adaptive AI`);
   if (error)
     return (
       <Page>

@@ -9,3 +9,8 @@ dist/
 backend/logs/
 backend/learned/
 backend/learned_templates/
+
+# Local-only docs (architecture, interview prep, metrics)
+docs/ARCHITECTURE.md
+docs/INTERVIEW_QA.md
+docs/METRICS_AND_EVALS.md

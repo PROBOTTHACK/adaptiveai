@@ -380,7 +380,7 @@ function TrackForm({ onCreated }) {
 }
 
 export function Goals({ goals, onOpen, onOpenRoadmap, onCreated, onRoadmapCreated }) {
-  useDocumentTitle("Goals · AdaptiveAI");
+  useDocumentTitle("Goals · Adaptive AI");
   const started = (goals ?? []).filter((g) => g.kind === "roadmap" || g.diagnostic_done);
   const unfinished = (goals ?? []).filter((g) => g.kind !== "roadmap" && !g.diagnostic_done);
   return (

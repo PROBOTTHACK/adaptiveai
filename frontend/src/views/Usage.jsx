@@ -314,7 +314,7 @@ function NoUsage({ state, error, onRetry, limits }) {
 }
 
 export default function Usage({ goals }) {
-  useDocumentTitle("AI usage · AdaptiveAI");
+  useDocumentTitle("AI usage · Adaptive AI");
   const admin = Boolean(useContext(AppContext)?.user?.is_admin); // the whole app is admin-only (ADMIN_EMAILS)
   const [days, setDays] = useState(7);
   const [scope, setScope] = useState(admin ? "all" : "mine");

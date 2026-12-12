@@ -1,4 +1,4 @@
-// "Ask AdaptiveAI" (M9b): one free-text box on a roadmap. The server proposes ONE action from a fixed list
+// "Ask Adaptive AI" (M9b): one free-text box on a roadmap. The server proposes ONE action from a fixed list
 // (open, test out, explain, change weekly hours, re-plan); nothing happens until the learner presses the button.
 import { useState } from "react";
 import { api } from "../api.js";
@@ -74,8 +74,8 @@ export function IntentBox({ goalId, onOpenNode, onChanged }) {
   const ActIcon = act ? I[act.icon] ?? I.Check : null;
   const unknown = proposal?.action === "unknown";
   return (
-    <Card pad="md" className="flex flex-col gap-3" aria-label="Ask AdaptiveAI">
-      <Kicker>Ask AdaptiveAI</Kicker>
+    <Card pad="md" className="flex flex-col gap-3" aria-label="Ask Adaptive AI">
+      <Kicker>Ask Adaptive AI</Kicker>
       <form
         className="flex flex-col gap-2 sm:flex-row"
         onSubmit={(ev) => {
@@ -91,7 +91,7 @@ export function IntentBox({ goalId, onOpenNode, onChanged }) {
           value={text}
           maxLength={MAX_TEXT}
           onChange={(ev) => setText(ev.target.value)}
-          placeholder="Tell AdaptiveAI what you need…"
+          placeholder="Tell Adaptive AI what you need…"
           className="h-12 min-w-0 flex-1 rounded-full border-[1.5px] border-ink bg-white px-5 text-ink placeholder:text-ink-ghost"
         />
         <Button type="submit" size="sm" icon={I.ArrowRight} loading={busy === "ask"} disabled={!canAsk(text) || Boolean(busy)}>

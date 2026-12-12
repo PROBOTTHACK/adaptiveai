@@ -8,7 +8,7 @@ export function errorMessage(error) {
   const s = error?.status;
   if (s === 401) return "Your session isn't recognised any more. Log in again to continue.";
   if (error?.name === "TimeoutError") return error.message;
-  if (!s) return "Couldn't reach the AdaptiveAI server. Check that the API is running, then try again.";
+  if (!s) return "Couldn't reach the Adaptive AI server. Check that the API is running, then try again.";
   if (s >= 500) return `The server hit a problem (${s}). Try again in a moment.`;
   return error.message;
 }

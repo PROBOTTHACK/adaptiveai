@@ -100,7 +100,7 @@ export default function NodeLesson({ nodeId, lessonKey, onBack, onOpenLesson }) 
   const [doneError, setDoneError] = useState(null);
   const [done, setDone] = useState(false);
   const opened = useRef(Date.now());
-  useDocumentTitle(`${data?.lesson_meta?.title ?? "Lesson"} · AdaptiveAI`);
+  useDocumentTitle(`${data?.lesson_meta?.title ?? "Lesson"} · Adaptive AI`);
   const jobId = data?.status === "preparing" ? data.job_id : null;
   useEffect(() => {
     if (!jobId) return undefined;

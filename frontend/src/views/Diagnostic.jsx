@@ -72,7 +72,7 @@ export default function Diagnostic({ goal, questions, onDone, onDashboard }) {
   const n = questions.length;
   const q = questions[idx];
   const last = idx === n - 1;
-  useDocumentTitle(`Diagnostic · ${goal.cluster_name} · AdaptiveAI`);
+  useDocumentTitle(`Diagnostic · ${goal.cluster_name} · Adaptive AI`);
   useNavGuard(result ? null : "Leave the diagnostic? It can't be resumed later.");
 
   const pick = useCallback((i) => setAnswers((a) => ({ ...a, [questions[idx].id]: i })), [idx, questions]);

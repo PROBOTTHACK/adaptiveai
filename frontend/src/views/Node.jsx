@@ -422,7 +422,7 @@ export default function NodeView({ nodeId, onBack, onOpenLesson, onOpenItem, onC
   const { data: node, error, reload } = useLoad(() => api.node(nodeId), [nodeId]);
   const [phase, setPhase] = useState({ name: "detail" });
   const [startError, setStartError] = useState(null);
-  useDocumentTitle(`${node?.title ?? "Topic"} · AdaptiveAI`);
+  useDocumentTitle(`${node?.title ?? "Topic"} · Adaptive AI`);
   const start = useCallback(
     async (kind) => {
       setStartError(null);

@@ -310,7 +310,7 @@ function DashboardSkeleton() {
 export default function Dashboard({ goalId, highlightItemId, onOpenItem, onCredentials, onOpenPath, onClearHighlight, onOpenSchedule }) {
   const { data: path, error, reload } = useLoad(() => api.path(goalId), [goalId]);
   const model = useMemo(() => (path ? buildModel(path) : null), [path]);
-  useDocumentTitle(path ? `${path.goal.cluster_name} · AdaptiveAI` : "Dashboard · AdaptiveAI");
+  useDocumentTitle(path ? `${path.goal.cluster_name} · Adaptive AI` : "Dashboard · Adaptive AI");
   if (error)
     return (
       <Page>

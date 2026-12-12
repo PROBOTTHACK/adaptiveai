@@ -29,7 +29,7 @@ export default function Remedial({ itemId, goalId, onBack, onOpenNode }) {
   const [phase, setPhase] = useState({ name: "lesson" });
   const [actionError, setActionError] = useState(null);
   const [busy, setBusy] = useState(false);
-  useDocumentTitle(`${item?.title ?? "Refresher"} · AdaptiveAI`);
+  useDocumentTitle(`${item?.title ?? "Refresher"} · Adaptive AI`);
   const lessonJob = item?.lesson?.status === "preparing" ? item.lesson.job_id : null;
   const pollError = usePoll(lessonJob, reload);
 

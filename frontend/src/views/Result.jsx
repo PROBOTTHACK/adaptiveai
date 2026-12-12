@@ -104,7 +104,7 @@ export default function Result({ goalId, itemId, result, attempt, meta = {}, onO
   const model = useMemo(() => (ctx.data ? buildModel(ctx.data) : null), [ctx.data]);
   const [retaking, setRetaking] = useState(false);
   const [retakeError, setRetakeError] = useState(null);
-  useDocumentTitle(`Result · ${meta.title ?? "Quiz"} · AdaptiveAI`);
+  useDocumentTitle(`Result · ${meta.title ?? "Quiz"} · Adaptive AI`);
 
   const byId = Object.fromEntries(attempt.questions.map((q) => [q.id, q]));
   const tally = {};
