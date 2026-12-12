@@ -9,7 +9,7 @@ export function Logo({ className }) {
     <span className={cx("flex items-center gap-2.5", className)}>
       <IconDisc icon={I.Logo} className="bg-ink text-white" />
       <span className="font-display text-[19px] font-bold">
-        AdaptiveAI <span className="font-medium text-ink-faint">Lite</span>
+        Adaptive AI
       </span>
     </span>
   );

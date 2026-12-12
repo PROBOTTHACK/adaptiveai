@@ -137,7 +137,7 @@ export default function Assessment({ userId, goalId, itemId, attempt, meta = {},
   const q = questions[idx];
   const left = questions.filter((x) => answers[x.id] === undefined).length;
   const refresher = meta.kind === "branch";
-  useDocumentTitle(`Quiz · ${meta.title ?? "Module"} · AdaptiveAI`);
+  useDocumentTitle(`Quiz · ${meta.title ?? "Module"} · Adaptive AI`);
 
   const pick = useCallback((i) => setAnswers((a) => ({ ...a, [questions[idx].id]: i })), [idx, questions]);
   const next = useCallback(() => (idx < n - 1 ? setIdx((i) => i + 1) : setPhase("review")), [idx, n]);

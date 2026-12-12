@@ -13,7 +13,7 @@ import { UpNextStrip } from "./NextUp.jsx";
 export default function PathView({ goalId, onOpenItem, onCredentials }) {
   const { data: path, error, reload } = useLoad(() => api.path(goalId), [goalId]);
   const model = useMemo(() => (path ? buildModel(path) : null), [path]);
-  useDocumentTitle(path ? `Atlas · ${path.goal.cluster_name} · AdaptiveAI` : "Atlas · AdaptiveAI");
+  useDocumentTitle(path ? `Atlas · ${path.goal.cluster_name} · Adaptive AI` : "Atlas · Adaptive AI");
   if (error)
     return (
       <Page>

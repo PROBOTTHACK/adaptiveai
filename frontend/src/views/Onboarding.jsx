@@ -17,7 +17,7 @@ const SLIDES = [
   {
     kicker: "Branch",
     title: "Stuck? Your path takes a detour.",
-    body: "When a quiz exposes a weak prerequisite, AdaptiveAI pauses the module and opens a short refresher. Pass it and you merge straight back.",
+    body: "When a quiz exposes a weak prerequisite, Adaptive AI pauses the module and opens a short refresher. Pass it and you merge straight back.",
     tone: "bg-peach",
   },
   {
@@ -36,7 +36,7 @@ export function Onboarding({ onLogin, onVerify }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
-  useDocumentTitle("Welcome · AdaptiveAI");
+  useDocumentTitle("Welcome · Adaptive AI");
   const s = SLIDES[slide];
   const Art = ONBOARDING_ART[slide];
   const last = slide === SLIDES.length - 1;

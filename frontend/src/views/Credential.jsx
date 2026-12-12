@@ -126,7 +126,7 @@ export function Credentials({ goals, onOpenGoal, onVerify }) {
   const ids = started.map((g) => g.id).join(",");
   const paths = useLoad(() => Promise.all(started.map((g) => api.path(g.id))), [ids]);
   const models = useMemo(() => (paths.data ? paths.data.map(buildModel) : []), [paths.data]);
-  useDocumentTitle("Certificate · AdaptiveAI");
+  useDocumentTitle("Certificate · Adaptive AI");
   const certs = paths.data?.[0]?.certificates ?? [];
   const pending = models.filter((m) => !goalCertificate(m.path));
 
@@ -244,7 +244,7 @@ function VerifyResult({ publicId }) {
 export function VerifyPage({ initialId = "", standalone = false, onBack }) {
   const [input, setInput] = useState(initialId);
   const [query, setQuery] = useState(initialId.trim().toLowerCase());
-  useDocumentTitle("Verify a certificate · AdaptiveAI");
+  useDocumentTitle("Verify a certificate · Adaptive AI");
   const submit = (e) => {
     e.preventDefault();
     setQuery(input.trim().toLowerCase());

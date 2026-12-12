@@ -1,4 +1,4 @@
-// Intent box (M9b): helpers for "tell AdaptiveAI what you need". The server proposes one action; nothing happens
+// Intent box (M9b): helpers for "tell Adaptive AI what you need". The server proposes one action; nothing happens
 // until the learner confirms it.
 
 export const MAX_TEXT = 300;

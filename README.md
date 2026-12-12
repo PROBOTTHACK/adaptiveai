@@ -259,6 +259,14 @@ docker compose logs -f app              # "setup:" lines name risky settings
   a migration round-trip run on it; ~4 min).
 - **Postgres** (optional): set `POSTGRES_PASSWORD` and `DATABASE_URL_DOCKER=postgresql+psycopg://adaptiveai:<password>@postgres:5432/adaptiveai`
   in `.env`, then `docker compose --profile postgres up -d --build`. Migrations run at start for both databases.
+- **Neon (hosted Postgres):** set `DATABASE_URL_DOCKER` (or `DATABASE_URL` without Docker) to Neon's **direct**
+  connection string (not the `-pooler` host; the app keeps its own small pool), written as
+  `postgresql+psycopg://USER:PASS@ep-xxx.REGION.aws.neon.tech/DB?sslmode=require`. The first start creates every table.
+  Data from a local SQLite database is not copied over. Keep a persistent volume for `/data` anyway: role packs
+  (`LEARNED_DIR`) are files, not database rows. A suspended Neon database adds about 1 s to the first request.
+- **Any goal needs live mode:** `LLM_MODE=live` + `GROQ_API_KEY` + `GEMINI_API_KEY` (+ `SEARCH_API_KEY` for real
+  sources). Mock mode only builds roles that have a template. Free-tier LLM quotas (Groq ~1,000 requests/day per model,
+  `GOAL_DAILY_LLM_CALLS` per goal) are the real capacity limit, not the database.
 - **One worker only:** background jobs (roadmap builds, questions, lessons) and the sign-in throttle run inside the API
   process. Scale up the machine, not the worker count.
 - **Backups:** SQLite: copy `/data/adaptiveai.db` from the volume while the app is stopped (or `sqlite3 .backup`);
