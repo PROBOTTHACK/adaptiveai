@@ -246,6 +246,18 @@ priority (`must_have` = core, `nice_to_have` = optional), `kind` (`topic` | `pro
   model starts failing, then update `providers.yaml`.
 
 ## Deploy
+
+### Vercel + Render + Neon
+
+Create a Neon project near the Render backend's region. In the Render web service's Environment settings,
+set `DATABASE_URL` to the direct Neon connection string with the `postgresql+psycopg://` prefix and
+`sslmode=require`. Run one Uvicorn worker. The API applies migrations on startup. Keep local development
+on SQLite in the repo-root `.env` unless you intentionally use a separate Neon development database.
+Existing SQLite data is not copied to Neon automatically. Generated role packs also require persistent
+file storage on Render if you need them to survive redeployments.
+
+### Docker
+
 One container serves the API and the built frontend (`Dockerfile`, `docker-compose.yml`). On the server:
 ```sh
 cp .env.example .env    # then set at least: APP_ENV=production, PUBLIC_BASE_URL, ADMIN_EMAILS, LLM_MODE + keys
